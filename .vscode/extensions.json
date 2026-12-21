@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "vscjava.vscode-java-pack",
+    "vmware.vscode-boot-dev-pack",
+    "ms-python.python",
+    "charliermarsh.ruff",
+    "Dart-Code.flutter",
+    "amazonwebservices.aws-toolkit-vscode",
+    "editorconfig.editorconfig"
+  ]
+}

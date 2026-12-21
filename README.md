@@ -1,0 +1,30 @@
+# Plataforma Electoral
+
+Captura apoyos electorales (por foto, voz o digitación), los valida contra la Registraduría y le muestra al candidato sus apoyos verificados por líder, puesto y localidad. Operación multicampaña para la temporada electoral de 2027 (Cartagena, Bolívar).
+
+## Estructura del repositorio
+
+| Carpeta | Qué hay | Stack |
+|---|---|---|
+| `backend/` | API: consolidación, clasificación, reportes | Java 21 + Spring Boot 4.1, arquitectura hexagonal |
+| `extractor/` | Etapas 1 y 2: carpeta de archivos → CSV de cédulas (OCR y voz) | Python 3.13, AWS Lambda |
+| `app/` | App móvil del candidato | Flutter (Dart) |
+| `web/` | Plataforma web de administración | Flutter Web |
+| `infra/` | Infraestructura en AWS (us-east-1) | Por definir |
+| `docs/` | Decisiones técnicas y documentación | Markdown |
+
+## Las 7 etapas del proceso
+
+1. Recepción → 2. Extracción → 3. Consolidación → 4. Validación en la Registraduría → 5. Clasificación → 6. Visualización → 7. Reportes.
+
+Se automatizan la 2, 3, 5 y 7. La 1 (cargar archivos) y la 4 (captcha) tienen una parte humana.
+
+## Reglas del repositorio
+
+- Nunca se suben datos reales de personas (cédulas, nombres, planillas). Para pruebas se usan datos inventados en `*/samples/`.
+- Nunca se suben credenciales. Las variables van en `.env` (ignorado por Git); se documentan en `.env.example`.
+- Se trabaja en ramas (`feature/...`, `fix/...`) y se integra a `main` con pull request.
+
+## Equipo
+
+Gary Castaño y Carlos Canabal.

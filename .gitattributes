@@ -1,0 +1,9 @@
+# Normaliza finales de línea: en el repo siempre LF, aunque trabajes en Windows.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.jar binary

@@ -1,0 +1,55 @@
+# --- Secretos y datos reales: NUNCA al repositorio ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*
+data/
+entrada/
+salida/
+*.csv
+!**/samples/*.csv
+
+# --- Sistema operativo y editores ---
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# --- Java / Spring Boot (Maven y Gradle) ---
+target/
+build/
+.gradle/
+!gradle/wrapper/gradle-wrapper.jar
+*.class
+*.log
+HELP.md
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.aws-sam/
+
+# --- Flutter / Dart ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+**/android/.gradle/
+**/android/local.properties
+**/ios/Pods/
+**/ios/Flutter/Generated.xcconfig
+*.keystore
+*.jks
