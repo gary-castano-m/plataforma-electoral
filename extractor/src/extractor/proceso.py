@@ -12,6 +12,7 @@ from .reglas import Interprete
 
 COLUMNAS = ["cedula", "nombre", "lider", "sublider", "puesto", "archivo", "ubicacion", "confianza"]
 COLUMNAS_REVISION = ["motivo", *COLUMNAS, "texto_original"]
+COLUMNAS_REPETIDAS = ["repetido", "ya_estaba", *COLUMNAS]
 
 
 def listar_archivos(carpeta: Path) -> list[Path]:
@@ -50,10 +51,14 @@ def guardar(registros: list[Registro], salida: Path) -> Path:
 
 
 def escribir_resultados(registros: list[Registro], destino: Path) -> None:
-    listos = [r for r in registros if not r.dudoso]
-    dudosos = [r for r in registros if r.dudoso]
+    repetidos = [r for r in registros if r.repetido]
+    listos = [r for r in registros if not r.dudoso and not r.repetido]
+    dudosos = [r for r in registros if r.dudoso and not r.repetido]
     escribir_csv(destino / "cedulas.csv", COLUMNAS, _filas(listos, COLUMNAS))
     escribir_csv(destino / "revision.csv", COLUMNAS_REVISION, _filas(dudosos, COLUMNAS_REVISION))
+    if repetidos:
+        filas = _filas(repetidos, COLUMNAS_REPETIDAS)
+        escribir_csv(destino / "repetidas.csv", COLUMNAS_REPETIDAS, filas)
 
 
 def _filas(registros: list[Registro], columnas: list[str]) -> Iterable[list[str]]:

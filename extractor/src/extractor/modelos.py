@@ -43,6 +43,8 @@ class Registro:
     confianza: float = 1.0
     texto_original: str = ""
     motivos: list[str] = field(default_factory=list)
+    repetido: str = ""  # por qué no se vuelve a contar: ver repetidas.py
+    ya_estaba: str = ""  # dónde lo había entregado antes
 
     @property
     def dudoso(self) -> bool:

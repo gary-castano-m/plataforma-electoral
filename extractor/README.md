@@ -92,6 +92,15 @@ Listados/
   entregas.csv               qué archivo llegó, cuándo y de quién
 ```
 
+A veces llega de nuevo una hoja ya entregada. Si es el mismo archivo, ni se lee. Si es otra foto de la misma hoja, el archivo cambia pero las personas no: cuando casi todas sus cédulas ya estaban juntas en otra hoja, es la misma ([decisión 0009](../docs/decisiones/0009-hojas-y-registros-repetidos.md)). Ejemplo, con 15 personas por hoja:
+
+| Entrega | Llega | Cuenta | En `repetidas.csv` |
+|---|---|---|---|
+| Lunes | 10 hojas, 150 registros | 150 | 0 |
+| Martes | 5 hojas, 2 de ellas del lunes | 45 | 30 |
+
+El acumulado queda en 195, no en 225.
+
 Se le pide a Claude Code, dentro del proyecto: *"lee lo nuevo"*. Los pasos están en `.claude/skills/leer-listados/SKILL.md`, y las reglas para leer, en `src/extractor/instrucciones_lectura.md`. Lo que ya es texto (Word, Excel, PDF digital) se extrae sin que Claude lo lea.
 
 `Listados` tiene datos reales: va fuera del repositorio.
@@ -156,6 +165,7 @@ El dato que más importa no es solo cuántas salen exactas, sino cuántas salen 
 | `reglas.py` | Qué es una cédula, un nombre, un líder, y qué es dudoso |
 | `comparar.py`, `respuestas.py` | Miden qué lector acierta más |
 | `entregas.py` | Archiva cada entrega por líder, sublíder y fecha, y arma el acumulado |
+| `repetidas.py` | Reconoce las hojas y los registros que esa persona ya había entregado |
 | `lote.py`, `instrucciones_lectura.md` | El lote de un líder: prepara las hojas y cruza las lecturas de Claude |
 | `lector_claude.py`, `clave.py` | El lector de Claude y dónde se guarda su clave |
 | `proceso.py` | Une todo y escribe los CSV |

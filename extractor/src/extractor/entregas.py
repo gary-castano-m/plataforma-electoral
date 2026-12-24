@@ -24,6 +24,7 @@ from .lote import cruzar, preparar
 from .modelos import Registro
 from .proceso import escribir_csv, escribir_resultados
 from .reglas import normalizar, parecido
+from .repetidas import HOJA, Previo, hoja_de, marcar_repetidas
 
 POR_LEER = "Por leer"
 REGISTRO = "entregas.csv"
@@ -98,9 +99,20 @@ def cerrar(raiz: Path, entrega: Path) -> list[Registro]:
     registros = cruzar(entrega / "trabajo")
     for r in registros:
         _asignar(r, cadena)
+    marcar_repetidas(registros, list(_ya_entregado(persona)), entrega.name)
     escribir_resultados(registros, entrega)
     acumular(persona)
     return registros
+
+
+def _ya_entregado(persona: Path) -> Iterator[Previo]:
+    for entrega in entregas_de(persona):
+        for nombre in ("cedulas.csv", "revision.csv"):
+            for fila in _leer_csv(entrega / nombre):
+                motivos = [fila["motivo"]] if "motivo" in fila else []
+                datos = {c: fila[c] for c in ("cedula", "nombre", "sublider", "archivo")}
+                registro = Registro(**datos, ubicacion=fila["ubicacion"], motivos=motivos)
+                yield Previo(registro, entrega.name)
 
 
 def _asignar(registro: Registro, cadena: tuple[str, ...]) -> None:
@@ -123,7 +135,8 @@ def acumular(persona: Path) -> int:
     """Todas las cédulas listas de una persona, sin repetir y con la fecha de la primera vez."""
     unicas: dict[str, dict[str, str | int]] = {}
     for entrega in entregas_de(persona):
-        for fila in _leer_csv(entrega / "cedulas.csv"):
+        repetidas = [f for f in _leer_csv(entrega / "repetidas.csv") if f["cedula"]]
+        for fila in _leer_csv(entrega / "cedulas.csv") + repetidas:
             if fila["cedula"] in unicas:
                 unicas[fila["cedula"]]["veces"] += 1
             else:
@@ -229,8 +242,12 @@ def _correr(args: argparse.Namespace) -> None:
             print(f'Sin líder, sigue en "{POR_LEER}": {nombre}')
     elif args.paso == "cerrar":
         registros = cerrar(raiz, args.entrega.resolve())
-        dudosos = sum(r.dudoso for r in registros)
-        print(f"Listas: {len(registros) - dudosos}. A revisión: {dudosos}.")
+        repetidos = [r for r in registros if r.repetido]
+        dudosos = sum(r.dudoso for r in registros if not r.repetido)
+        nuevas = len(registros) - len(repetidos) - dudosos
+        print(f"Listas: {nuevas}. A revisión: {dudosos}. Repetidas: {len(repetidos)}.")
+        for archivo, lugar in dict.fromkeys(hoja_de(r) for r in repetidos if r.repetido == HOJA):
+            print(f"Hoja repetida, no se suma otra vez: {archivo} {lugar}".rstrip())
         return
     for entrega in pendientes(raiz):
         lote = json.loads((entrega / "trabajo" / "lote.json").read_text("utf-8"))
