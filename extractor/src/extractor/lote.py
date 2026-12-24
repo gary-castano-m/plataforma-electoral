@@ -69,12 +69,12 @@ class Apartador(LectorImagen):
         return []
 
 
-def preparar(entrada: Path, trabajo: Path) -> tuple[int, int]:
+def preparar(entrada: Path, trabajo: Path, lider: str = "") -> tuple[int, int]:
     """Devuelve (hojas para leer, registros que salieron del texto digital)."""
     if trabajo.exists() and any(trabajo.iterdir()):
         raise FileExistsError(f"{trabajo} ya tiene un lote; usa otra carpeta")
     trabajo.mkdir(parents=True, exist_ok=True)
-    lider = entrada.resolve().name.upper()  # si la hoja no dice el líder, es la carpeta
+    lider = lider or entrada.resolve().name.upper()  # si la hoja no dice el líder, es la carpeta
     apartador = Apartador(trabajo)
     digitales: list[Registro] = []
     for ruta in listar_archivos(entrada):

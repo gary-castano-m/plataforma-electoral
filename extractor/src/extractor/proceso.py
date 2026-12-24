@@ -45,19 +45,30 @@ def guardar(registros: list[Registro], salida: Path) -> Path:
     """Cada corrida va en su propia carpeta: así nunca se pisa una revisión ya empezada."""
     destino = salida / datetime.now().strftime("%Y-%m-%d_%H%M%S")
     destino.mkdir(parents=True)
-    _escribir(destino / "cedulas.csv", COLUMNAS, (r for r in registros if not r.dudoso))
-    _escribir(destino / "revision.csv", COLUMNAS_REVISION, (r for r in registros if r.dudoso))
+    escribir_resultados(registros, destino)
     return destino
 
 
-def _escribir(ruta: Path, columnas: list[str], registros: Iterable[Registro]) -> None:
+def escribir_resultados(registros: list[Registro], destino: Path) -> None:
+    listos = [r for r in registros if not r.dudoso]
+    dudosos = [r for r in registros if r.dudoso]
+    escribir_csv(destino / "cedulas.csv", COLUMNAS, _filas(listos, COLUMNAS))
+    escribir_csv(destino / "revision.csv", COLUMNAS_REVISION, _filas(dudosos, COLUMNAS_REVISION))
+
+
+def _filas(registros: list[Registro], columnas: list[str]) -> Iterable[list[str]]:
+    for r in registros:
+        datos = vars(r) | {"motivo": "; ".join(r.motivos), "confianza": f"{r.confianza:.2f}"}
+        yield [datos[c] for c in columnas]
+
+
+def escribir_csv(ruta: Path, columnas: list[str], filas: Iterable[list[str]]) -> None:
     # utf-8-sig y punto y coma: así Excel en español lo abre bien, con tildes y columnas.
     with ruta.open("w", encoding="utf-8-sig", newline="") as f:
         escritor = csv.writer(f, delimiter=";")
         escritor.writerow(columnas)
-        for r in registros:
-            datos = vars(r) | {"motivo": "; ".join(r.motivos), "confianza": f"{r.confianza:.2f}"}
-            escritor.writerow([_sin_formulas(datos[c]) for c in columnas])
+        for fila in filas:
+            escritor.writerow([_sin_formulas(valor) for valor in fila])
 
 
 def _sin_formulas(valor: str) -> str:
