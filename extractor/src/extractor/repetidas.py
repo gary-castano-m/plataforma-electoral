@@ -83,10 +83,10 @@ def _comparar_con_la_hoja(r: Registro, de_antes: list[Previo]) -> None:
     p = p or max(de_antes, key=lambda p: parecido(r.nombre, p.registro.nombre))
     if parecido(r.nombre, p.registro.nombre) < 0.9:
         return
-    seguro_antes = not p.registro.dudoso
-    if seguro_antes and not r.dudoso and p.registro.cedula != r.cedula:
+    seguro_antes = p.registro.lista
+    if seguro_antes and r.lista and p.registro.cedula != r.cedula:
         r.motivos.append(f"en la misma hoja, entregada antes, se leyó otro número: {p.lugar}")
-    elif seguro_antes or r.dudoso:
+    elif seguro_antes or not r.lista:
         # Si antes se leyó bien vale ese número. Si las dos veces hubo dudas, se revisa una sola.
         r.cedula = p.registro.cedula if seguro_antes else ""
         r.repetido, r.ya_estaba = HOJA, p.lugar

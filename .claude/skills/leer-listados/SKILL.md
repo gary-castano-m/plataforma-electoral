@@ -14,9 +14,9 @@ Desde `extractor/`, con el entorno de Python activo:
    - Repite los pasos 2 a 5 con cada entrega. Lo que sigue pasa en su carpeta `trabajo/`. Si `lote.json` no tiene hojas, ve directo al paso 5.
 2. **Haz la lectura 1.** Mira todas las imágenes de `lectura1/` (`h001_1.jpg` es la hoja 1, franja 1; las franjas se traslapan, no repitas renglones). Sigue `src/extractor/instrucciones_lectura.md` y escribe `trabajo/lectura1.csv`.
 3. **Haz la lectura 2** igual, con `lectura2/` y `lectura2.csv`.
-4. **Aclara las dudas.** `python -m extractor.lote dudas <entrega>/trabajo` lista los renglones por aclarar. Léelos otra vez, comparando con el resto de la hoja, y escribe solo esos en `trabajo/lectura3.csv`.
-5. **Cierra la entrega.** `python -m extractor.entregas cerrar <Listados> <entrega>` crea `cedulas.csv` y `revision.csv` y actualiza el `acumulado.csv` de esa persona. Lo que ya había entregado queda en `repetidas.csv` y no se suma. También escribe `informe.html`, que explica qué pasó con cada registro. Cierra en orden de fecha, para que lo repetido quede en la entrega más nueva.
-6. **Informa solo totales** por líder, desde lo que presentó hasta lo que cuenta, con el motivo de cada resta: hojas, personas, listas, en revisión y por qué motivos, archivos, hojas y registros repetidos y los que quedaron sin líder.
+4. **Aclara las dudas.** `python -m extractor.lote dudas <entrega>/trabajo` lista los renglones por aclarar y los números con un largo imposible. Léelos otra vez, comparando con el resto de la hoja, y escribe solo esos en `trabajo/lectura3.csv`.
+5. **Cierra la entrega.** `python -m extractor.entregas cerrar <Listados> <entrega>` crea `cedulas.csv` y `revision.csv` y actualiza el `acumulado.csv` de esa persona. Las que se leen bien pero tienen un largo imposible quedan en `mal_escritas.csv`, para la validación. Lo que ya había entregado queda en `repetidas.csv` y no se suma. También escribe `informe.html`, que explica qué pasó con cada registro. Cierra en orden de fecha, para que lo repetido quede en la entrega más nueva.
+6. **Informa solo totales** por líder, desde lo que presentó hasta lo que cuenta, con el motivo de cada resta: mal escritas en el listado, hojas, personas, listas, en revisión y por qué motivos, archivos, hojas y registros repetidos y los que quedaron sin líder.
 
 ## Las lecturas deben ser independientes
 

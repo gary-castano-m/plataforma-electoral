@@ -24,7 +24,7 @@ from .informe import escribir_informe
 from .lote import cruzar, preparar
 from .modelos import Registro
 from .proceso import escribir_csv, escribir_resultados, leer_csv
-from .reglas import normalizar, parecido
+from .reglas import normalizar, parecido, revisar_cedula
 from .repetidas import HOJA, Previo, hoja_de, marcar_repetidas, sin_renglon
 
 POR_LEER = "Por leer"
@@ -118,11 +118,12 @@ def informar(raiz: Path, entrega: Path) -> Path:
 
 def _ya_entregado(persona: Path) -> Iterator[Previo]:
     for entrega in entregas_de(persona):
-        for nombre in ("cedulas.csv", "revision.csv"):
+        for nombre in ("cedulas.csv", "mal_escritas.csv", "revision.csv"):
             for fila in leer_csv(entrega / nombre):
+                campos = ("cedula", "nombre", "sublider", "archivo", "ubicacion", "mal_escrita")
+                datos = {c: fila.get(c, "") for c in campos}
                 motivos = [fila["motivo"]] if "motivo" in fila else []
-                datos = {c: fila[c] for c in ("cedula", "nombre", "sublider", "archivo")}
-                registro = Registro(**datos, ubicacion=fila["ubicacion"], motivos=motivos)
+                registro = Registro(**datos, motivos=motivos)
                 yield Previo(registro, entrega.name)
 
 
@@ -146,7 +147,11 @@ def acumular(persona: Path) -> int:
     """Todas las cédulas listas de una persona, sin repetir y con la fecha de la primera vez."""
     unicas: dict[str, dict[str, str | int]] = {}
     for entrega in entregas_de(persona):
-        repetidas = [f for f in leer_csv(entrega / "repetidas.csv") if f["cedula"]]
+        repetidas = [
+            f
+            for f in leer_csv(entrega / "repetidas.csv")
+            if f["cedula"] and not revisar_cedula(f["cedula"])
+        ]
         for fila in leer_csv(entrega / "cedulas.csv") + repetidas:
             if fila["cedula"] in unicas:
                 unicas[fila["cedula"]]["veces"] += 1
@@ -254,8 +259,12 @@ def _correr(args: argparse.Namespace) -> None:
         registros = cerrar(raiz, args.entrega.resolve())
         repetidos = [r for r in registros if r.repetido]
         dudosos = sum(r.dudoso for r in registros if not r.repetido)
-        nuevas = len(registros) - len(repetidos) - dudosos
-        print(f"Listas: {nuevas}. A revisión: {dudosos}. Repetidas: {len(repetidos)}.")
+        nuevas = sum(r.lista for r in registros)
+        mal_escritas = len(registros) - nuevas - len(repetidos) - dudosos
+        print(
+            f"Listas: {nuevas}. Mal escritas en la hoja: {mal_escritas}. "
+            f"A revisión: {dudosos}. Repetidas: {len(repetidos)}."
+        )
         hojas = {hoja_de(r): sin_renglon(r.ya_estaba) for r in repetidos if r.repetido == HOJA}
         for hoja, original in hojas.items():
             print(f"Hoja repetida, no se suma: {' '.join(hoja).rstrip()}. Ya estaba en {original}")

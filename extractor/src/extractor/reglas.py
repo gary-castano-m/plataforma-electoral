@@ -90,7 +90,7 @@ def revisar_cedula(cedula: str) -> str | None:
     if n > 10:
         return f"cédula muy larga ({n} dígitos)"
     if n == 10 and not cedula.startswith("1"):
-        return "las cédulas de 10 dígitos empiezan por 1"
+        return "cédula de 10 dígitos que no empieza por 1"
     if cedula.startswith("0"):
         return "la cédula empieza por 0"
     return None

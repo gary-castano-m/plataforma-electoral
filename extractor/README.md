@@ -85,7 +85,7 @@ Listados/
     Marta Gómez/             los de la líder
       Pedro Ruiz/            los de su sublíder
   Marta Gómez/
-    2026-12-24/              una entrega: originales/, cedulas.csv, revision.csv, informe.html
+    2026-12-24/              una entrega: originales/, cedulas.csv, mal_escritas.csv, revision.csv, informe.html
     2027-01-25/
     acumulado.csv            sus cédulas sin repetir, con la fecha de la primera vez
     Pedro Ruiz/2026-12-24/
@@ -100,6 +100,11 @@ A veces llega de nuevo una hoja ya entregada. Si es el mismo archivo, ni se lee.
 | Martes | 5 hojas, 2 de ellas del lunes | 45 | 30 |
 
 El acumulado queda en 195, no en 225. Eso se explica en el `informe.html` de cada entrega, que se abre con doble clic: cuántos registros presentó, qué se restó y por qué, y qué pasó con cada uno ([decisión 0010](../docs/decisiones/0010-explicar-cada-registro.md)). Trae nombres y cédulas, así que se cuida igual que los listados.
+
+Una cédula puede salir mal por dos razones que no se tratan igual ([decisión 0011](../docs/decisiones/0011-cedulas-mal-escritas.md)):
+
+- **No la leímos bien:** un dígito borroso o dos lecturas distintas. Va a `revision.csv` y se aclara mirando la hoja.
+- **La escribieron mal:** en el papel hay 9 dígitos y se leen perfecto. Va a `mal_escritas.csv` tal como está, para que la valide la Registraduría. No se corrige ni se adivina.
 
 Se le pide a Claude Code, dentro del proyecto: *"lee lo nuevo"*. Los pasos están en `.claude/skills/leer-listados/SKILL.md`, y las reglas para leer, en `src/extractor/instrucciones_lectura.md`. Lo que ya es texto (Word, Excel, PDF digital) se extrae sin que Claude lo lea.
 
