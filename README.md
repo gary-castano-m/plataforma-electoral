@@ -29,6 +29,6 @@ Sigue la guía [docs/entorno-de-desarrollo.md](docs/entorno-de-desarrollo.md) pa
 - Nunca se suben credenciales. Las variables van en `.env` (ignorado por Git); se documentan en `.env.example`.
 - Se trabaja en ramas (`feature/...`, `fix/...`) y se integra a `main` con pull request.
 
-## Equipo
+## Autor
 
-Gary Castaño y Carlos Canabal.
+Gary Castaño ([@gary-castano-m](https://github.com/gary-castano-m)).

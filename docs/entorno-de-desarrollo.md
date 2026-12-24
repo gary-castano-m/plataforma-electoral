@@ -1,6 +1,6 @@
 # Entorno de desarrollo (Windows)
 
-Guía para dejar un PC listo para trabajar en este repositorio. Está escrita para Windows con PowerShell, que es lo que usamos Gary y Carlos.
+Guía para dejar un PC listo para trabajar en este repositorio. Está escrita para Windows con PowerShell, que es el entorno de trabajo del proyecto.
 
 ## Qué necesitas y para qué
 
