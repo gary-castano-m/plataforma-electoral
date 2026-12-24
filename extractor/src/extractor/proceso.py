@@ -76,6 +76,13 @@ def escribir_csv(ruta: Path, columnas: list[str], filas: Iterable[list[str]]) ->
             escritor.writerow([_sin_formulas(valor) for valor in fila])
 
 
+def leer_csv(ruta: Path) -> list[dict[str, str]]:
+    if not ruta.exists():
+        return []
+    with ruta.open(encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f, delimiter=";"))
+
+
 def _sin_formulas(valor: str) -> str:
     """Excel ejecuta lo que empiece por =, +, - o @. El apóstrofo lo deja como simple texto."""
     return f"'{valor}" if valor.startswith(("=", "+", "-", "@")) else valor
