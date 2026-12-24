@@ -8,6 +8,7 @@ Captura apoyos electorales (por foto, voz o digitación), los valida contra la R
 |---|---|---|
 | `backend/` | API: consolidación, clasificación, reportes | Java 21 + Spring Boot 4.2, arquitectura hexagonal |
 | `extractor/` | Etapas 1 y 2: carpeta de archivos → CSV de cédulas (OCR y voz) | Python 3.13, Cloud Run en Google Cloud |
+| `planilla/` | Planilla imprimible para los líderes (opcional) y su prueba de lectura | Python + ReportLab |
 | `app/` | App móvil del candidato | Flutter (Dart) |
 | `web/` | Plataforma web de administración | Flutter Web |
 | `infra/` | Infraestructura en Google Cloud | Por definir |
