@@ -96,9 +96,11 @@ Necesitas el JDK 21 y **Docker Desktop abierto**. En PowerShell, dentro de `back
 
 La primera vez descarga Maven y las dependencias. El comando también levanta PostgreSQL y crea las tablas. Está listo cuando dice `Started BackendApplication`. Se apaga con `Ctrl + C`; los datos quedan guardados.
 
+Si dice `Port 8090 was already in use`, otro programa usa ese puerto. Elige otro solo para esa ventana y abre ese mismo número en el navegador: `$env:SERVER_PORT = "8091"`.
+
 ### Probarlo en el navegador
 
-Abre <http://localhost:8080>. En cada operación: clic en ella, **Try it out**, llena los datos, **Execute**. La respuesta sale debajo, en *Server response*.
+Abre <http://localhost:8090>. En cada operación: clic en ella, **Try it out**, llena los datos, **Execute**. La respuesta sale debajo, en *Server response*.
 
 1. **Crear una campaña.** Copia el `id` que devuelve: es el `campanaId` de todo lo demás.
 2. **Crear un líder** dos veces, "Marta Prueba" y "Julio Prueba". Copia los dos `id`.
