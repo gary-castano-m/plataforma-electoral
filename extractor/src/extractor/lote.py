@@ -116,12 +116,17 @@ def leer_lectura(ruta: Path) -> dict[tuple[int, int], Leido]:
     return lectura
 
 
-def decidir(lecturas: list[Leido | None]) -> tuple[Leido, list[str]]:
-    """De dos o tres lecturas del mismo renglón, qué se queda y por qué dudar."""
+def decidir(lecturas: list[Leido | None]) -> tuple[Leido, list[str], str]:
+    """De dos o tres lecturas del mismo renglón: qué se queda, por qué dudar y si está mal escrita.
+
+    Son dos problemas distintos. Una duda es nuestra y se aclara mirando la hoja. Una cédula mal
+    escrita se leyó bien, y no se corrige ni se adivina: va así a la validación.
+    """
     vistas = [x for x in lecturas if x]
     # La última es la que miró con más cuidado: la tercera solo se hace donde hubo dudas. Aun así
     # no decide sola, otra lectura segura tiene que haber escrito el mismo número.
     elegido = vistas[-1]
+    imposible = (revisar_cedula(elegido.cedula) or "") if elegido.cedula.isdigit() else ""
     motivos: list[str] = []
     if not (elegido.segura and any(x.segura and x.cedula == elegido.cedula for x in vistas[:-1])):
         motivos = [f"no es seguro: {d}" for d in dict.fromkeys(x.duda for x in vistas) if d]
@@ -135,23 +140,30 @@ def decidir(lecturas: list[Leido | None]) -> tuple[Leido, list[str]]:
             motivos.append("no tiene cédula")
         elif not motivos:
             motivos.append("no hay dos lecturas seguras")
-    if elegido.cedula and "?" not in elegido.cedula:
-        if not elegido.cedula.isdigit():
-            motivos.append("la cédula tiene algo que no es un dígito")
-        elif motivo := revisar_cedula(elegido.cedula):
-            motivos.append(motivo)
+    if elegido.cedula and "?" not in elegido.cedula and not elegido.cedula.isdigit():
+        motivos.append("la cédula tiene algo que no es un dígito")
+    elif imposible and len({x.cedula for x in vistas}) > 1:
+        # Para decir que la escribieron mal, ninguna lectura puede haber visto otra cosa.
+        motivos.append("las lecturas no coinciden")
+    mal_escrita = imposible if not motivos else ""
+    if imposible and motivos:
+        motivos.append(imposible)
     # El nombre pesa menos que la cédula: basta que dos lecturas lo escriban casi igual.
     nombre = vistas[0].nombre
     if motivo := revisar_nombre(nombre):
         motivos.append(motivo)
     elif all(parecido(nombre, x.nombre) < 0.9 for x in vistas[1:]):
         motivos.append("el nombre se leyó distinto")
-    return Leido(nombre, elegido.cedula), motivos
+    return Leido(nombre, elegido.cedula), motivos, mal_escrita
 
 
 def cruzar(trabajo: Path) -> list[Registro]:
     datos = json.loads((trabajo / "lote.json").read_text(encoding="utf-8"))
     registros = [Registro(**r) for r in datos["digitales"]]
+    for r in registros:
+        # En un Word o un Excel no hay letra que descifrar: un largo imposible lo escribieron así.
+        if r.motivos and r.motivos == [revisar_cedula(r.cedula)]:
+            r.mal_escrita, r.motivos = r.motivos[0], []
     if not datos["hojas"]:
         return registros
     lecturas = [leer_lectura(trabajo / f"{nombre}.csv") for nombre in FRANJAS]
@@ -174,7 +186,7 @@ def cruzar(trabajo: Path) -> list[Registro]:
             )
         for renglon in renglones:
             versiones = [x.get((numero, renglon)) for x in lecturas]
-            elegido, motivos = decidir(versiones)
+            elegido, motivos, mal_escrita = decidir(versiones)
             de_imagen.append(
                 Registro(
                     cedula=elegido.cedula,
@@ -188,6 +200,7 @@ def cruzar(trabajo: Path) -> list[Registro]:
                         if x
                     ),
                     motivos=motivos,
+                    mal_escrita=mal_escrita,
                 )
             )
     _marcar_cedulas_con_dos_nombres(de_imagen)
@@ -209,12 +222,17 @@ def _marcar_cedulas_con_dos_nombres(registros: list[Registro]) -> None:
 
 
 def por_desempatar(trabajo: Path) -> list[str]:
-    """Los renglones que una tercera lectura puede aclarar, sin decir qué leyeron las otras."""
+    """Los renglones que una tercera lectura debe mirar, sin decir qué leyeron las otras.
+
+    También van los números imposibles: antes de decir que alguien escribió mal su cédula, se
+    descarta que el error sea nuestro.
+    """
     primera, segunda = (leer_lectura(trabajo / f"{nombre}.csv") for nombre in FRANJAS)
     dudosos = defaultdict(list)
     for hoja, renglon in sorted(set(primera) | set(segunda)):
         a, b = primera.get((hoja, renglon)), segunda.get((hoja, renglon))
-        if renglon and not (a and b and a.segura and b.segura and a.cedula == b.cedula):
+        iguales = a and b and a.segura and b.segura and a.cedula == b.cedula
+        if renglon and (not iguales or revisar_cedula(a.cedula)):
             dudosos[hoja].append(str(renglon))
     return [f"hoja {h}: renglones {', '.join(r)}" for h, r in dudosos.items()]
 

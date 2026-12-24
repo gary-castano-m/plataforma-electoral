@@ -55,8 +55,20 @@ def test_preparar_separa_lo_digital_de_lo_que_hay_que_leer(tmp_path):
     ],
 )
 def test_solo_sale_lista_con_dos_lecturas_seguras_iguales(cedulas, lista):
-    _, motivos = decidir([Leido("Ana Ruiz", c) for c in cedulas])
-    assert (not motivos) == lista
+    _, motivos, mal_escrita = decidir([Leido("Ana Ruiz", c) for c in cedulas])
+    assert (not motivos and not mal_escrita) == lista
+
+
+def test_mal_escrita_no_es_lo_mismo_que_dudosa():
+    nueve = Leido("Ana Ruiz", "190000501", nota="solo tiene 9 dígitos y se leen bien")
+    assert decidir([nueve, nueve]) == (
+        Leido("Ana Ruiz", "190000501"), [], "cédula de 9 dígitos: puede faltar uno"
+    )  # fmt: skip
+    # Si las lecturas no coinciden, el error puede ser nuestro: primero se mira la hoja.
+    _, motivos, mal_escrita = decidir([nueve, Leido("Ana Ruiz", "1900000501"), nueve])
+    assert "las lecturas no coinciden" in motivos and not mal_escrita
+    _, motivos, mal_escrita = decidir([Leido("Ana Ruiz", "1900000501"), nueve])
+    assert motivos and not mal_escrita
 
 
 def test_la_nota_explica_y_la_duda_frena():

@@ -12,6 +12,7 @@ from .reglas import Interprete
 
 COLUMNAS = ["cedula", "nombre", "lider", "sublider", "puesto", "archivo", "ubicacion", "confianza"]
 COLUMNAS_REVISION = ["motivo", *COLUMNAS, "texto_original"]
+COLUMNAS_MAL_ESCRITAS = ["mal_escrita", *COLUMNAS]
 COLUMNAS_REPETIDAS = ["repetido", "ya_estaba", *COLUMNAS]
 
 
@@ -52,10 +53,15 @@ def guardar(registros: list[Registro], salida: Path) -> Path:
 
 def escribir_resultados(registros: list[Registro], destino: Path) -> None:
     repetidos = [r for r in registros if r.repetido]
-    listos = [r for r in registros if not r.dudoso and not r.repetido]
+    listos = [r for r in registros if r.lista]
     dudosos = [r for r in registros if r.dudoso and not r.repetido]
     escribir_csv(destino / "cedulas.csv", COLUMNAS, _filas(listos, COLUMNAS))
     escribir_csv(destino / "revision.csv", COLUMNAS_REVISION, _filas(dudosos, COLUMNAS_REVISION))
+    # Una cédula mal escrita no es una duda: se leyó bien y así va a la validación.
+    mal_escritas = [r for r in registros if r.mal_escrita and not r.dudoso and not r.repetido]
+    if mal_escritas:
+        filas = _filas(mal_escritas, COLUMNAS_MAL_ESCRITAS)
+        escribir_csv(destino / "mal_escritas.csv", COLUMNAS_MAL_ESCRITAS, filas)
     if repetidos:
         filas = _filas(repetidos, COLUMNAS_REPETIDAS)
         escribir_csv(destino / "repetidas.csv", COLUMNAS_REPETIDAS, filas)

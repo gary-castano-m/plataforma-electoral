@@ -126,3 +126,11 @@ def test_los_totales_de_dos_entregas_no_suman_dos_veces(tmp_path):
     assert (total(lunes / "cedulas.csv"), total(martes / "cedulas.csv")) == (30, 15)
     assert total(martes / "repetidas.csv") == 15
     assert total(tmp_path / "Juan Mora" / "acumulado.csv") == 45
+
+
+def test_una_mal_escrita_repetida_se_dice_una_sola_vez():
+    antes, ahora = hoja(1), hoja(1, "martes.pdf")
+    antes[0].cedula = ahora[0].cedula = "190000501"
+    antes[0].mal_escrita = ahora[0].mal_escrita = "cédula de 9 dígitos: puede faltar uno"
+    marcar_repetidas(ahora, previos(*antes), "2026-12-22")
+    assert all(r.repetido for r in ahora)

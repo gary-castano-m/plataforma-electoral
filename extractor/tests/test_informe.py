@@ -41,14 +41,14 @@ def test_explica_por_que_bajo_el_total(tmp_path):
     assert "Presentó 17 registros y cuentan 10 ." in texto
     assert "1 hoja repetida −5" in texto
     assert "Registros sueltos repetidos −1" in texto
-    assert "En revisión −1" in texto
+    assert "Cédula mal escrita −1" in texto
+    assert "Mal escrita: así está en el listado, parece un celular" in texto
     assert (
         "m2.csv es la misma hoja que ya estaba en la entrega del 21 de diciembre de 2026 (h3.csv). "
         "No se cuentan sus 5 registros otra vez." in texto
     )
     assert "En 2 entregas ha presentado 32 registros y tiene 25 cédulas distintas" in texto
     assert texto.count("Cuenta: es la primera vez") == 10
-    assert "parece un celular" in texto
 
 
 def test_un_archivo_identico_tambien_se_explica(tmp_path):
@@ -86,10 +86,6 @@ def test_fecha_larga(entrega, texto):
     ("motivo", "corto"),
     [
         ("no es seguro: el 1 parece 7; las lecturas no coinciden", "algo no se distingue bien"),
-        (
-            "no es seguro: solo hay 9 dígitos; cédula de 9 dígitos: puede faltar uno",
-            "cédula de 9 dígitos, puede faltar uno",
-        ),
         ("la misma cédula está con otro nombre en a.pdf", "la misma cédula está con otro nombre"),
     ],
 )

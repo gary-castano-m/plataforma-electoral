@@ -22,6 +22,7 @@ MESES = [
 ]  # fmt: skip
 CUENTA = "Cuenta"
 EN_REVISION = "En revisión"
+MAL_ESCRITA = "Mal escrita"
 
 
 @dataclass
@@ -37,15 +38,20 @@ def escribir_informe(entrega: Path, persona: str, archivos: list[dict[str, str]]
     """`archivos` es el registro de lo que ha llegado (entregas.csv) de esa persona."""
     nuevas = leer_csv(entrega / "cedulas.csv")
     repetidas = leer_csv(entrega / "repetidas.csv")
+    mal_escritas = leer_csv(entrega / "mal_escritas.csv")
     pendientes = leer_csv(entrega / "revision.csv")
     # Sin nombre ni cédula no hay un registro: es una hoja o un archivo que no se pudo leer.
     ilegibles = [f for f in pendientes if not f["cedula"] and not f["nombre"]]
     en_revision = [f for f in pendientes if f not in ilegibles]
 
     copias, sin_contar = _archivos_identicos(entrega, archivos)
-    restas = [r for r in (copias, *_restas(repetidas, en_revision)) if r.cantidad]
+    restas = [r for r in (copias, *_restas(repetidas, mal_escritas, en_revision)) if r.cantidad]
     presentados = len(nuevas) + sum(r.cantidad for r in restas)
     detalle = [(f, _que_paso(f)) for f in repetidas]
+    detalle += [
+        (f, f"{MAL_ESCRITA}: así está en el listado, {_en_linea(f['mal_escrita'])}")
+        for f in mal_escritas
+    ]
     detalle += [(f, f"{EN_REVISION}: {f['motivo']}") for f in en_revision]
     detalle += [(f, f"{CUENTA}: es la primera vez que lo entrega") for f in nuevas]
 
@@ -83,7 +89,9 @@ def fecha_larga(entrega: str) -> str:
     return f"{fecha}, entrega {n} del día" if n else fecha
 
 
-def _restas(repetidas: list[dict], en_revision: list[dict]) -> Iterable[Resta]:
+def _restas(
+    repetidas: list[dict], mal_escritas: list[dict], en_revision: list[dict]
+) -> Iterable[Resta]:
     por_tipo = defaultdict(list)
     for f in repetidas:
         por_tipo[f["repetido"]].append(f)
@@ -106,6 +114,14 @@ def _restas(repetidas: list[dict], en_revision: list[dict]) -> Iterable[Resta]:
     yield Resta("Ya los entregó otro sublíder", de_otros, [razon])
 
     razon = (
+        f"{_registros(len(mal_escritas))} con un número que no puede ser una cédula, y así está "
+        "escrito en el listado. No se corrige ni se adivina: falta validarlo en la Registraduría."
+    )
+    tipos = Counter(_en_linea(f["mal_escrita"]) for f in mal_escritas)
+    por_tipo_de_error = [f"Mal escrita, {tipo}: {n}" for tipo, n in tipos.most_common()]
+    yield Resta("Cédula mal escrita", len(mal_escritas), [razon, *por_tipo_de_error])
+
+    razon = (
         f"{_registros(len(en_revision))} con dudas al leer. Todavía no cuentan: "
         "hay que mirarlos en la hoja y confirmarlos."
     )
@@ -115,17 +131,13 @@ def _restas(repetidas: list[dict], en_revision: list[dict]) -> Iterable[Resta]:
 
 
 def _motivo_corto(motivo: str) -> str:
-    """Un solo motivo, sin el detalle, para poder agruparlos.
-
-    Si el número tiene un largo imposible se dice eso: volver a mirar la hoja quizá no baste y
-    haya que preguntarle al líder.
-    """
-    motivos = motivo.split("; ")
-    for m in motivos:  # los que empiezan por "no es seguro" son notas libres de quien leyó
-        if ("dígitos" in m or "celular" in m) and not m.startswith("no es seguro"):
-            return m.replace(":", ",")
-    corto = motivos[0].split(":")[0].split(" en ")[0]
+    """El primero de los motivos, sin el detalle, para poder agruparlos."""
+    corto = motivo.split("; ")[0].split(":")[0].split(" en ")[0]
     return "algo no se distingue bien" if corto == "no es seguro" else corto
+
+
+def _en_linea(motivo: str) -> str:
+    return motivo.replace(":", ",")
 
 
 def _archivos_identicos(entrega: Path, archivos: list[dict]) -> tuple[Resta, list[str]]:
@@ -153,7 +165,7 @@ def _archivos_identicos(entrega: Path, archivos: list[dict]) -> tuple[Resta, lis
 def _leidos(entrega: Path) -> list[dict[str, str]]:
     return [
         f
-        for nombre in ("cedulas.csv", "repetidas.csv", "revision.csv")
+        for nombre in ("cedulas.csv", "repetidas.csv", "mal_escritas.csv", "revision.csv")
         for f in leer_csv(entrega / nombre)
         if f["cedula"] or f["nombre"]
     ]
@@ -218,10 +230,11 @@ def _por_sublider(detalle: list[tuple[dict, str]]) -> str:
     for fila, que_paso in detalle:
         grupos[fila["sublider"] or "(directo del líder)"][que_paso.split(":")[0]] += 1
     filas = [
-        (nombre, c.total(), c["No se suma"], c[EN_REVISION], c[CUENTA])
+        (nombre, c.total(), c["No se suma"], c[MAL_ESCRITA], c[EN_REVISION], c[CUENTA])
         for nombre, c in sorted(grupos.items())
     ]
-    return _tabla(["Sublíder", "Presentó", "Repetidos", EN_REVISION, "Cuentan"], filas, "numeros")
+    titulos = ["Sublíder", "Presentó", "Repetidos", "Mal escritas", EN_REVISION, "Cuentan"]
+    return _tabla(titulos, filas, "numeros")
 
 
 def _tabla_de_detalle(detalle: list[tuple[dict, str]]) -> str:

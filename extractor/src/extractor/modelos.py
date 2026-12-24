@@ -43,9 +43,14 @@ class Registro:
     confianza: float = 1.0
     texto_original: str = ""
     motivos: list[str] = field(default_factory=list)
+    mal_escrita: str = ""  # se leyó bien, pero quien la escribió puso un número imposible
     repetido: str = ""  # por qué no se vuelve a contar: ver repetidas.py
     ya_estaba: str = ""  # dónde lo había entregado antes
 
     @property
     def dudoso(self) -> bool:
         return bool(self.motivos)
+
+    @property
+    def lista(self) -> bool:
+        return not (self.motivos or self.mal_escrita or self.repetido)
