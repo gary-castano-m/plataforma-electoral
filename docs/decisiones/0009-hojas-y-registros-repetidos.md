@@ -1,7 +1,7 @@
 # 0009. Una hoja repetida se reconoce por sus personas, no por el archivo
 
 - Fecha: 2026-12-24
-- Estado: propuesta
+- Estado: aceptada
 
 ## Contexto
 
