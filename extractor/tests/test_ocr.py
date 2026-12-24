@@ -4,11 +4,11 @@ import math
 
 from PIL import Image
 
-from extractor.ocr import leer_imagen
+from extractor.ocr import Hoja, LectorDeTablas, LectorPorTextos, leer_imagen
 from extractor.reglas import Interprete
 
 
-class MotorFalso:
+class MotorFalso(LectorPorTextos):
     def __init__(self, textos, grados=0.0):
         self.textos, self.angulo = textos, math.radians(grados)
 
@@ -76,3 +76,19 @@ def test_planilla_a_mano_con_nombres_en_dos_lineas_y_casillas_pegadas():
     ]
     assert {r.lider for r in registros} == {"ELSA MARIN PRUEBA"}
     assert [r.dudoso for r in registros] == [False, False, True]
+
+
+class LectorDeTablasFalso(LectorDeTablas):
+    def leer_tabla(self, imagen):
+        personas = [("Ana Ruiz", "1.900.000.501"), ("Luz Díaz", "7900000502"), ("Iván Mora", "")]
+        return Hoja(personas, lider="Elsa Marín Prueba")
+
+
+def test_un_lector_que_devuelve_la_tabla_pasa_por_las_mismas_reglas():
+    filas = leer_imagen(Image.new("RGB", (10, 10)), LectorDeTablasFalso(), "página 1")
+    ana, luz, ivan = Interprete("foto.jpg", confiar_ocr=True).interpretar(filas)
+    assert (ana.nombre, ana.cedula, ana.lider) == ("ANA RUIZ", "1900000501", "ELSA MARÍN PRUEBA")
+    assert ana.dudoso  # no dice qué tan seguro está, así que ni con --confiar-ocr pasa directo
+    assert ana.ubicacion == "página 1, persona 1"
+    assert luz.cedula == "1900000502"
+    assert ivan.cedula == ""

@@ -219,7 +219,7 @@ class Interprete:
             registro.archivo = self.archivo
             registro.ubicacion = fila.ubicacion
             registro.texto_original = fila.texto
-            if fila.de_imagen and not self.confiar_ocr:
+            if fila.de_imagen and (fila.sin_confianza or not self.confiar_ocr):
                 registro.motivos.append("leído de una imagen: confirma el número con el original")
         return registro
 

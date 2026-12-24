@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Respuestas correctas: {{TITULO}}</title>
+<style>
+  :root { color-scheme: light; --tinta: #1d2733; --borde: #c9d1da; --fondo: #f4f6f8; --marca: #0b5cad; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, "Segoe UI", sans-serif; color: var(--tinta); background: var(--fondo); }
+  header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
+           padding: 10px 20px; background: #fff; border-bottom: 1px solid var(--borde); }
+  h1 { font-size: 18px; margin: 0; }
+  #avance { margin-left: auto; }
+  button { font: inherit; padding: 8px 16px; border: 0; border-radius: 6px; background: var(--marca); color: #fff; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #f0a020; outline-offset: 1px; }
+  .ayuda { max-width: 75ch; margin: 16px 20px 0; }
+  section { margin: 20px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  .hoja { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+  .foto { overflow: auto; max-height: 80vh; background: #fff; border: 1px solid var(--borde); }
+  .foto img { display: block; width: 100%; min-width: 1100px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 3px 4px; text-align: left; font-weight: 500; }
+  input { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--borde); border-radius: 4px; background: #fff; }
+  input[data-campo="cedula"] { font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+  input.raro { border-color: #b3261e; background: #fdeceb; }
+  @media (max-width: 1000px) { .hoja { grid-template-columns: 1fr; } .foto { max-height: 50vh; } }
+</style>
+<header>
+  <h1>Respuestas correctas: {{TITULO}}</h1>
+  <span id="avance" role="status"></span>
+  <button id="descargar" type="button">Descargar respuestas.csv</button>
+</header>
+<p class="ayuda">Mira la hoja y escribe la cédula de cada renglón, sin puntos. A veces el 1 parece un 7: escribe el número que
+la persona quiso poner. Enter baja al siguiente. <strong>Si no se distingue, deja la casilla vacía:</strong> ese renglón no cuenta.
+Una casilla en rojo tiene un largo raro; si en la hoja está así, déjala. Lo que escribas se guarda en este navegador.</p>
+{{HOJAS}}
+<script>
+  const casillas = [...document.querySelectorAll("input")];
+  const cedulas = casillas.filter((c) => c.dataset.campo === "cedula");
+  const clave = (c) => `${document.title}|${c.dataset.pagina}|${c.dataset.renglon}|${c.dataset.campo}`;
+  const digitos = (texto) => texto.replace(/\D/g, "");
+
+  function revisar(casilla) {
+    const n = digitos(casilla.value).length;
+    casilla.classList.toggle("raro", n > 0 && ![6, 7, 8, 10].includes(n));
+  }
+  function contar() {
+    const llenas = cedulas.filter((c) => digitos(c.value)).length;
+    document.getElementById("avance").textContent = `${llenas} cédulas escritas`;
+  }
+  for (const casilla of casillas) {
+    try { casilla.value = localStorage.getItem(clave(casilla)) ?? ""; } catch {}
+    if (casilla.dataset.campo === "cedula") revisar(casilla);
+    casilla.addEventListener("input", () => {
+      try { localStorage.setItem(clave(casilla), casilla.value); } catch {}
+      if (casilla.dataset.campo === "cedula") revisar(casilla);
+      contar();
+    });
+    casilla.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      const grupo = casillas.filter((c) => c.dataset.campo === casilla.dataset.campo);
+      grupo[grupo.indexOf(casilla) + 1]?.focus();
+    });
+  }
+  contar();
+
+  document.getElementById("descargar").addEventListener("click", () => {
+    const filas = ["pagina;renglon;cedula;nombre"];
+    for (const c of cedulas) {
+      const { pagina, renglon } = c.dataset;
+      const nombre = document.querySelector(
+        `input[data-pagina="${pagina}"][data-renglon="${renglon}"][data-campo="nombre"]`).value;
+      if (digitos(c.value) || nombre.trim())
+        filas.push([pagina, renglon, digitos(c.value), nombre.trim().replace(/[;"\r\n]/g, " ")].join(";"));
+    }
+    const enlace = document.createElement("a");
+    enlace.href = URL.createObjectURL(new Blob(["\ufeff" + filas.join("\r\n") + "\r\n"], { type: "text/csv" }));
+    enlace.download = "respuestas.csv";
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+  });
+</script>
+</html>

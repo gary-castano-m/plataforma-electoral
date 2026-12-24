@@ -21,6 +21,7 @@ class Fila:
     celdas: list[Celda]
     ubicacion: str  # "página 2, renglón 5": para que una persona lo encuentre
     de_imagen: bool = False
+    sin_confianza: bool = False  # el lector no dice qué tan seguro está: revisar siempre
     sobre_titulos: bool = False  # está arriba de "NOMBRE | CÉDULA": membrete, líder, etc.
 
     @property

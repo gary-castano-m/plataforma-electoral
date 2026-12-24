@@ -79,6 +79,22 @@ Para usarlo con tus archivos, ponlos en `entrada/` y corre `python -m extractor 
 - **Cada corrida crea su propia carpeta** en `salida/`, así no se pisa una revisión que ya empezaste.
 - **`--confiar-ocr`** deja pasar lo leído de imágenes cuando la confianza es muy alta. Úsalo solo con listados impresos a máquina.
 
+### Comparar lectores
+
+El lector de imágenes es una pieza que se puede cambiar: en `ocr.py` está el "enchufe" (`LectorImagen`) y todo lo demás sigue igual. Para saber cuál lee mejor se usan las mismas hojas y las mismas respuestas:
+
+```powershell
+# 1. Crea una página para escribir las cédulas correctas mirando la hoja
+python -m extractor.respuestas planilla.pdf --paginas 1,4,6
+# 2. Ábrela con doble clic, llénala y descarga respuestas.csv
+# 3. Compara
+python -m extractor.comparar planilla.pdf respuestas.csv --lectores local
+```
+
+Las respuestas las escribe una persona con las casillas vacías. Si vinieran llenas con lo que leyó un programa, ese programa saldría favorecido: sería como calificar un examen con las respuestas de uno de los alumnos.
+
+El dato que más importa no es solo cuántas salen exactas, sino cuántas salen **equivocadas pero parecen correctas**: esas son las que podrían terminar siendo otra persona.
+
 ### Qué hay en cada archivo
 
 | Archivo | Qué hace |
@@ -88,6 +104,7 @@ Para usarlo con tus archivos, ponlos en `entrada/` y corre `python -m extractor 
 | `ocr.py` | De imagen a filas: endereza la foto y rearma los renglones |
 | `tabla.py` | Une cada nombre con su cédula en las planillas a mano |
 | `reglas.py` | Qué es una cédula, un nombre, un líder, y qué es dudoso |
+| `comparar.py`, `respuestas.py` | Miden qué lector acierta más |
 | `proceso.py` | Une todo y escribe los CSV |
 
 Para aprenderlo, empieza por `reglas.py` junto con `tests/test_reglas.py`: cada prueba es un ejemplo. Las pruebas se corren con `pytest`.
