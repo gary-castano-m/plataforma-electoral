@@ -19,6 +19,10 @@ Captura apoyos electorales (por foto, voz o digitación), los valida contra la R
 
 Se automatizan la 2, 3, 5 y 7. La 1 (cargar archivos) y la 4 (captcha) tienen una parte humana.
 
+## Cómo empezar
+
+Sigue la guía [docs/entorno-de-desarrollo.md](docs/entorno-de-desarrollo.md) para dejar tu PC listo.
+
 ## Reglas del repositorio
 
 - Nunca se suben datos reales de personas (cédulas, nombres, planillas). Para pruebas se usan datos inventados en `*/samples/`.
