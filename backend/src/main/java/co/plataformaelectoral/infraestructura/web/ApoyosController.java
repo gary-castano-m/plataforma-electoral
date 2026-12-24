@@ -21,6 +21,7 @@ import co.plataformaelectoral.aplicacion.ResumenLider;
 import co.plataformaelectoral.aplicacion.Situacion;
 import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.dominio.Apoyo;
+import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,16 +43,33 @@ class ApoyosController {
             @NotNull UUID liderId,
             @Size(max = 200) @Schema(example = "1.900.000.101") String cedula,
             @Size(max = 500) @Schema(example = "Ana Prueba Uno") String nombre,
+            @Size(max = 200) @Schema(nullable = true, example = "3000000001", description = "Opcional") String celular,
+            @Size(max = 200) @Schema(nullable = true, example = "Colegio de Prueba",
+                    description = "Opcional. Donde dice la persona que vota; el oficial lo da la Registraduría")
+            String puestoReportado,
             @NotNull Origen origen) {
+
+        DatosApoyo datos() {
+            return new DatosApoyo(cedula, nombre, celular, puestoReportado);
+        }
     }
 
     record DatosCorrectos(
             @Schema(example = "1.900.000.101") String cedula,
-            @Schema(example = "Ana Prueba Uno") String nombre) {
+            @Schema(example = "Ana Prueba Uno") String nombre,
+            @Size(max = 200) @Schema(nullable = true, example = "3000000001", description = "Opcional") String celular,
+            @Size(max = 200) @Schema(nullable = true, example = "Colegio de Prueba",
+                    description = "Opcional. Donde dice la persona que vota; el oficial lo da la Registraduría")
+            String puestoReportado) {
+
+        DatosApoyo datos() {
+            return new DatosApoyo(cedula, nombre, celular, puestoReportado);
+        }
     }
 
     record ApoyoRespuesta(
-            UUID id, UUID liderId, String entregadoPor, String cedula, String nombre, String cedulaLeida, String nombreLeido,
+            UUID id, UUID liderId, String entregadoPor, String cedula, String nombre, String celular,
+            String puestoReportado, String cedulaLeida, String nombreLeido,
             Origen origen, EstadoApoyo estado, Instant creadoEn, Instant revisadoEn,
             @Schema(description = "SIN_VALIDAR y POR_REVISAR son gris, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo")
             Situacion situacion,
@@ -62,7 +80,7 @@ class ApoyosController {
             return new ApoyoRespuesta(
                     apoyo.id(), apoyo.liderId(), consultado.entregadoPor(),
                     apoyo.cedula() == null ? null : apoyo.cedula().numero(),
-                    apoyo.nombre(), apoyo.cedulaLeida(), apoyo.nombreLeido(),
+                    apoyo.nombre(), apoyo.celular(), apoyo.puestoReportado(), apoyo.cedulaLeida(), apoyo.nombreLeido(),
                     apoyo.origen(), apoyo.estado(), apoyo.creadoEn(), apoyo.revisadoEn(),
                     consultado.situacion(), consultado.advertencia(), consultado.otrosLideres());
         }
@@ -107,7 +125,7 @@ class ApoyosController {
     @Operation(summary = "Registrar un apoyo")
     ApoyoRespuesta registrar(@PathVariable UUID campanaId, @Valid @RequestBody NuevoApoyo datos) {
         return ApoyoRespuesta.de(
-                apoyos.registrar(campanaId, datos.liderId(), datos.cedula(), datos.nombre(), datos.origen()));
+                apoyos.registrar(campanaId, datos.liderId(), datos.datos(), datos.origen()));
     }
 
     @GetMapping("/apoyos")
@@ -130,8 +148,8 @@ class ApoyosController {
     @PostMapping("/apoyos/{apoyoId}/confirmacion")
     @Operation(summary = "Confirmar un apoyo por revisar, con los datos correctos")
     ApoyoRespuesta confirmar(
-            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @RequestBody DatosCorrectos datos) {
-        return ApoyoRespuesta.de(apoyos.confirmar(campanaId, apoyoId, datos.cedula(), datos.nombre()));
+            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos) {
+        return ApoyoRespuesta.de(apoyos.confirmar(campanaId, apoyoId, datos.datos()));
     }
 
     @PostMapping("/apoyos/{apoyoId}/descarte")

@@ -8,6 +8,8 @@ import java.util.UUID;
  *
  * @param cedula      {@code null} si lo leído no tiene forma de cédula y falta corregirlo
  * @param nombre      {@code null} si no se alcanzó a leer y falta escribirlo
+ * @param celular     opcional
+ * @param puestoReportado dónde dice la persona que vota; opcional. El puesto oficial lo da la Registraduría
  * @param cedulaLeida lo que llegó, sin tocar: sirve para comparar después de una corrección
  * @param nombreLeido lo que llegó, sin tocar
  * @param revisadoEn  cuándo lo confirmó o descartó una persona; {@code null} si nadie lo ha revisado
@@ -18,6 +20,8 @@ public record Apoyo(
         UUID liderId,
         Cedula cedula,
         String nombre,
+        String celular,
+        String puestoReportado,
         String cedulaLeida,
         String nombreLeido,
         Origen origen,
@@ -31,15 +35,18 @@ public record Apoyo(
      * <p>Quien digita está frente a la pantalla y puede corregir, así que un dato malo se le devuelve.
      * Lo que viene de un documento no tiene a quién preguntarle en ese momento: se guarda por revisar.
      */
-    public static Apoyo nuevo(Lider lider, String cedulaLeida, String nombreLeido, Origen origen, Instant ahora) {
+    public static Apoyo nuevo(Lider lider, DatosApoyo datos, Origen origen, Instant ahora) {
         Cedula cedula;
         String nombre;
+        String celular;
         if (origen == Origen.DIGITACION) {
-            cedula = Cedula.de(cedulaLeida);
-            nombre = Textos.nombreObligatorio(nombreLeido, "de la persona");
+            cedula = Cedula.de(datos.cedula());
+            nombre = Textos.nombreObligatorio(datos.nombre(), "de la persona");
+            celular = Celular.digitado(datos.celular());
         } else {
-            cedula = Cedula.siEsValida(cedulaLeida).orElse(null);
-            nombre = Textos.limpiar(nombreLeido);
+            cedula = Cedula.siEsValida(datos.cedula()).orElse(null);
+            nombre = Textos.limpiar(datos.nombre());
+            celular = Celular.deDocumento(datos.celular());
             if (nombre.isEmpty() || nombre.length() > Textos.LARGO_MAXIMO) {
                 nombre = null;
             }
@@ -48,21 +55,27 @@ public record Apoyo(
         EstadoApoyo estado = completo && origen.esLecturaExacta() ? EstadoApoyo.CONFIRMADO : EstadoApoyo.POR_REVISAR;
         return new Apoyo(
                 UUID.randomUUID(), lider.campanaId(), lider.id(), cedula, nombre,
-                Textos.original(cedulaLeida), Textos.original(nombreLeido),
+                celular, Textos.opcional(datos.puestoReportado()),
+                Textos.original(datos.cedula()), Textos.original(datos.nombre()),
                 origen, estado, ahora, null);
     }
 
-    /** Una persona miró el documento y dice cuáles son los datos correctos. */
-    public Apoyo confirmar(String cedulaCorrecta, String nombreCorrecto, Instant ahora) {
+    /**
+     * Una persona miró el documento y dice cuáles son los datos correctos. El celular y el puesto que no
+     * mande ({@code null}) se quedan como se leyeron; si los manda vacíos, se borran.
+     */
+    public Apoyo confirmar(DatosApoyo correctos, Instant ahora) {
         exigirPorRevisar();
         return revisado(
-                Cedula.de(cedulaCorrecta), Textos.nombreObligatorio(nombreCorrecto, "de la persona"),
+                Cedula.de(correctos.cedula()), Textos.nombreObligatorio(correctos.nombre(), "de la persona"),
+                correctos.celular() == null ? celular : Celular.digitado(correctos.celular()),
+                correctos.puestoReportado() == null ? puestoReportado : Textos.opcional(correctos.puestoReportado()),
                 EstadoApoyo.CONFIRMADO, ahora);
     }
 
     public Apoyo descartar(Instant ahora) {
         exigirPorRevisar();
-        return revisado(cedula, nombre, EstadoApoyo.DESCARTADO, ahora);
+        return revisado(cedula, nombre, celular, puestoReportado, EstadoApoyo.DESCARTADO, ahora);
     }
 
     private void exigirPorRevisar() {
@@ -71,8 +84,10 @@ public record Apoyo(
         }
     }
 
-    private Apoyo revisado(Cedula cedula, String nombre, EstadoApoyo estado, Instant ahora) {
+    private Apoyo revisado(
+            Cedula cedula, String nombre, String celular, String puestoReportado, EstadoApoyo estado, Instant ahora) {
         return new Apoyo(
-                id, campanaId, liderId, cedula, nombre, cedulaLeida, nombreLeido, origen, estado, creadoEn, ahora);
+                id, campanaId, liderId, cedula, nombre, celular, puestoReportado, cedulaLeida, nombreLeido,
+                origen, estado, creadoEn, ahora);
     }
 }

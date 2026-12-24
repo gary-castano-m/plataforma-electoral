@@ -68,6 +68,19 @@ class ApiTest {
     }
 
     @Test
+    void elCelularYElPuestoReportadoSeGuardanYSeCorrigen() {
+        Respuesta foto = post("/apoyos", Map.of("liderId", marta, "cedula", CEDULA, "nombre", "Ana Prueba",
+                "celular", "300 000 0001", "puestoReportado", "Colejio de Prueba", "origen", "FOTO"));
+        assertThat(foto.<String>leer("$.celular")).isEqualTo("3000000001");
+
+        post("/apoyos/" + foto.leer("$.id") + "/confirmacion",
+                Map.of("cedula", CEDULA, "nombre", "Ana Prueba", "puestoReportado", "Colegio de Prueba"));
+
+        assertThat(get("/apoyos").<String>leer("$[0].celular")).isEqualTo("3000000001");
+        assertThat(get("/apoyos").<String>leer("$[0].puestoReportado")).isEqualTo("Colegio de Prueba");
+    }
+
+    @Test
     void unLiderNoRepiteLaMismaCedula() {
         assertThat(apoyo(marta, CEDULA, "DIGITACION").codigo()).isEqualTo(201);
         assertThat(apoyo(marta, "1.900.000.101", "DIGITACION").codigo()).isEqualTo(409);

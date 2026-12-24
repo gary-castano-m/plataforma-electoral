@@ -17,6 +17,12 @@ final class Textos {
         return original(texto).strip().replaceAll("\\s+", " ");
     }
 
+    /** Un dato que puede faltar: vacío y ausente son lo mismo. */
+    static String opcional(String texto) {
+        String limpio = limpiar(texto);
+        return limpio.isEmpty() ? null : limpio;
+    }
+
     static String nombreObligatorio(String texto, String deQue) {
         String limpio = limpiar(texto);
         if (limpio.isEmpty()) {

@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
 import co.plataformaelectoral.dominio.Apoyo;
+import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.Lider;
 import co.plataformaelectoral.dominio.Origen;
 import co.plataformaelectoral.dominio.ReglaIncumplida;
@@ -38,16 +39,16 @@ public class GestionApoyos {
         this.reloj = reloj;
     }
 
-    public ApoyoConsultado registrar(UUID campanaId, UUID liderId, String cedula, String nombre, Origen origen) {
+    public ApoyoConsultado registrar(UUID campanaId, UUID liderId, DatosApoyo datos, Origen origen) {
         campanas.exigirActiva(campanaId);
         Lider lider = lideres.buscar(campanaId, liderId);
-        Apoyo apoyo = Apoyo.nuevo(lider, cedula, nombre, origen, reloj.instant());
+        Apoyo apoyo = Apoyo.nuevo(lider, datos, origen, reloj.instant());
         apoyos.guardar(apoyo);
         return apoyos.consultar(campanaId, apoyo.id());
     }
 
-    public ApoyoConsultado confirmar(UUID campanaId, UUID id, String cedula, String nombre) {
-        return revisar(campanaId, id, apoyo -> apoyo.confirmar(cedula, nombre, reloj.instant()));
+    public ApoyoConsultado confirmar(UUID campanaId, UUID id, DatosApoyo correctos) {
+        return revisar(campanaId, id, apoyo -> apoyo.confirmar(correctos, reloj.instant()));
     }
 
     public ApoyoConsultado descartar(UUID campanaId, UUID id) {

@@ -38,6 +38,14 @@ Una persona pasa los `POR_REVISAR` a `CONFIRMADO` (corrigiendo si hace falta) o 
 
 `CONFIRMADO` significa que el dato quedó bien capturado. **No** significa que la Registraduría lo haya validado: eso es otro módulo.
 
+### Qué trae cada apoyo
+
+Solo son necesarios el **nombre** y la **cédula**. El **celular** y el **puesto de votación** son opcionales: si faltan o se leyeron mal, el apoyo vale igual.
+
+El puesto se guarda como `puestoReportado`, porque es lo que la persona dijo. El oficial lo dará la Registraduría y va en otro campo. Tenerlos separados sirve justamente para compararlos: si Ana escribió "Colegio A" y la Registraduría dice "Colegio B", hay que avisarle.
+
+La firma no se guarda como dato: queda en la hoja, y en su imagen cuando exista el módulo de carga.
+
 ### La misma persona en dos listas
 
 Si Marta entrega a una persona y después Julio entrega a la misma, se guardan los dos registros, pero cuenta solo para Marta. Los dos salen con advertencia:

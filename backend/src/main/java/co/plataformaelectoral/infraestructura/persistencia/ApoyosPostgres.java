@@ -70,9 +70,10 @@ class ApoyosPostgres implements Apoyos {
     public void guardar(Apoyo apoyo) {
         try {
             jdbc.sql("""
-                    insert into apoyo (id, campana_id, lider_id, cedula, nombre, cedula_leida, nombre_leido,
+                    insert into apoyo (id, campana_id, lider_id, cedula, nombre, celular, puesto_reportado,
+                                       cedula_leida, nombre_leido,
                                        origen, estado, creado_en, revisado_en)
-                    values (:id, :campanaId, :liderId, :cedula, :nombre, :cedulaLeida, :nombreLeido,
+                    values (:id, :campanaId, :liderId, :cedula, :nombre, :celular, :puestoReportado, :cedulaLeida, :nombreLeido,
                             :origen, :estado, :creadoEn, :revisadoEn)
                     """)
                     .param("id", apoyo.id())
@@ -80,6 +81,8 @@ class ApoyosPostgres implements Apoyos {
                     .param("liderId", apoyo.liderId())
                     .param("cedula", numero(apoyo))
                     .param("nombre", apoyo.nombre())
+                    .param("celular", apoyo.celular())
+                    .param("puestoReportado", apoyo.puestoReportado())
                     .param("cedulaLeida", apoyo.cedulaLeida())
                     .param("nombreLeido", apoyo.nombreLeido())
                     .param("origen", apoyo.origen().name())
@@ -99,11 +102,14 @@ class ApoyosPostgres implements Apoyos {
             // Si dos personas revisan el mismo apoyo a la vez, solo la primera encuentra POR_REVISAR.
             cambiados = jdbc.sql("""
                     update apoyo
-                    set cedula = :cedula, nombre = :nombre, estado = :estado, revisado_en = :revisadoEn
+                    set cedula = :cedula, nombre = :nombre, celular = :celular, puesto_reportado = :puestoReportado,
+                        estado = :estado, revisado_en = :revisadoEn
                     where campana_id = :campanaId and id = :id and estado = 'POR_REVISAR'
                     """)
                     .param("cedula", numero(apoyo))
                     .param("nombre", apoyo.nombre())
+                    .param("celular", apoyo.celular())
+                    .param("puestoReportado", apoyo.puestoReportado())
                     .param("estado", apoyo.estado().name())
                     .param("revisadoEn", Fechas.aBaseDeDatos(apoyo.revisadoEn()))
                     .param("campanaId", apoyo.campanaId())
@@ -230,6 +236,8 @@ class ApoyosPostgres implements Apoyos {
                 fila.getObject("lider_id", UUID.class),
                 cedula == null ? null : new Cedula(cedula),
                 fila.getString("nombre"),
+                fila.getString("celular"),
+                fila.getString("puesto_reportado"),
                 fila.getString("cedula_leida"),
                 fila.getString("nombre_leido"),
                 Origen.valueOf(fila.getString("origen")),
