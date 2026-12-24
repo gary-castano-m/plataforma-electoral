@@ -1,0 +1,47 @@
+{
+  "version": "v2",
+  "unidad": "mm desde la esquina superior izquierda",
+  "hoja": [
+    215.9,
+    279.4
+  ],
+  "marcas": {
+    "diccionario": "ArUco 4x4_50",
+    "lado": 9.0,
+    "posicion": {
+      "0": [
+        8.0,
+        8.0
+      ],
+      "1": [
+        198.9,
+        8.0
+      ],
+      "2": [
+        198.9,
+        262.4
+      ],
+      "3": [
+        8.0,
+        262.4
+      ]
+    }
+  },
+  "casillas": {
+    "filas": 15,
+    "digitos": 10,
+    "lado": 6.8,
+    "primera": [
+      96.9,
+      61.1
+    ],
+    "paso_x": 7.6,
+    "paso_y": 11.0
+  },
+  "nombre": {
+    "x": 15.0,
+    "y": 59.0,
+    "ancho": 80.0,
+    "alto": 11.0
+  }
+}
