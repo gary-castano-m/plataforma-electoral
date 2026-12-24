@@ -85,7 +85,7 @@ Listados/
     Marta Gómez/             los de la líder
       Pedro Ruiz/            los de su sublíder
   Marta Gómez/
-    2026-12-24/              una entrega: originales/, cedulas.csv, revision.csv
+    2026-12-24/              una entrega: originales/, cedulas.csv, revision.csv, informe.html
     2027-01-25/
     acumulado.csv            sus cédulas sin repetir, con la fecha de la primera vez
     Pedro Ruiz/2026-12-24/
@@ -99,7 +99,7 @@ A veces llega de nuevo una hoja ya entregada. Si es el mismo archivo, ni se lee.
 | Lunes | 10 hojas, 150 registros | 150 | 0 |
 | Martes | 5 hojas, 2 de ellas del lunes | 45 | 30 |
 
-El acumulado queda en 195, no en 225.
+El acumulado queda en 195, no en 225. Eso se explica en el `informe.html` de cada entrega, que se abre con doble clic: cuántos registros presentó, qué se restó y por qué, y qué pasó con cada uno ([decisión 0010](../docs/decisiones/0010-explicar-cada-registro.md)). Trae nombres y cédulas, así que se cuida igual que los listados.
 
 Se le pide a Claude Code, dentro del proyecto: *"lee lo nuevo"*. Los pasos están en `.claude/skills/leer-listados/SKILL.md`, y las reglas para leer, en `src/extractor/instrucciones_lectura.md`. Lo que ya es texto (Word, Excel, PDF digital) se extrae sin que Claude lo lea.
 
@@ -166,6 +166,7 @@ El dato que más importa no es solo cuántas salen exactas, sino cuántas salen 
 | `comparar.py`, `respuestas.py` | Miden qué lector acierta más |
 | `entregas.py` | Archiva cada entrega por líder, sublíder y fecha, y arma el acumulado |
 | `repetidas.py` | Reconoce las hojas y los registros que esa persona ya había entregado |
+| `informe.py`, `informe_plantilla.html` | El informe que explica cada entrega |
 | `lote.py`, `instrucciones_lectura.md` | El lote de un líder: prepara las hojas y cruza las lecturas de Claude |
 | `lector_claude.py`, `clave.py` | El lector de Claude y dónde se guarda su clave |
 | `proceso.py` | Une todo y escribe los CSV |

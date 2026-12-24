@@ -20,9 +20,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
+from .informe import escribir_informe
 from .lote import cruzar, preparar
 from .modelos import Registro
-from .proceso import escribir_csv, escribir_resultados
+from .proceso import escribir_csv, escribir_resultados, leer_csv
 from .reglas import normalizar, parecido
 from .repetidas import HOJA, Previo, hoja_de, marcar_repetidas, sin_renglon
 
@@ -50,7 +51,7 @@ def recibir(raiz: Path, fecha: date | None = None) -> Recibido:
     ahora = datetime.now()
     dia = (fecha or ahora.date()).isoformat()
     recibido = Recibido()
-    ya_entregados = {(f["persona"], f["huella"]) for f in _leer_csv(raiz / REGISTRO)}
+    ya_entregados = {(f["persona"], f["huella"]) for f in leer_csv(raiz / REGISTRO)}
 
     for carpeta in [ventanilla, *sorted(r for r in ventanilla.rglob("*") if r.is_dir())]:
         archivos = [r for r in sorted(carpeta.iterdir()) if r.is_file() and not _ignorar(r)]
@@ -87,6 +88,8 @@ def recibir(raiz: Path, fecha: date | None = None) -> Recibido:
         if hay_nuevos:
             preparar(entrega / "originales", entrega / "trabajo", destino.name.upper())
             recibido.entregas.append(entrega)
+        else:
+            informar(raiz, entrega)
     return recibido
 
 
@@ -102,13 +105,21 @@ def cerrar(raiz: Path, entrega: Path) -> list[Registro]:
     marcar_repetidas(registros, list(_ya_entregado(persona)), entrega.name)
     escribir_resultados(registros, entrega)
     acumular(persona)
+    informar(raiz, entrega)
     return registros
+
+
+def informar(raiz: Path, entrega: Path) -> Path:
+    """Escribe el informe que explica cuántos registros presentó, cuántos cuentan y por qué."""
+    persona = " / ".join(entrega.parent.relative_to(raiz).parts)
+    archivos = [f for f in leer_csv(raiz / REGISTRO) if f["persona"] == persona]
+    return escribir_informe(entrega, persona, archivos)
 
 
 def _ya_entregado(persona: Path) -> Iterator[Previo]:
     for entrega in entregas_de(persona):
         for nombre in ("cedulas.csv", "revision.csv"):
-            for fila in _leer_csv(entrega / nombre):
+            for fila in leer_csv(entrega / nombre):
                 motivos = [fila["motivo"]] if "motivo" in fila else []
                 datos = {c: fila[c] for c in ("cedula", "nombre", "sublider", "archivo")}
                 registro = Registro(**datos, ubicacion=fila["ubicacion"], motivos=motivos)
@@ -135,8 +146,8 @@ def acumular(persona: Path) -> int:
     """Todas las cédulas listas de una persona, sin repetir y con la fecha de la primera vez."""
     unicas: dict[str, dict[str, str | int]] = {}
     for entrega in entregas_de(persona):
-        repetidas = [f for f in _leer_csv(entrega / "repetidas.csv") if f["cedula"]]
-        for fila in _leer_csv(entrega / "cedulas.csv") + repetidas:
+        repetidas = [f for f in leer_csv(entrega / "repetidas.csv") if f["cedula"]]
+        for fila in leer_csv(entrega / "cedulas.csv") + repetidas:
             if fila["cedula"] in unicas:
                 unicas[fila["cedula"]]["veces"] += 1
             else:
@@ -195,13 +206,6 @@ def _mover(ruta: Path, carpeta: Path) -> Path:
     return Path(shutil.move(ruta, carpeta / ruta.name))
 
 
-def _leer_csv(ruta: Path) -> list[dict[str, str]]:
-    if not ruta.exists():
-        return []
-    with ruta.open(encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f, delimiter=";"))
-
-
 def _anotar(ruta: Path, fila: dict[str, str]) -> None:
     nuevo = not ruta.exists()
     with ruta.open("a", encoding="utf-8-sig" if nuevo else "utf-8", newline="") as f:
@@ -224,6 +228,9 @@ def main() -> None:
     paso = pasos.add_parser("cerrar", help="cruza las lecturas y actualiza el acumulado")
     paso.add_argument("raiz", type=Path)
     paso.add_argument("entrega", type=Path)
+    paso = pasos.add_parser("informe", help="vuelve a escribir el informe de una entrega")
+    paso.add_argument("raiz", type=Path)
+    paso.add_argument("entrega", type=Path)
     args = parser.parse_args()
     try:
         _correr(args)
@@ -240,6 +247,9 @@ def _correr(args: argparse.Namespace) -> None:
             print(f"Ya lo había entregado, no se lee otra vez: {texto}")
         for nombre in recibido.sin_lider:
             print(f'Sin líder, sigue en "{POR_LEER}": {nombre}')
+    elif args.paso == "informe":
+        print(informar(raiz, args.entrega.resolve()))
+        return
     elif args.paso == "cerrar":
         registros = cerrar(raiz, args.entrega.resolve())
         repetidos = [r for r in registros if r.repetido]
@@ -249,6 +259,7 @@ def _correr(args: argparse.Namespace) -> None:
         hojas = {hoja_de(r): sin_renglon(r.ya_estaba) for r in repetidos if r.repetido == HOJA}
         for hoja, original in hojas.items():
             print(f"Hoja repetida, no se suma: {' '.join(hoja).rstrip()}. Ya estaba en {original}")
+        print(f"Informe: {args.entrega / 'informe.html'}")
         return
     for entrega in pendientes(raiz):
         lote = json.loads((entrega / "trabajo" / "lote.json").read_text("utf-8"))
