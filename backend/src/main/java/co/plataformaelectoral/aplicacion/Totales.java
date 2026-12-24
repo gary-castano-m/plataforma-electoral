@@ -2,8 +2,13 @@ package co.plataformaelectoral.aplicacion;
 
 import java.util.Locale;
 
-/** Cuántos registros hay en cada situación. */
-public record Totales(long sinValidar, long repetidosPrimero, long repetidosDespues, long porRevisar, long descartados) {
+/**
+ * Cuántos registros hay en cada situación.
+ *
+ * @param duplicados los que el mismo líder ya había entregado
+ */
+public record Totales(
+        long sinValidar, long repetidosPrimero, long repetidosDespues, long duplicados, long porRevisar, long descartados) {
 
     private static final Locale COLOMBIA = Locale.of("es", "CO");
 
@@ -12,13 +17,14 @@ public record Totales(long sinValidar, long repetidosPrimero, long repetidosDesp
                 sinValidar + otros.sinValidar,
                 repetidosPrimero + otros.repetidosPrimero,
                 repetidosDespues + otros.repetidosDespues,
+                duplicados + otros.duplicados,
                 porRevisar + otros.porRevisar,
                 descartados + otros.descartados);
     }
 
     /** Todo lo que se entregó. */
     public long entregados() {
-        return sinValidar + repetidosPrimero + repetidosDespues + porRevisar + descartados;
+        return sinValidar + repetidosPrimero + repetidosDespues + duplicados + porRevisar + descartados;
     }
 
     /** Los que suman a la campaña. Una persona repetida solo cuenta en el listado del primero. */
@@ -37,8 +43,9 @@ public record Totales(long sinValidar, long repetidosPrimero, long repetidosDesp
         }
         return String.format(COLOMBIA,
                 "Entregó %,d y cuentan %,d (%.1f %%). Sin repetir, por validar: %,d. Repetidos que entregó primero: %,d. "
-                        + "Repetidos que otro entregó antes: %,d. Por revisar: %,d. Descartados: %,d.",
+                        + "Repetidos que otro entregó antes: %,d. "
+                        + "Duplicados de su propia entrega: %,d. Por revisar: %,d. Descartados: %,d.",
                 entregados(), cuentan(), porcentaje(cuentan()),
-                sinValidar, repetidosPrimero, repetidosDespues, porRevisar, descartados);
+                sinValidar, repetidosPrimero, repetidosDespues, duplicados, porRevisar, descartados);
     }
 }

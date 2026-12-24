@@ -81,9 +81,49 @@ class ApiTest {
     }
 
     @Test
-    void unLiderNoRepiteLaMismaCedula() {
-        assertThat(apoyo(marta, CEDULA, "DIGITACION").codigo()).isEqualTo(201);
-        assertThat(apoyo(marta, "1.900.000.101", "DIGITACION").codigo()).isEqualTo(409);
+    void unaHojaQueElMismoLiderEntregaDosVecesNoSumaYQuedaMarcada() {
+        // El lunes Julio entrega 3 personas; el martes, 2 de esas mismas y una nueva.
+        for (String cedula : java.util.List.of("1900000401", "1900000402", "1900000403")) {
+            apoyo(julio, cedula, "ARCHIVO");
+        }
+        Respuesta duplicado = apoyo(julio, "1.900.000.401", "ARCHIVO");
+        apoyo(julio, "1900000402", "ARCHIVO");
+        apoyo(julio, "1900000404", "ARCHIVO");
+
+        assertThat(duplicado.codigo()).isEqualTo(201);
+        assertThat(duplicado.<String>leer("$.situacion")).isEqualTo("DUPLICADO_PROPIO");
+        assertThat(duplicado.<String>leer("$.advertencia")).startsWith("Duplicado: Julio Prueba ya la había entregado el ");
+        assertThat(duplicado.<String>leer("$.yaEntregadoEn")).isNotNull();
+        // El primero no se entera: no es una persona que otro líder haya traído.
+        assertThat(get("/apoyos").<String>leer("$[0].situacion")).isEqualTo("SIN_VALIDAR");
+        Map<String, Object> fila = fila(get("/resumen"), julio);
+        assertThat(JsonPath.<Integer>read(fila, "$.propio.entregados")).isEqualTo(6);
+        assertThat(JsonPath.<Integer>read(fila, "$.propio.cuentan.cantidad")).isEqualTo(4);
+        assertThat(JsonPath.<Integer>read(fila, "$.propio.duplicados.cantidad")).isEqualTo(2);
+    }
+
+    @Test
+    void elDuplicadoPropioNoSeConfundeConElRepetidoDeOtroLider() {
+        for (String lider : java.util.List.of(marta, marta, julio, julio, marta)) {
+            apoyo(lider, CEDULA, "DIGITACION");
+        }
+
+        assertThat(get("/apoyos").<Object>leer("$[*].situacion").toString()).isEqualTo(
+                "[\"REPETIDO_PRIMERO\",\"DUPLICADO_PROPIO\",\"REPETIDO_DESPUES\",\"DUPLICADO_PROPIO\",\"DUPLICADO_PROPIO\"]");
+        assertThat(get("/apoyos").<Object>leer("$[0].otrosLideres").toString()).isEqualTo("[\"Julio Prueba\"]");
+        assertThat(conteos(get("/resumen"), marta)).isEqualTo("1 cuentan: 0 sin validar, 1 primero, 0 después, 0 por revisar");
+        assertThat(conteos(get("/resumen"), julio)).isEqualTo("0 cuentan: 0 sin validar, 0 primero, 1 después, 0 por revisar");
+    }
+
+    @Test
+    void unaFotoDuplicadaSePuedeConfirmarYQuedaMarcada() {
+        apoyo(marta, CEDULA, "DIGITACION");
+        String foto = apoyo(marta, CEDULA, "FOTO").leer("$.id");
+
+        Respuesta confirmada = post("/apoyos/" + foto + "/confirmacion", Map.of("cedula", CEDULA, "nombre", "Ana Prueba"));
+
+        assertThat(confirmada.codigo()).isEqualTo(200);
+        assertThat(confirmada.<String>leer("$.situacion")).isEqualTo("DUPLICADO_PROPIO");
     }
 
     @Test

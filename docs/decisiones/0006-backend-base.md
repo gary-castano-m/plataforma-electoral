@@ -1,7 +1,7 @@
 # 0006. Bases del backend
 
 Fecha: 2026-12-24
-Estado: propuesta (se aprueba al unir su pull request)
+Estado: aprobada
 
 ## Contexto
 El backend empieza con campañas, líderes y apoyos. Hay que fijar versiones, la forma de hablar con la base de datos y cómo se separan las campañas.
@@ -14,6 +14,7 @@ El backend empieza con campañas, líderes y apoyos. Hay que fijar versiones, la
 - **La campaña hace parte de las llaves foráneas**, así la base rechaza un apoyo cuyo líder es de otra campaña aunque el código falle.
 - **Los líderes forman un árbol sin límite de niveles.** Cada uno guarda quién está encima de él, y el total de cada quien suma a todos los que tiene por debajo.
 - **Un grupo es un nombre que encabeza líderes, no un líder más.** Si fuera un líder falso, saldría en los listados como si fuera una persona. Un líder está en un solo grupo a la vez.
+- **Lo que un mismo líder entrega dos veces se guarda y se marca, no se rechaza.** Rechazarlo trabaría la carga de una hoja repetida y no dejaría ver que venía repetida.
 - **Los repetidos entre líderes se guardan y se calculan al consultar.** Cuenta el que se entregó primero. Todos los que coinciden llevan advertencia: amarillo el primero, rojo los que llegaron después. Los que no se repiten van en gris hasta que la Registraduría los valide; ahí pasan a verde. El backend entrega la situación y la web pone el color. Solo se comparan los confirmados, porque una cédula por revisar puede estar mal leída.
 
 ## Consecuencias
