@@ -19,3 +19,5 @@ server:
 springdoc:
   swagger-ui:
     path: /
+    # En el orden de los pasos: 1. Campañas, 2. Líderes...
+    tags-sorter: alpha
