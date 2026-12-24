@@ -7,10 +7,10 @@ Captura apoyos electorales (por foto, voz o digitación), los valida contra la R
 | Carpeta | Qué hay | Stack |
 |---|---|---|
 | `backend/` | API: consolidación, clasificación, reportes | Java 21 + Spring Boot 4.1, arquitectura hexagonal |
-| `extractor/` | Etapas 1 y 2: carpeta de archivos → CSV de cédulas (OCR y voz) | Python 3.13, AWS Lambda |
+| `extractor/` | Etapas 1 y 2: carpeta de archivos → CSV de cédulas (OCR y voz) | Python 3.13, Cloud Run en Google Cloud |
 | `app/` | App móvil del candidato | Flutter (Dart) |
 | `web/` | Plataforma web de administración | Flutter Web |
-| `infra/` | Infraestructura en AWS (us-east-1) | Por definir |
+| `infra/` | Infraestructura en Google Cloud | Por definir |
 | `docs/` | Decisiones técnicas y documentación | Markdown |
 
 ## Las 7 etapas del proceso
@@ -19,12 +19,16 @@ Captura apoyos electorales (por foto, voz o digitación), los valida contra la R
 
 Se automatizan la 2, 3, 5 y 7. La 1 (cargar archivos) y la 4 (captcha) tienen una parte humana.
 
+## Cómo empezar
+
+Sigue la guía [docs/entorno-de-desarrollo.md](docs/entorno-de-desarrollo.md) para dejar tu PC listo.
+
 ## Reglas del repositorio
 
 - Nunca se suben datos reales de personas (cédulas, nombres, planillas). Para pruebas se usan datos inventados en `*/samples/`.
 - Nunca se suben credenciales. Las variables van en `.env` (ignorado por Git); se documentan en `.env.example`.
 - Se trabaja en ramas (`feature/...`, `fix/...`) y se integra a `main` con pull request.
 
-## Equipo
+## Autor
 
-Gary Castaño y Carlos Canabal.
+Gary Castaño ([@gary-castano-m](https://github.com/gary-castano-m)).

@@ -5,7 +5,7 @@
     "ms-python.python",
     "charliermarsh.ruff",
     "Dart-Code.flutter",
-    "amazonwebservices.aws-toolkit-vscode",
+    "googlecloudtools.cloudcode",
     "editorconfig.editorconfig"
   ]
 }
