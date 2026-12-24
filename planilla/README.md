@@ -15,10 +15,18 @@ Si alguien escribe `1047` de corrido, el lector debe decidir primero dónde term
 | 10 casillas | El NUIP tiene [10 dígitos](https://cancilleria.gov.co/sites/default/files/Normograma/docs/resolucion_registraduria_3571_2003.htm). Las cédulas anteriores son más cortas y dejan casillas vacías al final |
 | Bordes celestes | El computador puede borrar el celeste y dejar solo el bolígrafo. En negro, un borde se confunde con un 1 |
 | Cuadros negros en las esquinas | Cada uno es distinto. Con ellos se endereza la foto y se reconoce que la hoja es nuestra |
-| Solo nombre, cédula y firma | Es lo que hace falta. El puesto lo da la Registraduría, y cada columna de más es trabajo para el líder y un dato personal más que cuidar |
+| Celular y puesto dicen «opcional» | Con nombre y cédula el registro ya sirve. Un espacio vacío no es un error ni manda el renglón a revisión |
 | Firma en cada renglón | Aparecer en el listado revela afinidad política, un dato sensible: la ley pide autorización explícita de cada persona |
 
-Frente a la versión del Anexo F del proyecto de investigación, conserva los 15 registros por hoja, pero pasa a vertical y quita celular, barrio y puesto. Con ese espacio, el ancho por dígito sube de unos 5,5 mm a 7,6 mm.
+### Qué pasa si falta un campo
+
+| Falta | Qué se hace |
+|---|---|
+| Celular o puesto | Nada. El puesto lo da después la Registraduría |
+| Firma | El registro se acepta, pero en la hoja no queda la autorización de esa persona y hay que obtenerla de otra forma |
+| Nombre o cédula | Va a revisión: sin eso no se sabe de quién es el apoyo |
+
+Frente a la versión del Anexo F del proyecto de investigación, conserva los 15 registros por hoja, quita el barrio y sube el ancho por dígito de unos 5,5 mm a 7,6 mm.
 
 ### Lo que falta saber
 
@@ -28,9 +36,9 @@ En fotos simuladas (torcida, al revés, de baja resolución y fotocopiada en gri
 
 | Archivo en `imprimibles/` | Uso |
 |---|---|
-| `planilla-de-apoyos.pdf` | La hoja para imprimir, en tamaño carta |
+| `planilla-de-apoyos.pdf` | La hoja para imprimir, en tamaño carta horizontal |
 | `prueba-de-lectura.pdf` | 15 registros inventados y una planilla marcada como prueba |
-| `medidas.json` | Dónde está cada casilla, en milímetros, para el programa que recorta la foto |
+| `medidas.json` | Dónde está cada columna y cada casilla, en milímetros, para el programa que recorta la foto |
 
 Para cambiar el diseño se edita `generar.py` y se vuelve a generar:
 

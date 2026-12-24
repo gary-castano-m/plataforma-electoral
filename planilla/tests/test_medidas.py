@@ -27,10 +27,16 @@ def test_la_tabla_no_tapa_las_marcas_de_abajo():
 
 
 def test_los_datos_de_prueba_llenan_una_hoja_y_no_se_repiten():
-    cedulas = [cedula for _, cedula in g.PRUEBA]
+    cedulas = [registro[1] for registro in g.PRUEBA]
     assert len(set(cedulas)) == g.FILAS
     assert set("".join(cedulas)) == set("0123456789")
     assert all(len(c) <= g.CASILLAS for c in cedulas)
+
+
+def test_hay_registros_de_prueba_solo_con_nombre_y_cedula():
+    """Celular y puesto son opcionales: la prueba tiene que incluir ese caso."""
+    assert any(not celular and not puesto for _, _, celular, puesto in g.PRUEBA)
+    assert all(nombre and cedula for nombre, cedula, _, _ in g.PRUEBA)
 
 
 def test_los_imprimibles_guardados_estan_al_dia(tmp_path):
