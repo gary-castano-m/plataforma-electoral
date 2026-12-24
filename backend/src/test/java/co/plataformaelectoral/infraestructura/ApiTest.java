@@ -129,6 +129,24 @@ class ApiTest {
     }
 
     @Test
+    void elListadoDeCualquieraSeVeSoloOConTodoSuGrupo() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+        String luis = crear("/lideres", Map.of("nombre", "Luis Prueba", "liderPadreId", sara));
+        apoyo(marta, "1900000301", "DIGITACION");
+        apoyo(sara, "1900000302", "DIGITACION");
+        apoyo(luis, "1900000303", "FOTO");
+        apoyo(julio, "1900000304", "DIGITACION");
+
+        assertThat(entregadosPor("liderId=" + sara)).isEqualTo("[\"Sara Prueba\"]");
+        assertThat(entregadosPor("liderId=" + sara + "&conSublideres=true")).isEqualTo("[\"Sara Prueba\",\"Luis Prueba\"]");
+        assertThat(entregadosPor("liderId=" + marta + "&conSublideres=true"))
+                .isEqualTo("[\"Marta Prueba\",\"Sara Prueba\",\"Luis Prueba\"]");
+        assertThat(entregadosPor("liderId=" + marta + "&conSublideres=true&estado=POR_REVISAR"))
+                .isEqualTo("[\"Luis Prueba\"]");
+        assertThat(get("/apoyos?liderId=" + UUID.randomUUID()).codigo()).isEqualTo(404);
+    }
+
+    @Test
     void cadaQuienSumaLoDeTodosLosQueTienePorDebajo() {
         // Marta -> Sara -> Luis -> Rosa, y Pablo también debajo de Sara. Julio va aparte.
         String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
@@ -186,6 +204,7 @@ class ApiTest {
 
         assertThat(get("/lideres").cuerpo()).isEqualTo("[]");
         assertThat(get("/apoyos").cuerpo()).isEqualTo("[]");
+        assertThat(get("/apoyos?conSublideres=true&liderId=" + liderDeA).codigo()).isEqualTo(404);
         assertThat(get("/resumen").cuerpo()).isEqualTo("[]");
         assertThat(apoyo(liderDeA, CEDULA, "DIGITACION").codigo()).isEqualTo(404);
         assertThat(post("/lideres", Map.of("nombre", "Sub", "liderPadreId", liderDeA)).codigo()).isEqualTo(404);
@@ -288,6 +307,10 @@ class ApiTest {
 
     private static Map<String, Object> fila(Respuesta resumen, String lider) {
         return resumen.<java.util.List<Map<String, Object>>>leer("$[?(@.liderId == '" + lider + "')]").getFirst();
+    }
+
+    private String entregadosPor(String filtro) {
+        return get("/apoyos?" + filtro).<Object>leer("$[*].entregadoPor").toString();
     }
 
     private static int entregadosConSublideres(Respuesta resumen, String lider) {

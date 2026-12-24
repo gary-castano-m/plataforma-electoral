@@ -51,6 +51,8 @@ Un sublíder se compara igual que un líder, también contra el líder al que pe
 
 Por cada líder y sublíder trae lo **propio** y el total **con sus sublíderes**, que suma a todos los que tiene por debajo: cantidad, porcentaje de lo entregado y una descripción en palabras. En el ejemplo de arriba, lo propio de Marta son 10, y con sus sublíderes son 27: los 10 suyos, los 12 de Sara y los 5 de Luis.
 
+El listado de registros también se puede ver de las dos formas, para cualquier líder o sublíder: solo lo suyo, o con `conSublideres=true` lo de todo su grupo. Cada registro dice quién lo entregó (`entregadoPor`).
+
 ### Por qué hexagonal
 
 Las reglas de arriba no dependen de si los datos llegan por HTTP ni de si se guardan en PostgreSQL. La arquitectura hexagonal pone eso por escrito: las reglas van en el centro, y lo demás se conecta desde afuera.

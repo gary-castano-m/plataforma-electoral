@@ -34,7 +34,7 @@ class ApoyosPostgres implements Apoyos {
      * repetido a quien no lo es. Las situaciones son los nombres de {@link Situacion}.
      */
     private static final String COMPARAR = """
-            select a.*,
+            select a.*, dueno.nombre as entregado_por,
                    case
                        when a.estado <> 'CONFIRMADO' then a.estado
                        when otros.nombres is null then 'SIN_VALIDAR'
@@ -47,6 +47,7 @@ class ApoyosPostgres implements Apoyos {
 
     private static final String COMPARADOS = """
             ) a
+            join lider dueno on dueno.id = a.lider_id
             left join lateral (
                 select array_agg(l.nombre order by otro.creado_en, otro.id) as nombres,
                        bool_or((otro.creado_en, otro.id) < (a.creado_en, a.id)) as alguno_antes
@@ -140,13 +141,21 @@ class ApoyosPostgres implements Apoyos {
         return jdbc.sql(COMPARAR + """
                 select * from apoyo
                 where campana_id = :campanaId
-                  and (cast(:liderId as uuid) is null or lider_id = :liderId)
+                  and (cast(:liderId as uuid) is null or lider_id in (
+                      with recursive grupo as (
+                          select id from lider where campana_id = :campanaId and id = :liderId
+                          union all
+                          select hijo.id from lider hijo join grupo on hijo.lider_padre_id = grupo.id
+                          where hijo.campana_id = :campanaId and :conSublideres
+                      )
+                      select id from grupo))
                   and (cast(:estado as text) is null or estado = :estado)
                 order by creado_en, id
                 limit :tamano offset :saltar
                 """ + COMPARADOS)
                 .param("campanaId", campanaId)
                 .param("liderId", filtro.liderId())
+                .param("conSublideres", filtro.conSublideres())
                 .param("estado", estado)
                 .param("tamano", filtro.tamano())
                 .param("saltar", (long) filtro.pagina() * filtro.tamano())
@@ -191,6 +200,7 @@ class ApoyosPostgres implements Apoyos {
     private ApoyoConsultado leerConsultado(ResultSet fila, int numero) throws SQLException {
         return new ApoyoConsultado(
                 leer(fila, numero),
+                fila.getString("entregado_por"),
                 Situacion.valueOf(fila.getString("situacion")),
                 List.of((String[]) fila.getArray("otros_lideres").getArray()));
     }

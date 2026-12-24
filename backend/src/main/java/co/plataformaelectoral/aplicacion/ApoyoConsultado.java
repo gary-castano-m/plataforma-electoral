@@ -8,9 +8,10 @@ import co.plataformaelectoral.dominio.Apoyo;
  * Un apoyo junto con lo que resulta de compararlo con los demás. La situación no se guarda, se calcula al
  * consultar: el registro de un líder pasa de único a repetido cuando otro entrega después a la misma persona.
  *
+ * @param entregadoPor el nombre del líder o sublíder que lo entregó
  * @param otrosLideres quiénes más entregaron a esta persona, en orden de llegada
  */
-public record ApoyoConsultado(Apoyo apoyo, Situacion situacion, List<String> otrosLideres) {
+public record ApoyoConsultado(Apoyo apoyo, String entregadoPor, Situacion situacion, List<String> otrosLideres) {
 
     /** Lo que se le explica a quien mira el listado; {@code null} si no hay nada que advertir. */
     public String advertencia() {

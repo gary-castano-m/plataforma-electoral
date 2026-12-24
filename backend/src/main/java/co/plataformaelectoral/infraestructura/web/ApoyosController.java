@@ -24,6 +24,7 @@ import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -50,7 +51,7 @@ class ApoyosController {
     }
 
     record ApoyoRespuesta(
-            UUID id, UUID liderId, String cedula, String nombre, String cedulaLeida, String nombreLeido,
+            UUID id, UUID liderId, String entregadoPor, String cedula, String nombre, String cedulaLeida, String nombreLeido,
             Origen origen, EstadoApoyo estado, Instant creadoEn, Instant revisadoEn,
             @Schema(description = "SIN_VALIDAR y POR_REVISAR son gris, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo")
             Situacion situacion,
@@ -59,7 +60,8 @@ class ApoyosController {
         static ApoyoRespuesta de(ApoyoConsultado consultado) {
             Apoyo apoyo = consultado.apoyo();
             return new ApoyoRespuesta(
-                    apoyo.id(), apoyo.liderId(), apoyo.cedula() == null ? null : apoyo.cedula().numero(),
+                    apoyo.id(), apoyo.liderId(), consultado.entregadoPor(),
+                    apoyo.cedula() == null ? null : apoyo.cedula().numero(),
                     apoyo.nombre(), apoyo.cedulaLeida(), apoyo.nombreLeido(),
                     apoyo.origen(), apoyo.estado(), apoyo.creadoEn(), apoyo.revisadoEn(),
                     consultado.situacion(), consultado.advertencia(), consultado.otrosLideres());
@@ -109,14 +111,16 @@ class ApoyosController {
     }
 
     @GetMapping("/apoyos")
-    @Operation(summary = "Ver los apoyos, en orden de llegada")
+    @Operation(summary = "Ver los apoyos de toda la campaña, de un líder o de todo su grupo, en orden de llegada")
     List<ApoyoRespuesta> listar(
             @PathVariable UUID campanaId,
             @RequestParam(required = false) UUID liderId,
+            @Parameter(description = "true: también los de todos los que ese líder tiene por debajo")
+            @RequestParam(defaultValue = "false") boolean conSublideres,
             @RequestParam(required = false) EstadoApoyo estado,
             @RequestParam(defaultValue = "0") @Min(0) int pagina,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int tamano) {
-        return apoyos.listar(campanaId, new FiltroApoyos(liderId, estado, pagina, tamano)).stream()
+        return apoyos.listar(campanaId, new FiltroApoyos(liderId, conSublideres, estado, pagina, tamano)).stream()
                 .map(ApoyoRespuesta::de)
                 .toList();
     }

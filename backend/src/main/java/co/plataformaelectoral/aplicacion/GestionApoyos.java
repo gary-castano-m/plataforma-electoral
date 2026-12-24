@@ -55,6 +55,9 @@ public class GestionApoyos {
     @Transactional(readOnly = true)
     public List<ApoyoConsultado> listar(UUID campanaId, FiltroApoyos filtro) {
         campanas.exigirQueExista(campanaId);
+        if (filtro.liderId() != null) {
+            lideres.buscar(campanaId, filtro.liderId());
+        }
         return apoyos.listar(campanaId, filtro);
     }
 
