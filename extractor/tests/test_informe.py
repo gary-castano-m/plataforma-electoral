@@ -87,7 +87,7 @@ def test_fecha_larga(entrega, texto):
     [
         ("no es seguro: el 1 parece 7; las lecturas no coinciden", "algo no se distingue bien"),
         (
-            "no es seguro: borroso; cédula de 9 dígitos: puede faltar uno",
+            "no es seguro: solo hay 9 dígitos; cédula de 9 dígitos: puede faltar uno",
             "cédula de 9 dígitos, puede faltar uno",
         ),
         ("la misma cédula está con otro nombre en a.pdf", "la misma cédula está con otro nombre"),

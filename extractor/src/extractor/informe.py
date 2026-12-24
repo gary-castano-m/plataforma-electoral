@@ -121,8 +121,9 @@ def _motivo_corto(motivo: str) -> str:
     haya que preguntarle al líder.
     """
     motivos = motivo.split("; ")
-    if del_numero := [m for m in motivos if "dígitos" in m or "celular" in m]:
-        return del_numero[0].replace(":", ",")
+    for m in motivos:  # los que empiezan por "no es seguro" son notas libres de quien leyó
+        if ("dígitos" in m or "celular" in m) and not m.startswith("no es seguro"):
+            return m.replace(":", ",")
     corto = motivos[0].split(":")[0].split(" en ")[0]
     return "algo no se distingue bien" if corto == "no es seguro" else corto
 
