@@ -38,7 +38,6 @@ venv/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
-.aws-sam/
 
 # --- Flutter / Dart ---
 .dart_tool/

@@ -7,10 +7,10 @@ Captura apoyos electorales (por foto, voz o digitación), los valida contra la R
 | Carpeta | Qué hay | Stack |
 |---|---|---|
 | `backend/` | API: consolidación, clasificación, reportes | Java 21 + Spring Boot 4.1, arquitectura hexagonal |
-| `extractor/` | Etapas 1 y 2: carpeta de archivos → CSV de cédulas (OCR y voz) | Python 3.13, AWS Lambda |
+| `extractor/` | Etapas 1 y 2: carpeta de archivos → CSV de cédulas (OCR y voz) | Python 3.13, Cloud Run en Google Cloud |
 | `app/` | App móvil del candidato | Flutter (Dart) |
 | `web/` | Plataforma web de administración | Flutter Web |
-| `infra/` | Infraestructura en AWS (us-east-1) | Por definir |
+| `infra/` | Infraestructura en Google Cloud | Por definir |
 | `docs/` | Decisiones técnicas y documentación | Markdown |
 
 ## Las 7 etapas del proceso

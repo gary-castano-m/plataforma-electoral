@@ -9,12 +9,11 @@ Guía para dejar un PC listo para trabajar en este repositorio. Está escrita pa
 | Git | Control de versiones del monorepo |
 | GitHub CLI (`gh`) | Pull requests e issues desde la terminal |
 | JDK 21 (Temurin) | Compilar y correr el backend en Spring Boot |
-| Python 3.13 | El extractor (mismo runtime `python3.13` que usa Lambda) |
+| Python 3.13 | El extractor |
 | Flutter + Dart | La app del candidato y la web de administración |
 | Android Studio (solo el SDK y el emulador) | Probar la app en un celular virtual |
-| Docker | Levantar PostgreSQL local y correr Lambdas con SAM |
-| AWS CLI | Hablar con la cuenta de AWS desde la terminal |
-| AWS SAM CLI | Probar y desplegar las Lambdas del extractor |
+| Docker | Levantar PostgreSQL local y empaquetar los servicios para Cloud Run |
+| Google Cloud CLI (`gcloud`) | Hablar con el proyecto de Google Cloud desde la terminal y desplegar en Cloud Run |
 | VS Code | El editor. Las extensiones recomendadas vienen en `.vscode/extensions.json` |
 
 Maven y Gradle **no** se instalan aparte: el proyecto de Spring Boot trae su *wrapper* (`mvnw`), que descarga la versión exacta que el proyecto necesita. Así todos compilamos con la misma versión.
@@ -48,25 +47,23 @@ echo $env:JAVA_HOME
 
 Si `java -version` sola sigue diciendo 23, es porque el Java de Oracle está antes en el `PATH`. No pasa nada mientras `JAVA_HOME` apunte a la 21, porque el wrapper usa esa. Si quieres que todo diga 21, desinstala el JDK 23 desde *Configuración → Aplicaciones*.
 
-## 2. AWS CLI y SAM CLI
+## 2. Google Cloud CLI
 
 ```powershell
-winget install Amazon.AWSCLI
-winget install Amazon.SAM-CLI
+winget install Google.CloudSDK
 ```
 
 Comprueba en una terminal nueva:
 
 ```powershell
-aws --version
-sam --version
+gcloud --version
 ```
 
-Todavía **no** corras `aws configure`. Las credenciales se crean cuando montemos la cuenta de AWS, con un usuario propio para cada uno y nunca con la cuenta raíz.
+Todavía **no** corras `gcloud init`. Eso se hace cuando creemos el proyecto de Google Cloud, y lo haces tú en el navegador con tu cuenta.
 
 ## 3. Extensiones de VS Code
 
-Abre la carpeta del repositorio en VS Code. Abajo a la derecha te ofrece instalar las extensiones recomendadas: acepta. Si no aparece, ve a Extensiones, escribe `@recommended` e instálalas. Las que te faltaban son **Flutter** (instala Dart sola) y **AWS Toolkit**.
+Abre la carpeta del repositorio en VS Code. Abajo a la derecha te ofrece instalar las extensiones recomendadas: acepta. Si no aparece, ve a Extensiones, escribe `@recommended` e instálalas. Las que te faltaban son **Flutter** (instala Dart sola), **Cloud Code** (Google Cloud), **EditorConfig** y **Ruff**.
 
 ## 4. GitHub CLI
 
@@ -93,7 +90,7 @@ Todo esto debe responder con una versión:
 ```powershell
 git --version; gh --version; & "$env:JAVA_HOME\bin\java" -version
 python --version; flutter --version; docker --version
-aws --version; sam --version
+gcloud --version
 flutter doctor
 ```
 
