@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from extractor.entregas import POR_LEER, cerrar, recibir
 from extractor.modelos import Registro
 from extractor.repetidas import DE_OTRO_SUBLIDER, HOJA, REGISTRO, Previo, marcar_repetidas
@@ -36,6 +38,15 @@ def test_dos_hojas_repetidas_entre_cinco():
     repetidas = [r for r in martes if r.repetido]
     assert {r.repetido for r in repetidas} == {HOJA} and len(repetidas) == 30
     assert repetidas[0].ya_estaba == "2026-12-21, lunes.pdf, página 3, renglón 1"
+
+
+@pytest.mark.parametrize("renglon", ["renglón", "fila", "línea", "párrafo", "persona"])
+def test_reconoce_la_hoja_en_cualquier_formato(renglon):
+    antes, ahora = hoja(1, "lunes"), hoja(1, "martes")
+    for i in range(15):
+        antes[i].ubicacion = ahora[i].ubicacion = f"{renglon} {i + 2}"
+    marcar_repetidas(ahora, previos(*antes), "2026-12-22")
+    assert {r.repetido for r in ahora} == {HOJA}
 
 
 def test_la_misma_hoja_dos_veces_en_una_entrega():

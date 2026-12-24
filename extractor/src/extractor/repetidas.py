@@ -43,7 +43,7 @@ def hoja_de(registro: Registro) -> tuple[str, str]:
 
 
 def sin_renglon(lugar: str) -> str:
-    return re.sub(r"(, )?(renglón|fila) \d+$", "", lugar)
+    return re.sub(r"(, )?(renglón|fila|línea|párrafo|persona) \d+$", "", lugar)
 
 
 def marcar_repetidas(registros: list[Registro], previos: list[Previo], entrega: str) -> None:
