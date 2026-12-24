@@ -55,9 +55,12 @@ Si Marta entrega a una persona y después Julio entrega a la misma, se guardan l
 | `SIN_VALIDAR` | Gris | No aparece en ningún otro listado, pero falta consultarla en la Registraduría. Cuenta |
 | `REPETIDO_PRIMERO` | Amarillo | Otro líder también la entregó, pero este fue el primero. Cuenta |
 | `REPETIDO_DESPUES` | Rojo | Otro líder la entregó antes. No cuenta |
+| `DUPLICADO_PROPIO` | Aparte | El mismo líder ya la había entregado. No suma otra vez |
 | `POR_REVISAR` | Gris | Falta que una persona lo mire. Todavía no se compara |
 
 El registro de Marta **cambia solo**: era `SIN_VALIDAR` y pasa a `REPETIDO_PRIMERO` cuando llega el de Julio. Por eso la situación no se guarda en la base, se calcula cada vez que se consulta. Si se guardara, habría que acordarse de corregir el de Marta cada vez que otro líder entrega algo.
+
+**Una hoja que llega dos veces.** Juan entrega 150 registros el lunes. El martes entrega 75, pero 30 vienen de dos hojas que ya había entregado. Los 30 se guardan como `DUPLICADO_PROPIO`, con la fecha de la primera entrega. El resumen dice 225 entregados, 30 duplicados y 195 que cuentan. No salen en rojo ni en amarillo porque nadie más trajo a esas personas.
 
 Todavía no hay **verde**. Verde va a significar dos cosas a la vez: no se repite y la Registraduría ya la validó. Llega con el módulo de validación. Pintarla de verde antes sería prometer algo que nadie ha comprobado.
 
