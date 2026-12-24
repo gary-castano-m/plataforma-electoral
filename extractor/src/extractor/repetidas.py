@@ -39,7 +39,11 @@ class Previo:
 
 def hoja_de(registro: Registro) -> tuple[str, str]:
     """("listas.pdf", "página 2") para todo lo que está en "página 2, renglón 5"."""
-    return registro.archivo, re.sub(r"(, )?(renglón|fila) \d+$", "", registro.ubicacion)
+    return registro.archivo, sin_renglon(registro.ubicacion)
+
+
+def sin_renglon(lugar: str) -> str:
+    return re.sub(r"(, )?(renglón|fila) \d+$", "", lugar)
 
 
 def marcar_repetidas(registros: list[Registro], previos: list[Previo], entrega: str) -> None:

@@ -24,7 +24,7 @@ from .lote import cruzar, preparar
 from .modelos import Registro
 from .proceso import escribir_csv, escribir_resultados
 from .reglas import normalizar, parecido
-from .repetidas import HOJA, Previo, hoja_de, marcar_repetidas
+from .repetidas import HOJA, Previo, hoja_de, marcar_repetidas, sin_renglon
 
 POR_LEER = "Por leer"
 REGISTRO = "entregas.csv"
@@ -246,8 +246,9 @@ def _correr(args: argparse.Namespace) -> None:
         dudosos = sum(r.dudoso for r in registros if not r.repetido)
         nuevas = len(registros) - len(repetidos) - dudosos
         print(f"Listas: {nuevas}. A revisión: {dudosos}. Repetidas: {len(repetidos)}.")
-        for archivo, lugar in dict.fromkeys(hoja_de(r) for r in repetidos if r.repetido == HOJA):
-            print(f"Hoja repetida, no se suma otra vez: {archivo} {lugar}".rstrip())
+        hojas = {hoja_de(r): sin_renglon(r.ya_estaba) for r in repetidos if r.repetido == HOJA}
+        for hoja, original in hojas.items():
+            print(f"Hoja repetida, no se suma: {' '.join(hoja).rstrip()}. Ya estaba en {original}")
         return
     for entrega in pendientes(raiz):
         lote = json.loads((entrega / "trabajo" / "lote.json").read_text("utf-8"))
