@@ -26,12 +26,14 @@ public class GestionApoyos {
 
     private final GestionCampanas campanas;
     private final GestionLideres lideres;
+    private final GestionGrupos grupos;
     private final Apoyos apoyos;
     private final Clock reloj;
 
-    public GestionApoyos(GestionCampanas campanas, GestionLideres lideres, Apoyos apoyos, Clock reloj) {
+    public GestionApoyos(GestionCampanas campanas, GestionLideres lideres, GestionGrupos grupos, Apoyos apoyos, Clock reloj) {
         this.campanas = campanas;
         this.lideres = lideres;
+        this.grupos = grupos;
         this.apoyos = apoyos;
         this.reloj = reloj;
     }
@@ -58,6 +60,9 @@ public class GestionApoyos {
         if (filtro.liderId() != null) {
             lideres.buscar(campanaId, filtro.liderId());
         }
+        if (filtro.grupoId() != null) {
+            grupos.buscar(campanaId, filtro.grupoId());
+        }
         return apoyos.listar(campanaId, filtro);
     }
 
@@ -73,9 +78,39 @@ public class GestionApoyos {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ResumenGrupo> resumirPorGrupo(UUID campanaId) {
+        List<Lider> todos = lideres.listar(campanaId);
+        Map<UUID, Totales> conSublideres = sumarHaciaArriba(todos, apoyos.totalesPorLider(campanaId));
+        Map<UUID, Lider> porId = porId(todos);
+        return grupos.listar(campanaId).stream().map(grupo -> {
+            List<Lider> encabezados = todos.stream().filter(lider -> grupo.id().equals(lider.grupoId())).toList();
+            long sublideres = todos.stream()
+                    .filter(Lider::esSublider)
+                    .filter(lider -> grupo.id().equals(cabeza(lider, porId).grupoId()))
+                    .count();
+            Totales totales = encabezados.stream()
+                    .map(lider -> conSublideres.get(lider.id()))
+                    .reduce(SIN_REGISTROS, Totales::mas);
+            return new ResumenGrupo(grupo.id(), grupo.nombre(), encabezados.size(), sublideres, totales);
+        }).toList();
+    }
+
+    private static Lider cabeza(Lider lider, Map<UUID, Lider> porId) {
+        Lider actual = lider;
+        while (actual.esSublider()) {
+            actual = porId.get(actual.liderPadreId());
+        }
+        return actual;
+    }
+
+    private static Map<UUID, Lider> porId(List<Lider> todos) {
+        return todos.stream().collect(Collectors.toMap(Lider::id, Function.identity()));
+    }
+
     /** Le suma lo de cada líder a él mismo y a todos los que tiene por encima, hasta llegar a la cabeza. */
     private static Map<UUID, Totales> sumarHaciaArriba(List<Lider> todos, Map<UUID, Totales> propios) {
-        Map<UUID, Lider> porId = todos.stream().collect(Collectors.toMap(Lider::id, Function.identity()));
+        Map<UUID, Lider> porId = porId(todos);
         Map<UUID, Totales> sumas = new HashMap<>();
         for (Lider lider : todos) {
             Totales propio = propios.getOrDefault(lider.id(), SIN_REGISTROS);

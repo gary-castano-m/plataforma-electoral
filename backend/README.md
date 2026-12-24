@@ -16,6 +16,14 @@ Campaña A ── Marta (líder): 10 apoyos
 Campaña B ── ...              nunca se mezcla con la A
 ```
 
+### Los grupos
+
+Varios líderes pueden venir juntos bajo un nombre. El grupo "Nueva Generación" puede tener 8 líderes, 3 de ellos con sublíderes. El grupo **no es una persona**: no entrega apoyos, solo encabeza a quienes sí.
+
+- Es opcional: un líder está en un grupo o en ninguno.
+- Al grupo entra el líder, y sus sublíderes entran con él.
+- Tiene sus propios totales y su listado. Si dos de sus líderes traen a la misma persona, en el grupo cuenta una sola vez.
+
 ### Los estados de un apoyo
 
 Un dígito mal leído es la cédula de otra persona. Por eso un apoyo no siempre cuenta apenas llega:
@@ -51,7 +59,7 @@ Un sublíder se compara igual que un líder, también contra el líder al que pe
 
 Por cada líder y sublíder trae lo **propio** y el total **con sus sublíderes**, que suma a todos los que tiene por debajo: cantidad, porcentaje de lo entregado y una descripción en palabras. En el ejemplo de arriba, lo propio de Marta son 10, y con sus sublíderes son 27: los 10 suyos, los 12 de Sara y los 5 de Luis.
 
-El listado de registros también se puede ver de las dos formas, para cualquier líder o sublíder: solo lo suyo, o con `conSublideres=true` lo de todo su grupo. Cada registro dice quién lo entregó (`entregadoPor`).
+El listado de registros también se puede ver de las dos formas, para cualquier líder o sublíder: solo lo suyo, o con `conSublideres=true` lo suyo y lo de todos los que tiene por debajo. Con `grupoId` se ve el listado de un grupo completo. Cada registro dice quién lo entregó (`entregadoPor`).
 
 ### Por qué hexagonal
 
@@ -100,6 +108,7 @@ Abre <http://localhost:8080>. En cada operación: clic en ella, **Try it out**, 
 6. **Ver los totales.** Marta entregó 2: 1 cuenta (50 %) y 1 está por revisar (50 %). Julio entregó 1 y no cuenta ninguno.
 7. **Confirmar** el del paso 5 con la cédula `1900000102` y mirar los totales otra vez: a Marta le cuentan 2 (100 %).
 8. **Registrar** uno con origen `DIGITACION` y cédula `3000000003`. Responde error 400 y explica por qué.
+9. **Crear un grupo** "Nueva Generación", copiar su `id` y **meter** a Marta y a Julio. En los totales del grupo: 2 líderes, 3 entregados y 2 que cuentan, porque la persona repetida suma una sola vez.
 
 Usa siempre datos inventados.
 

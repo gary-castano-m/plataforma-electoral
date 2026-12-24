@@ -111,16 +111,18 @@ class ApoyosController {
     }
 
     @GetMapping("/apoyos")
-    @Operation(summary = "Ver los apoyos de toda la campaña, de un líder o de todo su grupo, en orden de llegada")
+    @Operation(summary = "Ver los apoyos de toda la campaña, de un líder (solo o con su gente) o de un grupo, en orden de llegada")
     List<ApoyoRespuesta> listar(
             @PathVariable UUID campanaId,
             @RequestParam(required = false) UUID liderId,
             @Parameter(description = "true: también los de todos los que ese líder tiene por debajo")
             @RequestParam(defaultValue = "false") boolean conSublideres,
+            @RequestParam(required = false) UUID grupoId,
             @RequestParam(required = false) EstadoApoyo estado,
             @RequestParam(defaultValue = "0") @Min(0) int pagina,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int tamano) {
-        return apoyos.listar(campanaId, new FiltroApoyos(liderId, conSublideres, estado, pagina, tamano)).stream()
+        return apoyos.listar(campanaId, new FiltroApoyos(liderId, conSublideres, grupoId, estado, pagina, tamano))
+                .stream()
                 .map(ApoyoRespuesta::de)
                 .toList();
     }

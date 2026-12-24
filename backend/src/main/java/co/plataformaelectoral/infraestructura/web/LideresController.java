@@ -29,10 +29,10 @@ class LideresController {
                     description = "Solo para un sublíder: el id del líder al que pertenece") UUID liderPadreId) {
     }
 
-    record LiderRespuesta(UUID id, String nombre, UUID liderPadreId, boolean esSublider) {
+    record LiderRespuesta(UUID id, String nombre, UUID liderPadreId, UUID grupoId, boolean esSublider) {
 
         static LiderRespuesta de(Lider lider) {
-            return new LiderRespuesta(lider.id(), lider.nombre(), lider.liderPadreId(), lider.esSublider());
+            return new LiderRespuesta(lider.id(), lider.nombre(), lider.liderPadreId(), lider.grupoId(), lider.esSublider());
         }
     }
 

@@ -142,13 +142,21 @@ class ApoyosPostgres implements Apoyos {
                 select * from apoyo
                 where campana_id = :campanaId
                   and (cast(:liderId as uuid) is null or lider_id in (
-                      with recursive grupo as (
+                      with recursive su_gente as (
                           select id from lider where campana_id = :campanaId and id = :liderId
                           union all
-                          select hijo.id from lider hijo join grupo on hijo.lider_padre_id = grupo.id
+                          select hijo.id from lider hijo join su_gente on hijo.lider_padre_id = su_gente.id
                           where hijo.campana_id = :campanaId and :conSublideres
                       )
-                      select id from grupo))
+                      select id from su_gente))
+                  and (cast(:grupoId as uuid) is null or lider_id in (
+                      with recursive del_grupo as (
+                          select id from lider where campana_id = :campanaId and grupo_id = :grupoId
+                          union all
+                          select hijo.id from lider hijo join del_grupo on hijo.lider_padre_id = del_grupo.id
+                          where hijo.campana_id = :campanaId
+                      )
+                      select id from del_grupo))
                   and (cast(:estado as text) is null or estado = :estado)
                 order by creado_en, id
                 limit :tamano offset :saltar
@@ -156,6 +164,7 @@ class ApoyosPostgres implements Apoyos {
                 .param("campanaId", campanaId)
                 .param("liderId", filtro.liderId())
                 .param("conSublideres", filtro.conSublideres())
+                .param("grupoId", filtro.grupoId())
                 .param("estado", estado)
                 .param("tamano", filtro.tamano())
                 .param("saltar", (long) filtro.pagina() * filtro.tamano())

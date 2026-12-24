@@ -147,6 +147,50 @@ class ApiTest {
     }
 
     @Test
+    void unGrupoEncabezaAVariosLideresYSusSublideresEntranConEllos() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+        String lina = crearLider(campana, "Lina Prueba");
+        String grupo = crear("/grupos", Map.of("nombre", "Nueva Generación"));
+        apoyo(marta, CEDULA, "DIGITACION");
+        apoyo(sara, "1900000102", "DIGITACION");
+        apoyo(julio, CEDULA, "DIGITACION");
+        apoyo(lina, "1900000103", "DIGITACION");
+
+        assertThat(put("/lideres/" + marta + "/grupo", Map.of("grupoId", grupo)).codigo()).isEqualTo(200);
+        assertThat(put("/lideres/" + julio + "/grupo", Map.of("grupoId", grupo)).codigo()).isEqualTo(200);
+
+        Respuesta resumen = get("/grupos/resumen");
+        assertThat(resumen.<String>leer("$[0].nombre")).isEqualTo("Nueva Generación");
+        assertThat(resumen.<Integer>leer("$[0].lideres")).isEqualTo(2);
+        assertThat(resumen.<Integer>leer("$[0].sublideres")).isEqualTo(1);
+        assertThat(resumen.<Integer>leer("$[0].totales.entregados")).isEqualTo(3);
+        // Marta y Julio trajeron a la misma persona: en el grupo cuenta una vez.
+        assertThat(resumen.<Integer>leer("$[0].totales.cuentan.cantidad")).isEqualTo(2);
+        assertThat(entregadosPor("grupoId=" + grupo))
+                .isEqualTo("[\"Marta Prueba\",\"Sara Prueba\",\"Julio Prueba\"]");
+
+        assertThat(pedir(HttpMethod.DELETE, "/api/campanas/" + campana + "/lideres/" + marta + "/grupo", null).codigo())
+                .isEqualTo(200);
+        assertThat(entregadosPor("grupoId=" + grupo)).isEqualTo("[\"Julio Prueba\"]");
+    }
+
+    @Test
+    void losGruposTienenNombreUnicoSoloAgrupanLideresYNoCruzanCampanas() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+        String grupo = crear("/grupos", Map.of("nombre", "Nueva Generación"));
+
+        assertThat(post("/grupos", Map.of("nombre", "nueva  generación")).codigo()).isEqualTo(409);
+        assertThat(put("/lideres/" + sara + "/grupo", Map.of("grupoId", grupo)).codigo()).isEqualTo(409);
+
+        campana = crearCampana("Campaña B");
+        String liderDeB = crearLider(campana, "Lina Prueba");
+        assertThat(get("/grupos").cuerpo()).isEqualTo("[]");
+        assertThat(get("/apoyos?grupoId=" + grupo).codigo()).isEqualTo(404);
+        assertThat(put("/lideres/" + liderDeB + "/grupo", Map.of("grupoId", grupo)).codigo()).isEqualTo(404);
+        assertThat(post("/grupos", Map.of("nombre", "Nueva Generación")).codigo()).isEqualTo(201);
+    }
+
+    @Test
     void cadaQuienSumaLoDeTodosLosQueTienePorDebajo() {
         // Marta -> Sara -> Luis -> Rosa, y Pablo también debajo de Sara. Julio va aparte.
         String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
@@ -289,6 +333,10 @@ class ApiTest {
 
     private Respuesta post(String ruta, Object datos) {
         return pedir(HttpMethod.POST, "/api/campanas/" + campana + ruta, datos);
+    }
+
+    private Respuesta put(String ruta, Object datos) {
+        return pedir(HttpMethod.PUT, "/api/campanas/" + campana + ruta, datos);
     }
 
     private Respuesta get(String ruta) {

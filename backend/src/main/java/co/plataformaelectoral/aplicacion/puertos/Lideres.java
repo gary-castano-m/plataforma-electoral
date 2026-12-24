@@ -11,6 +11,8 @@ public interface Lideres {
 
     void guardar(Lider lider);
 
+    void actualizarGrupo(Lider lider);
+
     Optional<Lider> buscar(UUID campanaId, UUID id);
 
     List<Lider> listar(UUID campanaId);
