@@ -1,0 +1,114 @@
+package co.plataformaelectoral.infraestructura.web;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import co.plataformaelectoral.aplicacion.ApoyoConsultado;
+import co.plataformaelectoral.aplicacion.FiltroApoyos;
+import co.plataformaelectoral.aplicacion.GestionApoyos;
+import co.plataformaelectoral.aplicacion.ResumenLider;
+import co.plataformaelectoral.dominio.Apoyo;
+import co.plataformaelectoral.dominio.EstadoApoyo;
+import co.plataformaelectoral.dominio.Origen;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+@RestController
+@RequestMapping("/api/campanas/{campanaId}")
+@Tag(name = "3. Apoyos")
+class ApoyosController {
+
+    record NuevoApoyo(
+            @NotNull UUID liderId,
+            @Size(max = 200) @Schema(example = "1.900.000.101") String cedula,
+            @Size(max = 500) @Schema(example = "Ana Prueba Uno") String nombre,
+            @NotNull Origen origen) {
+    }
+
+    record DatosCorrectos(
+            @Schema(example = "1.900.000.101") String cedula,
+            @Schema(example = "Ana Prueba Uno") String nombre) {
+    }
+
+    record ApoyoRespuesta(
+            UUID id, UUID liderId, String cedula, String nombre, String cedulaLeida, String nombreLeido,
+            Origen origen, EstadoApoyo estado, Instant creadoEn, Instant revisadoEn) {
+
+        static ApoyoRespuesta de(Apoyo apoyo) {
+            return new ApoyoRespuesta(
+                    apoyo.id(), apoyo.liderId(), apoyo.cedula() == null ? null : apoyo.cedula().numero(),
+                    apoyo.nombre(), apoyo.cedulaLeida(), apoyo.nombreLeido(),
+                    apoyo.origen(), apoyo.estado(), apoyo.creadoEn(), apoyo.revisadoEn());
+        }
+    }
+
+    record ApoyoEnLista(ApoyoRespuesta apoyo, boolean repetido) {
+
+        static ApoyoEnLista de(ApoyoConsultado consultado) {
+            return new ApoyoEnLista(ApoyoRespuesta.de(consultado.apoyo()), consultado.repetido());
+        }
+    }
+
+    private final GestionApoyos apoyos;
+
+    ApoyosController(GestionApoyos apoyos) {
+        this.apoyos = apoyos;
+    }
+
+    @PostMapping("/apoyos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Registrar un apoyo")
+    ApoyoRespuesta registrar(@PathVariable UUID campanaId, @Valid @RequestBody NuevoApoyo datos) {
+        return ApoyoRespuesta.de(
+                apoyos.registrar(campanaId, datos.liderId(), datos.cedula(), datos.nombre(), datos.origen()));
+    }
+
+    @GetMapping("/apoyos")
+    @Operation(summary = "Ver los apoyos, en orden de llegada")
+    List<ApoyoEnLista> listar(
+            @PathVariable UUID campanaId,
+            @RequestParam(required = false) UUID liderId,
+            @RequestParam(required = false) EstadoApoyo estado,
+            @RequestParam(defaultValue = "0") @Min(0) int pagina,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int tamano) {
+        return apoyos.listar(campanaId, new FiltroApoyos(liderId, estado, pagina, tamano)).stream()
+                .map(ApoyoEnLista::de)
+                .toList();
+    }
+
+    @PostMapping("/apoyos/{apoyoId}/confirmacion")
+    @Operation(summary = "Confirmar un apoyo por revisar, con los datos correctos")
+    ApoyoRespuesta confirmar(
+            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @RequestBody DatosCorrectos datos) {
+        return ApoyoRespuesta.de(apoyos.confirmar(campanaId, apoyoId, datos.cedula(), datos.nombre()));
+    }
+
+    @PostMapping("/apoyos/{apoyoId}/descarte")
+    @Operation(summary = "Descartar un apoyo por revisar")
+    ApoyoRespuesta descartar(@PathVariable UUID campanaId, @PathVariable UUID apoyoId) {
+        return ApoyoRespuesta.de(apoyos.descartar(campanaId, apoyoId));
+    }
+
+    @GetMapping("/resumen")
+    @Operation(summary = "Ver cuántos apoyos lleva cada líder")
+    List<ResumenLider> resumir(@PathVariable UUID campanaId) {
+        return apoyos.resumirPorLider(campanaId);
+    }
+}

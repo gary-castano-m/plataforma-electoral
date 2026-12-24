@@ -1,0 +1,25 @@
+package co.plataformaelectoral.aplicacion.puertos;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import co.plataformaelectoral.dominio.Campana;
+
+/** Puerto de salida: lo que la aplicación necesita de donde se guarden las campañas. */
+public interface Campanas {
+
+    void guardar(Campana campana);
+
+    void actualizarEstado(Campana campana);
+
+    Optional<Campana> buscar(UUID id);
+
+    /** Igual que buscar, pero nadie puede cambiarle el estado hasta que termine la operación en curso. */
+    Optional<Campana> buscarParaEscribirEnElla(UUID id);
+
+    /** Igual que buscar, pero espera a que terminen las escrituras en curso y detiene las nuevas. */
+    Optional<Campana> buscarParaCambiarEstado(UUID id);
+
+    List<Campana> listar();
+}

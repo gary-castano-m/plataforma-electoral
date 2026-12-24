@@ -1,0 +1,21 @@
+# 0006. Bases del backend
+
+Fecha: 2026-12-24
+Estado: propuesta (se aprueba al unir su pull request)
+
+## Contexto
+El backend empieza con campañas, líderes y apoyos. Hay que fijar versiones, la forma de hablar con la base de datos y cómo se separan las campañas.
+
+## Decisión
+- **Spring Boot 4.2 en lugar de 4.1.** La 4.1 tiene soporte gratuito hasta el 31 de julio de 2027 y la 4.2 hasta diciembre de 2027 ([calendario](https://ecorpit.com/spring-boot-4-1-end-of-support-2027/)). Con la 4.1 llegaríamos a las elecciones de octubre sin parches de seguridad.
+- **PostgreSQL 18**, la versión por defecto de [Cloud SQL](https://docs.cloud.google.com/sql/docs/postgres/db-versions). Se desarrolla con la misma que se va a usar en la nube.
+- **SQL directo (`JdbcClient`) en lugar de JPA.** Con JPA habría que tener cada clase dos veces, una para el dominio y otra con anotaciones para la base, o dejar que la base se meta en el dominio. Lo que más pesa aquí son conteos y repetidos, que en SQL se escriben y se entienden mejor.
+- **Flyway** crea y cambia las tablas con archivos numerados. Un archivo ya aplicado no se edita: se agrega otro.
+- **La campaña hace parte de las llaves foráneas**, así la base rechaza un apoyo cuyo líder es de otra campaña aunque el código falle.
+- **Los repetidos entre líderes se guardan y se calculan al consultar.** Cuenta el que se entregó primero.
+
+## Consecuencias
+- El SQL se escribe a mano: si cambia una columna, hay que cambiarlo en su clase de `persistencia/`.
+- La 4.2 también se vence: a finales de 2027 toca subir de versión.
+- La seguridad por filas de PostgreSQL y el registro de quién hizo cada cambio quedan para el módulo de usuarios. Hasta entonces el backend no se publica.
+- Con 230.000 apoyos inventados el resumen por líder tardó unos 1,8 segundos en la máquina de pruebas. Alcanza para empezar; se mejora cuando exista el panel del candidato.
