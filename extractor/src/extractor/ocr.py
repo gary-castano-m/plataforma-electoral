@@ -33,7 +33,13 @@ class Hoja:
     lider: str = ""
 
 
+class ErrorDeLector(Exception):
+    """El lector no pudo leer. El mensaje se le muestra a la persona, sin datos de la hoja."""
+
+
 class LectorImagen(ABC):
+    gastado_usd = 0.0  # los que cobran por hoja van sumando aquí
+
     @abstractmethod
     def leer_filas(self, imagen: Image.Image, lugar: str) -> list[Fila]: ...
 

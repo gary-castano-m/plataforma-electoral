@@ -18,11 +18,20 @@ from PIL import Image
 
 from .lectores import paginas_como_imagenes
 from .modelos import Registro
-from .ocr import LectorImagen, OcrLocal, leer_imagen
+from .ocr import ErrorDeLector, LectorImagen, OcrLocal, leer_imagen
 from .reglas import Interprete, normalizar, revisar_cedula
 
+
+def _claude() -> LectorImagen:
+    # Se importa aquí para que "local" funcione sin instalar lo de la nube.
+    from .lector_claude import LectorClaude
+
+    return LectorClaude()
+
+
 # Para comparar otro lector: se crea su clase (ver ocr.py) y se agrega aquí.
-LECTORES: dict[str, Callable[[], LectorImagen]] = {"local": OcrLocal}
+# "claude" envía las hojas a Anthropic; "local" no envía nada.
+LECTORES: dict[str, Callable[[], LectorImagen]] = {"local": OcrLocal, "claude": _claude}
 
 
 @dataclass
@@ -44,6 +53,7 @@ class Puntaje:
     nombres_parecidos: int = 0
     sobrantes: int = 0
     segundos: float = 0.0
+    dolares: float = 0.0
 
 
 def leer_respuestas(ruta: Path) -> list[Respuesta]:
@@ -100,6 +110,7 @@ def medir(
         puntaje.segundos += time.perf_counter() - inicio
         registros = Interprete("comparación").interpretar(filas)
         calificar([r for r in respuestas if r.pagina == pagina], registros, puntaje)
+    puntaje.dolares = lector.gastado_usd
     return puntaje
 
 
@@ -117,6 +128,7 @@ def mostrar(nombre: str, p: Puntaje) -> str:
             f"  Nombres casi iguales:               {de(p.nombres_parecidos, p.nombres)}",
             f"  Registros de más:                   {p.sobrantes}",
             f"  Tiempo:                             {p.segundos:.0f} s",
+            f"  Costo:                              US${p.dolares:.2f}",
         ]
     )
 
@@ -136,7 +148,10 @@ def main() -> None:
         parser.error("el archivo de respuestas está vacío")
     imagenes = paginas_como_imagenes(args.pdf, sorted({r.pagina for r in respuestas}))
     for nombre in nombres:
-        print(mostrar(nombre, medir(LECTORES[nombre](), imagenes, respuestas)))
+        try:
+            print(mostrar(nombre, medir(LECTORES[nombre](), imagenes, respuestas)))
+        except ErrorDeLector as error:
+            print(f"{nombre}\n  No se pudo medir: {error}")
 
 
 if __name__ == "__main__":

@@ -91,6 +91,15 @@ python -m extractor.respuestas planilla.pdf --paginas 1,4,6
 python -m extractor.comparar planilla.pdf respuestas.csv --lectores local
 ```
 
+Para medir también a Claude se agrega `--lectores local,claude`. **Ese lector envía las hojas a los servidores de Anthropic y cobra por hoja**; el local no envía nada. El extractor normal no lo usa: solo aparece cuando se pide en esta comparación. Antes hay que guardar la clave una vez:
+
+```powershell
+pip install -e ".[nube]"
+python -m extractor.clave
+```
+
+La clave queda en el Administrador de credenciales de Windows, no en un archivo. Así no se puede subir a GitHub por accidente. Con `--borrar` se quita.
+
 Las respuestas las escribe una persona con las casillas vacías. Si vinieran llenas con lo que leyó un programa, ese programa saldría favorecido: sería como calificar un examen con las respuestas de uno de los alumnos.
 
 El dato que más importa no es solo cuántas salen exactas, sino cuántas salen **equivocadas pero parecen correctas**: esas son las que podrían terminar siendo otra persona.
@@ -105,6 +114,7 @@ El dato que más importa no es solo cuántas salen exactas, sino cuántas salen 
 | `tabla.py` | Une cada nombre con su cédula en las planillas a mano |
 | `reglas.py` | Qué es una cédula, un nombre, un líder, y qué es dudoso |
 | `comparar.py`, `respuestas.py` | Miden qué lector acierta más |
+| `lector_claude.py`, `clave.py` | El lector de Claude y dónde se guarda su clave |
 | `proceso.py` | Une todo y escribe los CSV |
 
 Para aprenderlo, empieza por `reglas.py` junto con `tests/test_reglas.py`: cada prueba es un ejemplo. Las pruebas se corren con `pytest`.
