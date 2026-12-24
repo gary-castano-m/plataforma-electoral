@@ -1,0 +1,78 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'apoyo_de_pruebas.dart';
+
+void main() {
+  setUpAll(prepararIdioma);
+
+  testWidgets('de la lista de campañas se llega a los resultados', (tester) async {
+    await abrir(tester, BackendFalso(), '/');
+    await tester.tap(find.text('Campaña A'));
+    await tester.pumpAndSettle();
+    // 20 + 2 del grupo y 5 de Julio, de 34 entregados.
+    expect(find.text('cuentan de 34 entregados (79,4 %)'), findsOne);
+  });
+
+  testWidgets('en Individual solo se ve lo propio y en Grupal también su gente', (tester) async {
+    final backend = BackendFalso();
+    await abrir(tester, backend, '/campanas/c1/resultados?lider=marta');
+    expect(find.text('cuentan de 27 entregados (81,5 %)'), findsOne);
+    expect(backend.pedidosA('/apoyos').last.url.queryParameters, containsPair('conSublideres', 'true'));
+
+    await tester.tap(find.text('Individual'));
+    await tester.pumpAndSettle();
+    expect(find.text('cuentan de 13 entregados (76,9 %)'), findsOne);
+    final parametros = backend.pedidosA('/apoyos').last.url.queryParameters;
+    expect(parametros, containsPair('liderId', 'marta'));
+    expect(parametros, isNot(contains('conSublideres')));
+  });
+
+  testWidgets('cada resta se ve con su cantidad y cada repetido con su explicación', (tester) async {
+    await abrir(tester, BackendFalso(), '/campanas/c1/resultados?lider=marta&vista=individual');
+    expect(find.text('−3'), findsOne);
+    expect(find.textContaining('hoja repetida', findRichText: true), findsOne);
+    expect(find.text('1.900.000.101'), findsOne);
+    expect(find.text('Repetida: después también la entregó Julio. Cuenta aquí.'), findsOne);
+  });
+
+  testWidgets('el árbol abre a los sublíderes y deja elegir un grupo', (tester) async {
+    final backend = BackendFalso();
+    await abrir(tester, backend, '/campanas/c1/resultados');
+    expect(find.text('Sara'), findsNothing);
+    await tester.tap(find.byTooltip('Mostrar la gente de Marta'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sara'), findsOne);
+
+    await tester.tap(find.text('Nueva Generación'));
+    await tester.pumpAndSettle();
+    expect(find.text('Grupo con 1 líder y 1 sublíder'), findsOne);
+    expect(backend.pedidosA('/apoyos').last.url.queryParameters, containsPair('grupoId', 'g1'));
+  });
+
+  testWidgets('en un celular nada se sale de la pantalla y se puede cambiar de líder', (tester) async {
+    await abrir(tester, BackendFalso(), '/campanas/c1/resultados?lider=marta', pantalla: const Size(360, 740));
+    await tester.tap(find.text('Elegir grupo o líder'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Julio'));
+    await tester.pumpAndSettle();
+    expect(find.text('cuentan de 7 entregados (71,4 %)'), findsOne);
+  });
+
+  testWidgets('si el backend está apagado lo dice, y se puede reintentar', (tester) async {
+    final backend = BackendFalso()..apagado = true;
+    await abrir(tester, backend, '/campanas/c1/resultados');
+    expect(find.textContaining('No se pudo conectar con el backend'), findsOne);
+    backend.apagado = false;
+    await tester.tap(find.text('Intentar otra vez'));
+    await tester.pumpAndSettle();
+    expect(find.text('Registros entregados'), findsOne);
+  });
+
+  testWidgets('un líder que no existe lleva de vuelta a la campaña', (tester) async {
+    await abrir(tester, BackendFalso(), '/campanas/c1/resultados?lider=nadie');
+    await tester.tap(find.widgetWithText(FilledButton, 'Ver toda la campaña'));
+    await tester.pumpAndSettle();
+    expect(find.text('Registros entregados'), findsOne);
+  });
+}
