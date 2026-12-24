@@ -1,13 +1,19 @@
 """De una imagen a filas de texto.
 
-`MotorOCR` es el "enchufe": hoy se conecta RapidOCR, que corre en tu computador y no le manda
-los datos a nadie. Mañana se puede conectar un OCR de Google sin tocar las reglas ni los lectores.
+`LectorImagen` es el "enchufe": hoy se conecta RapidOCR, que corre en tu computador y no le manda
+los datos a nadie. Para conectar otro hay dos caminos, según lo que devuelva:
+
+- `LectorPorTextos`: textos sueltos con su posición (OCR clásico). Aquí se rearman los renglones.
+- `LectorDeTablas`: la lista de personas ya armada (un modelo que entiende la hoja completa).
+
+En los dos casos salen filas, así que las reglas y la revisión no cambian.
 """
 
 import math
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from functools import cache
 from statistics import median
-from typing import Protocol
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -19,11 +25,52 @@ Punto = tuple[float, float]
 Texto = tuple[list[Punto], str, float]  # (las 4 esquinas, lo que dice, confianza)
 
 
-class MotorOCR(Protocol):
+@dataclass
+class Hoja:
+    """Lo que entiende de una hoja un lector que devuelve la tabla armada."""
+
+    personas: list[tuple[str, str]]  # (nombre, cédula), tal como están escritos
+    lider: str = ""
+
+
+class ErrorDeLector(Exception):
+    """El lector no pudo leer. El mensaje se le muestra a la persona, sin datos de la hoja."""
+
+
+class LectorImagen(ABC):
+    gastado_usd = 0.0  # los que cobran por hoja van sumando aquí
+
+    @abstractmethod
+    def leer_filas(self, imagen: Image.Image, lugar: str) -> list[Fila]: ...
+
+
+class LectorPorTextos(LectorImagen):
+    @abstractmethod
     def leer(self, imagen: Image.Image) -> list[Texto]: ...
 
+    def leer_filas(self, imagen: Image.Image, lugar: str) -> list[Fila]:
+        return agrupar_en_filas(self.leer(imagen), lugar)
 
-class OcrLocal:
+
+class LectorDeTablas(LectorImagen):
+    @abstractmethod
+    def leer_tabla(self, imagen: Image.Image) -> Hoja: ...
+
+    def leer_filas(self, imagen: Image.Image, lugar: str) -> list[Fila]:
+        hoja = self.leer_tabla(imagen)
+        prefijo = f"{lugar}, " if lugar else ""
+        # Se escriben como una planilla cualquiera, para que pasen por las mismas reglas.
+        filas = [
+            Fila([Celda("Líder:"), Celda(hoja.lider)], "", True, sobre_titulos=True),
+            Fila([Celda("Nombre"), Celda("Cédula")], "", True),
+        ]
+        for n, (nombre, cedula) in enumerate(hoja.personas, 1):
+            celdas = [Celda(nombre), Celda(cedula)]
+            filas.append(Fila(celdas, f"{prefijo}persona {n}", True, sin_confianza=True))
+        return filas
+
+
+class OcrLocal(LectorPorTextos):
     def leer(self, imagen: Image.Image) -> list[Texto]:
         # use_cls=False: ese paso decide si un texto está de cabeza, y con números a mano se
         # equivoca: volteaba "1045" y leía "ShOL".
@@ -48,10 +95,10 @@ def _rapidocr():
     return RapidOCR(params={"Global.log_level": "error"})
 
 
-def leer_imagen(imagen: Image.Image, motor: MotorOCR, lugar: str = "") -> list[Fila]:
+def leer_imagen(imagen: Image.Image, motor: LectorImagen, lugar: str = "") -> list[Fila]:
     # La foto del celular guarda "estoy girada" en una etiqueta EXIF: hay que aplicarla.
     imagen = ImageOps.exif_transpose(imagen).convert("RGB")
-    return agrupar_en_filas(motor.leer(imagen), lugar)
+    return motor.leer_filas(imagen, lugar)
 
 
 def agrupar_en_filas(textos: list[Texto], lugar: str = "") -> list[Fila]:

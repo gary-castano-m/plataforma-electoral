@@ -1,7 +1,7 @@
 # 0003. OCR local en el prototipo del extractor
 
 - Fecha: 2026-12-24
-- Estado: propuesta
+- Estado: vigente para listados impresos y digitales; para letra a mano la reemplaza la [decisión 0007](0007-claude-lee-los-manuscritos.md)
 
 ## Contexto
 

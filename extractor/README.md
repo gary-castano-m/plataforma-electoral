@@ -59,7 +59,31 @@ En la planilla real, 36 de 70 nombres salieron casi iguales (al menos 90 % de pa
 
 Con letra a mano el OCR se equivoca *estando seguro*, así que la confianza no basta y por defecto todo lo que viene de una imagen lo confirma una persona. Límites de la prueba: los dígitos inventados salen de MNIST (letra de Estados Unidos), y en la planilla real la respuesta correcta se obtuvo leyendo 8 de sus 29 páginas a ojo, sin una lista oficial. La planilla no está en el repositorio porque trae datos de personas.
 
+### Quién lee la letra a mano
+
+La letra a mano la lee Claude ([decisión 0007](../docs/decisiones/0007-claude-lee-los-manuscritos.md)). Un OCR mira cada número por separado; Claude puede mirar la hoja completa y fijarse en cómo escribe esa persona. Si en todos los renglones el 7 lleva raya, un trazo sin raya es un 1.
+
+Como también se equivoca, cada hoja se lee dos veces por separado, igual que dos personas copiando la misma lista sin verse. Donde queda una duda hay una tercera lectura, que tampoco conoce lo que dijeron las otras.
+
+```
+carpeta de un líder -> preparar -> lectura 1 -+
+                                   lectura 2 -+-> cruzar -> cedulas.csv
+                                   (dudas) 3 -+          -> revision.csv
+```
+
+Una cédula sale lista solo si dos lecturas seguras escribieron lo mismo, la última no dejó dudas y el número cumple las reglas. Dos lecturas iguales **no prueban** que esté bien, porque las hace el mismo modelo y puede fallar igual dos veces. Por eso la precisión se mide contra respuestas escritas por una persona.
+
 ## La práctica
+
+### El lote de un líder
+
+Se le pide a Claude Code, dentro del proyecto: *"lee el lote de entrada/Marta Gómez"*. Los pasos están en `.claude/skills/leer-listados/SKILL.md`, y las reglas para leer, en `src/extractor/instrucciones_lectura.md`. Lo que ya es texto (Word, Excel, PDF digital) se extrae sin que Claude lo lea.
+
+**Las imágenes de las hojas sí llegan a Claude**, o sea a los servidores de Anthropic. Úsalo solo con listados que tengas autorización para tratar.
+
+### El extractor local
+
+Sirve para listados impresos y digitales, y no envía nada a internet.
 
 En PowerShell, dentro de `extractor/`:
 
@@ -79,6 +103,31 @@ Para usarlo con tus archivos, ponlos en `entrada/` y corre `python -m extractor 
 - **Cada corrida crea su propia carpeta** en `salida/`, así no se pisa una revisión que ya empezaste.
 - **`--confiar-ocr`** deja pasar lo leído de imágenes cuando la confianza es muy alta. Úsalo solo con listados impresos a máquina.
 
+### Comparar lectores
+
+El lector de imágenes es una pieza que se puede cambiar: en `ocr.py` está el "enchufe" (`LectorImagen`) y todo lo demás sigue igual. Para saber cuál lee mejor se usan las mismas hojas y las mismas respuestas:
+
+```powershell
+# 1. Crea una página para escribir las cédulas correctas mirando la hoja
+python -m extractor.respuestas planilla.pdf --paginas 1,4,6
+# 2. Ábrela con doble clic, llénala y descarga respuestas.csv
+# 3. Compara
+python -m extractor.comparar planilla.pdf respuestas.csv --lectores local
+```
+
+Para medir también a Claude se agrega `--lectores local,claude`. **Ese lector envía las hojas a los servidores de Anthropic y cobra por hoja**; el local no envía nada. El extractor normal no lo usa: solo aparece cuando se pide en esta comparación. Antes hay que guardar la clave una vez:
+
+```powershell
+pip install -e ".[nube]"
+python -m extractor.clave
+```
+
+La clave queda en el Administrador de credenciales de Windows, no en un archivo. Así no se puede subir a GitHub por accidente. Con `--borrar` se quita.
+
+Las respuestas las escribe una persona con las casillas vacías. Si vinieran llenas con lo que leyó un programa, ese programa saldría favorecido: sería como calificar un examen con las respuestas de uno de los alumnos.
+
+El dato que más importa no es solo cuántas salen exactas, sino cuántas salen **equivocadas pero parecen correctas**: esas son las que podrían terminar siendo otra persona.
+
 ### Qué hay en cada archivo
 
 | Archivo | Qué hace |
@@ -88,6 +137,9 @@ Para usarlo con tus archivos, ponlos en `entrada/` y corre `python -m extractor 
 | `ocr.py` | De imagen a filas: endereza la foto y rearma los renglones |
 | `tabla.py` | Une cada nombre con su cédula en las planillas a mano |
 | `reglas.py` | Qué es una cédula, un nombre, un líder, y qué es dudoso |
+| `comparar.py`, `respuestas.py` | Miden qué lector acierta más |
+| `lote.py`, `instrucciones_lectura.md` | El lote de un líder: prepara las hojas y cruza las lecturas de Claude |
+| `lector_claude.py`, `clave.py` | El lector de Claude y dónde se guarda su clave |
 | `proceso.py` | Une todo y escribe los CSV |
 
 Para aprenderlo, empieza por `reglas.py` junto con `tests/test_reglas.py`: cada prueba es un ejemplo. Las pruebas se corren con `pytest`.

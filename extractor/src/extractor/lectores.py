@@ -7,14 +7,14 @@ from pathlib import Path
 from PIL import Image
 
 from .modelos import Celda, Fila
-from .ocr import MotorOCR, leer_imagen
+from .ocr import LectorImagen, leer_imagen
 
 
 class ArchivoNoSoportado(Exception):
     pass
 
 
-def leer_archivo(ruta: Path, motor: MotorOCR) -> list[Fila]:
+def leer_archivo(ruta: Path, motor: LectorImagen) -> list[Fila]:
     """El router: mira la extensión y llama al lector que toca."""
     lector = LECTORES.get(ruta.suffix.lower())
     if lector is None:
@@ -25,7 +25,7 @@ def leer_archivo(ruta: Path, motor: MotorOCR) -> list[Fila]:
     return lector(ruta, motor)
 
 
-def _leer_word(ruta: Path, motor: MotorOCR) -> list[Fila]:
+def _leer_word(ruta: Path, motor: LectorImagen) -> list[Fila]:
     from docx import Document
     from docx.table import Table
 
@@ -56,7 +56,7 @@ def _leer_word(ruta: Path, motor: MotorOCR) -> list[Fila]:
     return filas
 
 
-def _leer_pdf(ruta: Path, motor: MotorOCR) -> list[Fila]:
+def _leer_pdf(ruta: Path, motor: LectorImagen) -> list[Fila]:
     import pdfplumber
 
     filas: list[Fila] = []
@@ -64,12 +64,27 @@ def _leer_pdf(ruta: Path, motor: MotorOCR) -> list[Fila]:
         for n, pagina in enumerate(pdf.pages, 1):
             lugar = f"página {n}"
             if _es_escaneada(pagina):
-                filas += leer_imagen(
-                    pagina.to_image(resolution=300, antialias=True).original, motor, lugar
-                )
+                filas += leer_imagen(_a_imagen(pagina), motor, lugar)
             else:
                 filas += _leer_pagina_con_texto(pagina, lugar)
     return filas
+
+
+def _a_imagen(pagina, resolucion: int = 300) -> Image.Image:
+    return pagina.to_image(resolution=resolucion, antialias=True).original
+
+
+def paginas_como_imagenes(
+    ruta: Path, paginas: list[int], resolucion: int = 300
+) -> dict[int, Image.Image]:
+    """Páginas de un PDF como imágenes, contando desde 1."""
+    import pdfplumber
+
+    with pdfplumber.open(ruta) as pdf:
+        fuera = [n for n in paginas if not 1 <= n <= len(pdf.pages)]
+        if fuera:
+            raise ValueError(f"el PDF tiene {len(pdf.pages)} páginas; no existe la {fuera[0]}")
+        return {n: _a_imagen(pdf.pages[n - 1], resolucion) for n in paginas}
 
 
 def _es_escaneada(pagina) -> bool:
@@ -112,7 +127,7 @@ def _leer_pagina_con_texto(pagina, lugar: str) -> list[Fila]:
     return [Fila(celdas, f"{lugar}, renglón {n}") for n, (_, celdas) in enumerate(con_altura, 1)]
 
 
-def _leer_excel(ruta: Path, motor: MotorOCR) -> list[Fila]:
+def _leer_excel(ruta: Path, motor: LectorImagen) -> list[Fila]:
     from openpyxl import load_workbook
 
     def a_texto(valor) -> str:
@@ -128,7 +143,7 @@ def _leer_excel(ruta: Path, motor: MotorOCR) -> list[Fila]:
     ]
 
 
-def _leer_texto(ruta: Path, motor: MotorOCR) -> list[Fila]:
+def _leer_texto(ruta: Path, motor: LectorImagen) -> list[Fila]:
     contenido = ruta.read_bytes()
     try:
         texto = contenido.decode("utf-8-sig")
@@ -142,7 +157,7 @@ def _leer_texto(ruta: Path, motor: MotorOCR) -> list[Fila]:
     return [Fila([Celda(t.strip()) for t in r], f"línea {n}") for n, r in enumerate(renglones, 1)]
 
 
-def _leer_foto(ruta: Path, motor: MotorOCR) -> list[Fila]:
+def _leer_foto(ruta: Path, motor: LectorImagen) -> list[Fila]:
     with Image.open(ruta) as imagen:
         paginas = getattr(imagen, "n_frames", 1)  # un .tif puede traer varias hojas
         filas: list[Fila] = []

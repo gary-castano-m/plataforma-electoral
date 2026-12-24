@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .lectores import ArchivoNoSoportado, leer_archivo
 from .modelos import Registro
-from .ocr import MotorOCR
+from .ocr import LectorImagen
 from .reglas import Interprete
 
 COLUMNAS = ["cedula", "nombre", "lider", "sublider", "puesto", "archivo", "ubicacion", "confianza"]
@@ -22,7 +22,7 @@ def listar_archivos(carpeta: Path) -> list[Path]:
 
 
 def procesar_archivo(
-    ruta: Path, carpeta: Path, motor: MotorOCR, confiar_ocr: bool = False
+    ruta: Path, carpeta: Path, motor: LectorImagen, confiar_ocr: bool = False
 ) -> list[Registro]:
     relativa = ruta.relative_to(carpeta)
     # entrada/Marta Gómez/lista.pdf -> si el documento no dice el líder, es la carpeta.
