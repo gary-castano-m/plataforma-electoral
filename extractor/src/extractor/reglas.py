@@ -6,6 +6,7 @@ se puede probar sin ningún documento de por medio.
 
 import re
 import unicodedata
+from difflib import SequenceMatcher
 
 from .modelos import Celda, Fila, Registro
 
@@ -66,6 +67,15 @@ def normalizar(texto: str) -> str:
     """'  CÉDULA N°: ' -> 'cedula n'. Sirve para comparar, no para mostrar."""
     sin_tildes = unicodedata.normalize("NFD", texto).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", " ", sin_tildes.lower()).strip()
+
+
+def parecido(a: str, b: str) -> float:
+    """De 0 a 1, sin contar tildes, mayúsculas ni espacios."""
+    a, b = normalizar(a).replace(" ", ""), normalizar(b).replace(" ", "")
+    if not a or not b:
+        return 0.0
+    # SequenceMatcher puede dar distinto según cuál va primero; se toma el más exigente.
+    return min(SequenceMatcher(None, *par, autojunk=False).ratio() for par in ((a, b), (b, a)))
 
 
 def revisar_cedula(cedula: str) -> str | None:

@@ -11,7 +11,6 @@ import csv
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 from pathlib import Path
 
 from PIL import Image
@@ -19,7 +18,7 @@ from PIL import Image
 from .lectores import paginas_como_imagenes
 from .modelos import Registro
 from .ocr import ErrorDeLector, LectorImagen, OcrLocal, leer_imagen
-from .reglas import Interprete, normalizar, revisar_cedula
+from .reglas import Interprete, parecido, revisar_cedula
 
 
 def _claude() -> LectorImagen:
@@ -60,11 +59,6 @@ def leer_respuestas(ruta: Path) -> list[Respuesta]:
     with ruta.open(encoding="utf-8-sig", newline="") as f:
         filas = list(csv.DictReader(f, delimiter=";"))
     return [Respuesta(int(f["pagina"]), f["cedula"].strip(), f["nombre"].strip()) for f in filas]
-
-
-def parecido(a: str, b: str) -> float:
-    a, b = normalizar(a).replace(" ", ""), normalizar(b).replace(" ", "")
-    return SequenceMatcher(None, a, b, autojunk=False).ratio() if a and b else 0.0
 
 
 def calificar(respuestas: list[Respuesta], registros: list[Registro], puntaje: Puntaje) -> None:

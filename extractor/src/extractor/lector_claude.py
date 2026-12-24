@@ -8,6 +8,7 @@ sigue trabajando sin internet.
 import base64
 import io
 import math
+from pathlib import Path
 
 import anthropic
 from PIL import Image
@@ -26,30 +27,20 @@ CUADRO = 28
 LADO_MAXIMO = 2576
 CUADROS_MAXIMOS = 4784
 
-INSTRUCCIONES = """\
-Esta es una hoja de un listado de personas en Colombia, casi siempre escrita a mano. Transcribe \
-cada persona de la tabla, de arriba hacia abajo.
-
-- cedula: los dígitos tal como están escritos, sin puntos ni espacios. Suele tener entre 6 y 8 \
-dígitos, o 10 que empiezan por 1. Es solo una pista: si en la hoja hay otra cantidad, escribe la \
-que hay. No completes ni corrijas el número.
-- Si un dígito no se distingue, escribe ? en su lugar. Una persona va a revisar los dudosos, y \
-para ella es mucho mejor un ? que un dígito adivinado, porque un número equivocado puede ser la \
-cédula de otra persona.
-- No confundas la cédula con el teléfono, que suele tener 10 dígitos y empezar por 3.
-- nombre: nombres y apellidos, tal como están escritos.
-- Si falta el nombre o la cédula, deja ese campo vacío. Salta los renglones vacíos.
-- lider: el nombre del líder si aparece en el encabezado; si no, vacío.
-"""
+# Las mismas de la lectura por lotes (lote.py): así se mide el mismo método.
+INSTRUCCIONES = (Path(__file__).parent / "instrucciones_lectura.md").read_text(encoding="utf-8")
 
 
 class Persona(BaseModel):
+    renglon: int
     nombre: str
+    # nota va antes: primero se compara la letra y después se escribe el número.
+    nota: str
     cedula: str
+    duda: str
 
 
 class Planilla(BaseModel):
-    lider: str
     personas: list[Persona]
 
 
@@ -102,7 +93,8 @@ class LectorClaude(LectorDeTablas):
         if respuesta.stop_reason != "end_turn" or respuesta.parsed_output is None:
             raise ErrorDeLector(f"Claude no terminó de leer la hoja ({respuesta.stop_reason}).")
         planilla = respuesta.parsed_output
-        return Hoja([(p.nombre, p.cedula) for p in planilla.personas], planilla.lider)
+        lider = next((p.nombre for p in planilla.personas if p.renglon == 0), "")
+        return Hoja([(p.nombre, p.cedula) for p in planilla.personas if p.renglon > 0], lider)
 
 
 def _a_jpeg(imagen: Image.Image) -> str:

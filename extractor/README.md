@@ -59,7 +59,31 @@ En la planilla real, 36 de 70 nombres salieron casi iguales (al menos 90 % de pa
 
 Con letra a mano el OCR se equivoca *estando seguro*, así que la confianza no basta y por defecto todo lo que viene de una imagen lo confirma una persona. Límites de la prueba: los dígitos inventados salen de MNIST (letra de Estados Unidos), y en la planilla real la respuesta correcta se obtuvo leyendo 8 de sus 29 páginas a ojo, sin una lista oficial. La planilla no está en el repositorio porque trae datos de personas.
 
+### Quién lee la letra a mano
+
+La letra a mano la lee Claude ([decisión 0007](../docs/decisiones/0007-claude-lee-los-manuscritos.md)). Un OCR mira cada número por separado; Claude puede mirar la hoja completa y fijarse en cómo escribe esa persona. Si en todos los renglones el 7 lleva raya, un trazo sin raya es un 1.
+
+Como también se equivoca, cada hoja se lee dos veces por separado, igual que dos personas copiando la misma lista sin verse. Donde queda una duda hay una tercera lectura, que tampoco conoce lo que dijeron las otras.
+
+```
+carpeta de un líder -> preparar -> lectura 1 -+
+                                   lectura 2 -+-> cruzar -> cedulas.csv
+                                   (dudas) 3 -+          -> revision.csv
+```
+
+Una cédula sale lista solo si dos lecturas seguras escribieron lo mismo, la última no dejó dudas y el número cumple las reglas. Dos lecturas iguales **no prueban** que esté bien, porque las hace el mismo modelo y puede fallar igual dos veces. Por eso la precisión se mide contra respuestas escritas por una persona.
+
 ## La práctica
+
+### El lote de un líder
+
+Se le pide a Claude Code, dentro del proyecto: *"lee el lote de entrada/Marta Gómez"*. Los pasos están en `.claude/skills/leer-listados/SKILL.md`, y las reglas para leer, en `src/extractor/instrucciones_lectura.md`. Lo que ya es texto (Word, Excel, PDF digital) se extrae sin que Claude lo lea.
+
+**Las imágenes de las hojas sí llegan a Claude**, o sea a los servidores de Anthropic. Úsalo solo con listados que tengas autorización para tratar.
+
+### El extractor local
+
+Sirve para listados impresos y digitales, y no envía nada a internet.
 
 En PowerShell, dentro de `extractor/`:
 
@@ -114,6 +138,7 @@ El dato que más importa no es solo cuántas salen exactas, sino cuántas salen 
 | `tabla.py` | Une cada nombre con su cédula en las planillas a mano |
 | `reglas.py` | Qué es una cédula, un nombre, un líder, y qué es dudoso |
 | `comparar.py`, `respuestas.py` | Miden qué lector acierta más |
+| `lote.py`, `instrucciones_lectura.md` | El lote de un líder: prepara las hojas y cruza las lecturas de Claude |
 | `lector_claude.py`, `clave.py` | El lector de Claude y dónde se guarda su clave |
 | `proceso.py` | Une todo y escribe los CSV |
 

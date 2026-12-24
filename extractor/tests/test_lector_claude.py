@@ -46,10 +46,12 @@ def test_lee_la_hoja_y_lo_dudoso_queda_marcado():
     def responder(peticion):
         enviado.update(json.loads(peticion.content))
         personas = [
-            {"nombre": "Ana Ruiz", "cedula": "1900000501"},
-            {"nombre": "Luz Díaz", "cedula": "19?0000502"},
+            {"renglon": 0, "nombre": "Iván Mora", "cedula": ""},
+            {"renglon": 1, "nombre": "Ana Ruiz", "cedula": "1900000501"},
+            {"renglon": 2, "nombre": "Luz Díaz", "cedula": "19?0000502"},
         ]
-        return mensaje(json.dumps({"lider": "Iván Mora", "personas": personas}))
+        personas = [{"nota": "", "duda": ""} | p for p in personas]
+        return mensaje(json.dumps({"personas": personas}))
 
     lector = LectorClaude(cliente_falso(responder))
     registros = Interprete("prueba").interpretar(leer_imagen(HOJA, lector))
@@ -78,8 +80,8 @@ def test_tamano_util(tamano):
 @pytest.mark.parametrize(
     "respuesta",
     [
-        mensaje('{"lider": "", "personas": [{"nombre": "Ana Ruiz", "ced', "max_tokens"),
-        mensaje('{"lider": "", "personas": []}', "refusal"),
+        mensaje('{"personas": [{"renglon": 1, "nombre": "Ana Ruiz", "ced', "max_tokens"),
+        mensaje('{"personas": []}', "refusal"),
         httpx2.Response(401, json={"error": {"type": "authentication_error", "message": "x"}}),
         httpx2.Response(400, json={"error": {"type": "invalid_request_error", "message": "x"}}),
     ],
