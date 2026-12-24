@@ -1,0 +1,50 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'campanas/pantalla_campanas.dart';
+import 'datos/api.dart';
+import 'resultados/pantalla_resultados.dart';
+import 'resultados/seleccion.dart';
+import 'revision/pantalla_revision.dart';
+
+/// Cada pantalla tiene su dirección, y lo que se está mirando también va en ella. Por eso funcionan el botón
+/// de atrás del navegador, recargar la página y guardar un enlace.
+GoRouter crearRutas(Api api, String inicial) => GoRouter(
+  initialLocation: inicial,
+  routes: [
+    GoRoute(
+      path: '/',
+      builder: (_, _) => PantallaCampanas(api: api),
+    ),
+    GoRoute(
+      path: '/campanas/:campanaId/resultados',
+      builder: (_, estado) => PantallaResultados(
+        key: ValueKey(estado.pathParameters['campanaId']),
+        api: api,
+        campanaId: estado.pathParameters['campanaId']!,
+        seleccion: Seleccion.deParametros(estado.uri.queryParameters),
+      ),
+    ),
+    GoRoute(
+      path: '/campanas/:campanaId/revision',
+      builder: (_, estado) => PantallaRevision(
+        key: ValueKey(estado.pathParameters['campanaId']),
+        api: api,
+        campanaId: estado.pathParameters['campanaId']!,
+        seleccion: Seleccion.deParametros(estado.uri.queryParameters),
+      ),
+    ),
+  ],
+  errorBuilder: (context, _) => Scaffold(
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          const Text('Esta dirección no existe.'),
+          FilledButton(onPressed: () => context.go('/'), child: const Text('Ver las campañas')),
+        ],
+      ),
+    ),
+  ),
+);

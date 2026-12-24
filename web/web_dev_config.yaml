@@ -1,0 +1,7 @@
+# Servidor de desarrollo (`flutter run`). El navegador solo habla con este puerto, y lo que empiece por
+# /api/ se le pasa al backend. Así la web y la API comparten dirección, igual que cuando se publiquen.
+server:
+  port: 8100
+  proxy:
+    - target: "http://127.0.0.1:8090/"
+      prefix: "/api/"
