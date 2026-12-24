@@ -1,0 +1,242 @@
+"""La ventanilla y el archivo: quién entregó qué y qué día.
+
+    python -m extractor.entregas recibir Listados      archiva lo que haya en "Por leer"
+    (Claude hace las lecturas: ver .claude/skills/leer-listados/SKILL.md)
+    python -m extractor.entregas cerrar "Listados/Marta Gómez/2026-12-24"
+
+En "Por leer" hay una carpeta por líder, y adentro, si hace falta, las de sus sublíderes. Cada
+entrega queda aparte y no se mezcla ni se borra: una cédula repetida le cuenta a quien la entregó
+primero, y la fecha es la prueba.
+"""
+
+import argparse
+import csv
+import hashlib
+import json
+import re
+import shutil
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+
+from .lote import cruzar, preparar
+from .modelos import Registro
+from .proceso import escribir_csv, escribir_resultados
+from .reglas import normalizar, parecido
+
+POR_LEER = "Por leer"
+REGISTRO = "entregas.csv"
+COLUMNAS_REGISTRO = ["fecha", "hora", "persona", "archivo", "estado", "carpeta", "huella"]
+COLUMNAS_ACUMULADO = [
+    "cedula", "nombre", "lider", "sublider", "primera_entrega", "veces", "archivo", "ubicacion"
+]  # fmt: skip
+CARPETA_DE_ENTREGA = re.compile(r"(\d{4}-\d{2}-\d{2})(?: \((\d+)\))?")
+A_MEDIAS = (".tmp", ".part", ".crdownload")  # descargas sin terminar
+
+
+@dataclass
+class Recibido:
+    entregas: list[Path] = field(default_factory=list)
+    repetidos: list[str] = field(default_factory=list)
+    sin_lider: list[str] = field(default_factory=list)
+
+
+def recibir(raiz: Path, fecha: date | None = None) -> Recibido:
+    """Mueve lo que hay en "Por leer" al archivo de cada persona y lo deja listo para leer."""
+    ventanilla = raiz / POR_LEER
+    ventanilla.mkdir(parents=True, exist_ok=True)
+    ahora = datetime.now()
+    dia = (fecha or ahora.date()).isoformat()
+    recibido = Recibido()
+    ya_entregados = {(f["persona"], f["huella"]) for f in _leer_csv(raiz / REGISTRO)}
+
+    for carpeta in [ventanilla, *sorted(r for r in ventanilla.rglob("*") if r.is_dir())]:
+        archivos = [r for r in sorted(carpeta.iterdir()) if r.is_file() and not _ignorar(r)]
+        nombres = carpeta.relative_to(ventanilla).parts
+        if not nombres:
+            recibido.sin_lider += [r.name for r in archivos]
+            continue
+        if not archivos:
+            continue
+        destino = raiz
+        for nombre in nombres:
+            destino = _carpeta_de(destino, nombre)
+        persona = " / ".join(destino.relative_to(raiz).parts)
+        entrega = _entrega_nueva(destino, dia)
+        hay_nuevos = False
+        for ruta in archivos:
+            huella = hashlib.sha256(ruta.read_bytes()).hexdigest()
+            repetido = (persona, huella) in ya_entregados
+            ya_entregados.add((persona, huella))
+            guardado = _mover(ruta, entrega / ("repetidos" if repetido else "originales"))
+            if repetido:
+                recibido.repetidos.append(f"{persona}: {ruta.name}")
+            hay_nuevos |= not repetido
+            fila = {
+                "fecha": dia,
+                "hora": ahora.strftime("%H:%M"),
+                "persona": persona,
+                "archivo": guardado.name,
+                "estado": "repetido" if repetido else "nuevo",
+                "carpeta": entrega.relative_to(raiz).as_posix(),
+                "huella": huella,
+            }
+            _anotar(raiz / REGISTRO, fila)
+        if hay_nuevos:
+            preparar(entrega / "originales", entrega / "trabajo", destino.name.upper())
+            recibido.entregas.append(entrega)
+    return recibido
+
+
+def cerrar(raiz: Path, entrega: Path) -> list[Registro]:
+    """Cruza las lecturas de una entrega y actualiza el acumulado de esa persona."""
+    if (entrega / "cedulas.csv").exists():
+        raise FileExistsError(f"{entrega.name} ya está cerrada; no se pisa lo que ya se revisó")
+    persona = entrega.parent
+    cadena = persona.relative_to(raiz).parts
+    registros = cruzar(entrega / "trabajo")
+    for r in registros:
+        _asignar(r, cadena)
+    escribir_resultados(registros, entrega)
+    acumular(persona)
+    return registros
+
+
+def _asignar(registro: Registro, cadena: tuple[str, ...]) -> None:
+    """La carpeta manda. Si la hoja trae otro nombre arriba, es alguien que trabaja con él."""
+    en_la_hoja = registro.sublider or registro.lider
+    registro.lider = cadena[0].upper()
+    if len(cadena) > 1:
+        registro.sublider = cadena[-1].upper()
+    else:
+        registro.sublider = "" if _misma_persona(en_la_hoja, cadena[0]) else en_la_hoja
+
+
+def _misma_persona(a: str, b: str) -> bool:
+    """Sí, si a un nombre solo le faltan palabras del otro: Marta Gómez y Marta Gómez Díaz."""
+    palabras_a, palabras_b = set(normalizar(a).split()), set(normalizar(b).split())
+    return palabras_a <= palabras_b or palabras_b <= palabras_a or parecido(a, b) >= 0.9
+
+
+def acumular(persona: Path) -> int:
+    """Todas las cédulas listas de una persona, sin repetir y con la fecha de la primera vez."""
+    unicas: dict[str, dict[str, str | int]] = {}
+    for entrega in entregas_de(persona):
+        for fila in _leer_csv(entrega / "cedulas.csv"):
+            if fila["cedula"] in unicas:
+                unicas[fila["cedula"]]["veces"] += 1
+            else:
+                dia = CARPETA_DE_ENTREGA.fullmatch(entrega.name)[1]
+                unicas[fila["cedula"]] = fila | {"primera_entrega": dia, "veces": 1}
+    filas = ([str(f[c]) for c in COLUMNAS_ACUMULADO] for f in unicas.values())
+    escribir_csv(persona / "acumulado.csv", COLUMNAS_ACUMULADO, filas)
+    return len(unicas)
+
+
+def entregas_de(persona: Path) -> list[Path]:
+    """En orden de llegada: "2026-12-24 (10)" va después de "2026-12-24 (2)"."""
+    encontradas = [
+        (m[1], int(m[2] or 1), r)
+        for r in persona.iterdir()
+        if r.is_dir() and (m := CARPETA_DE_ENTREGA.fullmatch(r.name))
+    ]
+    return [r for _, _, r in sorted(encontradas)]
+
+
+def pendientes(raiz: Path) -> Iterator[Path]:
+    """Entregas archivadas que todavía no se han terminado de leer."""
+    for trabajo in sorted(raiz.rglob("trabajo/lote.json")):
+        entrega = trabajo.parent.parent
+        if not (entrega / "cedulas.csv").exists():
+            yield entrega
+
+
+def _ignorar(ruta: Path) -> bool:
+    return ruta.name.startswith((".", "~$")) or (
+        ruta.name.lower() in ("thumbs.db", "desktop.ini") or ruta.suffix.lower() in A_MEDIAS
+    )
+
+
+def _carpeta_de(padre: Path, nombre: str) -> Path:
+    """Si ya existe "Marta Gómez", "marta gomez" es la misma persona."""
+    if CARPETA_DE_ENTREGA.fullmatch(nombre) or normalizar(nombre) == normalizar(POR_LEER):
+        raise ValueError(f'"{nombre}" no puede ser el nombre de un líder')
+    if padre.is_dir():
+        for r in padre.iterdir():
+            if r.is_dir() and normalizar(r.name) == normalizar(nombre):
+                return r
+    return padre / nombre
+
+
+def _entrega_nueva(persona: Path, dia: str) -> Path:
+    entrega, n = persona / dia, 1
+    while entrega.exists():
+        n += 1
+        entrega = persona / f"{dia} ({n})"
+    return entrega
+
+
+def _mover(ruta: Path, carpeta: Path) -> Path:
+    carpeta.mkdir(parents=True, exist_ok=True)
+    return Path(shutil.move(ruta, carpeta / ruta.name))
+
+
+def _leer_csv(ruta: Path) -> list[dict[str, str]]:
+    if not ruta.exists():
+        return []
+    with ruta.open(encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f, delimiter=";"))
+
+
+def _anotar(ruta: Path, fila: dict[str, str]) -> None:
+    nuevo = not ruta.exists()
+    with ruta.open("a", encoding="utf-8-sig" if nuevo else "utf-8", newline="") as f:
+        escritor = csv.DictWriter(f, COLUMNAS_REGISTRO, delimiter=";")
+        if nuevo:
+            escritor.writeheader()
+        escritor.writerow(fila)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="extractor.entregas", description=__doc__)
+    pasos = parser.add_subparsers(dest="paso", required=True)
+    paso = pasos.add_parser("recibir", help='archiva lo que haya en "Por leer"')
+    paso.add_argument("raiz", type=Path, help="la carpeta Listados")
+    paso.add_argument(
+        "--fecha", type=date.fromisoformat, help="día en que entregaron, si no fue hoy: 2026-12-24"
+    )
+    paso = pasos.add_parser("pendientes", help="entregas archivadas y sin terminar de leer")
+    paso.add_argument("raiz", type=Path)
+    paso = pasos.add_parser("cerrar", help="cruza las lecturas y actualiza el acumulado")
+    paso.add_argument("raiz", type=Path)
+    paso.add_argument("entrega", type=Path)
+    args = parser.parse_args()
+    try:
+        _correr(args)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+def _correr(args: argparse.Namespace) -> None:
+    raiz = args.raiz.resolve()
+    if args.paso == "recibir":
+        recibido = recibir(raiz, args.fecha)
+        print(f"Entregas nuevas: {len(recibido.entregas)}")
+        for texto in recibido.repetidos:
+            print(f"Ya lo había entregado, no se lee otra vez: {texto}")
+        for nombre in recibido.sin_lider:
+            print(f'Sin líder, sigue en "{POR_LEER}": {nombre}')
+    elif args.paso == "cerrar":
+        registros = cerrar(raiz, args.entrega.resolve())
+        dudosos = sum(r.dudoso for r in registros)
+        print(f"Listas: {len(registros) - dudosos}. A revisión: {dudosos}.")
+        return
+    for entrega in pendientes(raiz):
+        lote = json.loads((entrega / "trabajo" / "lote.json").read_text("utf-8"))
+        falta = "Por leer con Claude" if lote["hojas"] else "Sin hojas para leer, lista para cerrar"
+        print(f"{falta}: {entrega}")
+
+
+if __name__ == "__main__":
+    main()

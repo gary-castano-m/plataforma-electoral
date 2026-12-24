@@ -1,20 +1,22 @@
 ---
 name: leer-listados
-description: Lee el lote de listados de un líder, casi siempre escritos a mano, y entrega las cédulas listas y las dudosas. Úsala cuando pidan leer, extraer o procesar planillas, listados o lotes de un líder.
+description: Archiva por líder y fecha los listados que entregan los líderes, casi siempre escritos a mano, los lee y entrega las cédulas listas y las dudosas. Úsala cuando pidan leer lo nuevo, o leer, organizar o procesar planillas, listados, entregas o lotes de un líder.
 ---
 
-# Leer el lote de un líder
+# Leer lo que entregan los líderes
 
-Los listados traen datos personales sensibles. No pongas nombres ni cédulas en mensajes, commits, notas ni memoria: van solo en los archivos de salida. Trabaja en carpetas que Git ignora (`entrada/`, `salida/`) o fuera del repositorio.
+Los listados traen datos personales sensibles. No pongas nombres ni cédulas en mensajes, commits, notas ni memoria: van solo en los archivos de salida. La carpeta `Listados` va fuera del repositorio; en el computador de Gary es `C:\Users\user\Electoral\Listados`.
 
 Desde `extractor/`, con el entorno de Python activo:
 
-1. **Prepara el lote.** `python -m extractor.lote preparar "entrada/<líder>" "salida/lotes/<líder>"`. Los archivos digitales quedan resueltos aquí. Si no hay hojas para leer, pasa al paso 5.
-2. **Haz la lectura 1.** Mira todas las imágenes de `lectura1/` (`h001_1.jpg` es la hoja 1, franja 1; las franjas se traslapan, no repitas renglones). Sigue `src/extractor/instrucciones_lectura.md` y escribe `lectura1.csv` en la carpeta del lote.
+1. **Archiva lo nuevo.** `python -m extractor.entregas recibir <Listados>` mueve lo que haya en `Por leer` y lista las entregas por leer. Si entregaron otro día, agrega `--fecha 2026-12-24`: la fecha decide a quién le cuenta una cédula repetida.
+   - Si llegó por el chat o quedó un archivo suelto, ponlo antes en `Por leer/<líder>/` (o `Por leer/<líder>/<sublíder>/`). Si no sabes de quién es, pregunta; no lo adivines.
+   - Repite los pasos 2 a 5 con cada entrega. Lo que sigue pasa en su carpeta `trabajo/`. Si `lote.json` no tiene hojas, ve directo al paso 5.
+2. **Haz la lectura 1.** Mira todas las imágenes de `lectura1/` (`h001_1.jpg` es la hoja 1, franja 1; las franjas se traslapan, no repitas renglones). Sigue `src/extractor/instrucciones_lectura.md` y escribe `trabajo/lectura1.csv`.
 3. **Haz la lectura 2** igual, con `lectura2/` y `lectura2.csv`.
-4. **Aclara las dudas.** `python -m extractor.lote dudas <lote>` lista los renglones por aclarar. Léelos otra vez, comparando con el resto de la hoja, y escribe solo esos en `lectura3.csv`.
-5. **Cruza.** `python -m extractor.lote cruzar <lote> salida` crea `cedulas.csv` y `revision.csv`.
-6. **Informa solo totales:** hojas, personas, listas, en revisión y por qué motivos.
+4. **Aclara las dudas.** `python -m extractor.lote dudas <entrega>/trabajo` lista los renglones por aclarar. Léelos otra vez, comparando con el resto de la hoja, y escribe solo esos en `trabajo/lectura3.csv`.
+5. **Cierra la entrega.** `python -m extractor.entregas cerrar <Listados> <entrega>` crea `cedulas.csv` y `revision.csv` y actualiza el `acumulado.csv` de esa persona.
+6. **Informa solo totales** por líder: hojas, personas, listas, en revisión y por qué motivos, archivos repetidos y los que quedaron sin líder.
 
 ## Las lecturas deben ser independientes
 

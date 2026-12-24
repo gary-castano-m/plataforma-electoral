@@ -9,7 +9,7 @@ La mayoría de los listados llegan a mano, en el formato que cada líder ya usa.
 
 Un OCR reconoce cada trazo por separado. Claude puede comparar: si en el resto de la hoja esa persona le pone raya al 7, un trazo sin raya es un 1.
 
-Con esa planilla de 29 hojas, dos lecturas separadas de Claude escribieron la misma cédula, sin dígitos dudosos, en 249 de 266 personas. Eso mide si coinciden, no si aciertan. La precisión se conocerá cuando una persona escriba las respuestas de una muestra.
+Con esa planilla de 29 hojas, dos lecturas separadas de Claude escribieron la misma cédula, sin dígitos dudosos, en 249 de 266 personas. Eso mide si coinciden, no si aciertan. Para medir el acierto, una persona escribió las 23 cédulas de 3 de esas hojas: Claude acertó 23 y el OCR local 12. En una de ellas, la persona había digitado un 0 y al volver a mirar lo cambió por el 5 que leyó Claude. Con una muestra de ese tamaño, el error real todavía podría llegar a cerca del 12 %, así que no es un porcentaje para prometer.
 
 ## Decisión
 

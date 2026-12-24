@@ -71,13 +71,30 @@ carpeta de un líder -> preparar -> lectura 1 -+
                                    (dudas) 3 -+          -> revision.csv
 ```
 
-Una cédula sale lista solo si dos lecturas seguras escribieron lo mismo, la última no dejó dudas y el número cumple las reglas. Dos lecturas iguales **no prueban** que esté bien, porque las hace el mismo modelo y puede fallar igual dos veces. Por eso la precisión se mide contra respuestas escritas por una persona.
+Una cédula sale lista solo si dos lecturas seguras escribieron lo mismo, la última no dejó dudas y el número cumple las reglas. Dos lecturas iguales **no prueban** que esté bien, porque las hace el mismo modelo y puede fallar igual dos veces. Por eso la precisión se mide contra respuestas escritas por una persona: en las primeras 23 cédulas, Claude acertó 23 y el OCR local 12.
 
 ## La práctica
 
-### El lote de un líder
+### Las entregas de los líderes
 
-Se le pide a Claude Code, dentro del proyecto: *"lee el lote de entrada/Marta Gómez"*. Los pasos están en `.claude/skills/leer-listados/SKILL.md`, y las reglas para leer, en `src/extractor/instrucciones_lectura.md`. Lo que ya es texto (Word, Excel, PDF digital) se extrae sin que Claude lo lea.
+Un líder entrega hoy unos registros, mañana otros y en un mes muchos más. Es como una ventanilla: los papeles se dejan en `Por leer` y adentro se archivan por persona y fecha ([decisión 0008](../docs/decisiones/0008-archivo-de-entregas.md)).
+
+```
+Listados/
+  Por leer/                  aquí se ponen los archivos
+    Marta Gómez/             los de la líder
+      Pedro Ruiz/            los de su sublíder
+  Marta Gómez/
+    2026-12-24/              una entrega: originales/, cedulas.csv, revision.csv
+    2027-01-25/
+    acumulado.csv            sus cédulas sin repetir, con la fecha de la primera vez
+    Pedro Ruiz/2026-12-24/
+  entregas.csv               qué archivo llegó, cuándo y de quién
+```
+
+Se le pide a Claude Code, dentro del proyecto: *"lee lo nuevo"*. Los pasos están en `.claude/skills/leer-listados/SKILL.md`, y las reglas para leer, en `src/extractor/instrucciones_lectura.md`. Lo que ya es texto (Word, Excel, PDF digital) se extrae sin que Claude lo lea.
+
+`Listados` tiene datos reales: va fuera del repositorio.
 
 **Las imágenes de las hojas sí llegan a Claude**, o sea a los servidores de Anthropic. Úsalo solo con listados que tengas autorización para tratar.
 
@@ -138,6 +155,7 @@ El dato que más importa no es solo cuántas salen exactas, sino cuántas salen 
 | `tabla.py` | Une cada nombre con su cédula en las planillas a mano |
 | `reglas.py` | Qué es una cédula, un nombre, un líder, y qué es dudoso |
 | `comparar.py`, `respuestas.py` | Miden qué lector acierta más |
+| `entregas.py` | Archiva cada entrega por líder, sublíder y fecha, y arma el acumulado |
 | `lote.py`, `instrucciones_lectura.md` | El lote de un líder: prepara las hojas y cruza las lecturas de Claude |
 | `lector_claude.py`, `clave.py` | El lector de Claude y dónde se guarda su clave |
 | `proceso.py` | Une todo y escribe los CSV |
