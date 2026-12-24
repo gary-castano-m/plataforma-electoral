@@ -1,0 +1,44 @@
+package co.plataformaelectoral.aplicacion;
+
+import java.util.Locale;
+
+/** Cuántos registros hay en cada situación. */
+public record Totales(long unicos, long repetidosPrimero, long repetidosDespues, long porRevisar, long descartados) {
+
+    private static final Locale COLOMBIA = Locale.of("es", "CO");
+
+    public Totales mas(Totales otros) {
+        return new Totales(
+                unicos + otros.unicos,
+                repetidosPrimero + otros.repetidosPrimero,
+                repetidosDespues + otros.repetidosDespues,
+                porRevisar + otros.porRevisar,
+                descartados + otros.descartados);
+    }
+
+    /** Todo lo que se entregó. */
+    public long entregados() {
+        return unicos + repetidosPrimero + repetidosDespues + porRevisar + descartados;
+    }
+
+    /** Los que suman a la campaña. Una persona repetida solo cuenta en el listado del primero. */
+    public long cuentan() {
+        return unicos + repetidosPrimero;
+    }
+
+    /** Qué parte de lo entregado es una cantidad, de 0 a 100 y con un decimal. */
+    public double porcentaje(long cantidad) {
+        return entregados() == 0 ? 0 : Math.round(cantidad * 1000.0 / entregados()) / 10.0;
+    }
+
+    public String descripcion() {
+        if (entregados() == 0) {
+            return "Todavía no ha entregado registros.";
+        }
+        return String.format(COLOMBIA,
+                "Entregó %,d y cuentan %,d (%.1f %%). Sin repetir: %,d. Repetidos que entregó primero: %,d. "
+                        + "Repetidos que otro entregó antes: %,d. Por revisar: %,d. Descartados: %,d.",
+                entregados(), cuentan(), porcentaje(cuentan()),
+                unicos, repetidosPrimero, repetidosDespues, porRevisar, descartados);
+    }
+}

@@ -18,6 +18,8 @@ import co.plataformaelectoral.aplicacion.ApoyoConsultado;
 import co.plataformaelectoral.aplicacion.FiltroApoyos;
 import co.plataformaelectoral.aplicacion.GestionApoyos;
 import co.plataformaelectoral.aplicacion.ResumenLider;
+import co.plataformaelectoral.aplicacion.Situacion;
+import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
@@ -49,20 +51,46 @@ class ApoyosController {
 
     record ApoyoRespuesta(
             UUID id, UUID liderId, String cedula, String nombre, String cedulaLeida, String nombreLeido,
-            Origen origen, EstadoApoyo estado, Instant creadoEn, Instant revisadoEn) {
+            Origen origen, EstadoApoyo estado, Instant creadoEn, Instant revisadoEn,
+            @Schema(description = "UNICO es verde, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo")
+            Situacion situacion,
+            String advertencia, List<String> otrosLideres) {
 
-        static ApoyoRespuesta de(Apoyo apoyo) {
+        static ApoyoRespuesta de(ApoyoConsultado consultado) {
+            Apoyo apoyo = consultado.apoyo();
             return new ApoyoRespuesta(
                     apoyo.id(), apoyo.liderId(), apoyo.cedula() == null ? null : apoyo.cedula().numero(),
                     apoyo.nombre(), apoyo.cedulaLeida(), apoyo.nombreLeido(),
-                    apoyo.origen(), apoyo.estado(), apoyo.creadoEn(), apoyo.revisadoEn());
+                    apoyo.origen(), apoyo.estado(), apoyo.creadoEn(), apoyo.revisadoEn(),
+                    consultado.situacion(), consultado.advertencia(), consultado.otrosLideres());
         }
     }
 
-    record ApoyoEnLista(ApoyoRespuesta apoyo, boolean repetido) {
+    record Parte(long cantidad, @Schema(description = "De lo entregado, de 0 a 100") double porcentaje) {
+    }
 
-        static ApoyoEnLista de(ApoyoConsultado consultado) {
-            return new ApoyoEnLista(ApoyoRespuesta.de(consultado.apoyo()), consultado.repetido());
+    record TotalesRespuesta(
+            long entregados, Parte cuentan, Parte unicos, Parte repetidosPrimero, Parte repetidosDespues,
+            Parte porRevisar, Parte descartados, String descripcion) {
+
+        static TotalesRespuesta de(Totales t) {
+            return new TotalesRespuesta(
+                    t.entregados(), parte(t, t.cuentan()), parte(t, t.unicos()), parte(t, t.repetidosPrimero()),
+                    parte(t, t.repetidosDespues()), parte(t, t.porRevisar()), parte(t, t.descartados()),
+                    t.descripcion());
+        }
+
+        private static Parte parte(Totales t, long cantidad) {
+            return new Parte(cantidad, t.porcentaje(cantidad));
+        }
+    }
+
+    record ResumenRespuesta(
+            UUID liderId, String nombre, UUID liderPadreId, TotalesRespuesta propio, TotalesRespuesta conSublideres) {
+
+        static ResumenRespuesta de(ResumenLider r) {
+            return new ResumenRespuesta(r.liderId(), r.nombre(), r.liderPadreId(),
+                    TotalesRespuesta.de(r.propio()), TotalesRespuesta.de(r.conSublideres()));
         }
     }
 
@@ -82,14 +110,14 @@ class ApoyosController {
 
     @GetMapping("/apoyos")
     @Operation(summary = "Ver los apoyos, en orden de llegada")
-    List<ApoyoEnLista> listar(
+    List<ApoyoRespuesta> listar(
             @PathVariable UUID campanaId,
             @RequestParam(required = false) UUID liderId,
             @RequestParam(required = false) EstadoApoyo estado,
             @RequestParam(defaultValue = "0") @Min(0) int pagina,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int tamano) {
         return apoyos.listar(campanaId, new FiltroApoyos(liderId, estado, pagina, tamano)).stream()
-                .map(ApoyoEnLista::de)
+                .map(ApoyoRespuesta::de)
                 .toList();
     }
 
@@ -107,8 +135,8 @@ class ApoyosController {
     }
 
     @GetMapping("/resumen")
-    @Operation(summary = "Ver cuántos apoyos lleva cada líder")
-    List<ResumenLider> resumir(@PathVariable UUID campanaId) {
-        return apoyos.resumirPorLider(campanaId);
+    @Operation(summary = "Ver los totales de cada líder y sublíder, con porcentajes")
+    List<ResumenRespuesta> resumir(@PathVariable UUID campanaId) {
+        return apoyos.resumirPorLider(campanaId).stream().map(ResumenRespuesta::de).toList();
     }
 }

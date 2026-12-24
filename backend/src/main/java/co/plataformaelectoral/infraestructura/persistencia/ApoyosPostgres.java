@@ -2,7 +2,9 @@ package co.plataformaelectoral.infraestructura.persistencia;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,7 +14,8 @@ import org.springframework.stereotype.Repository;
 
 import co.plataformaelectoral.aplicacion.ApoyoConsultado;
 import co.plataformaelectoral.aplicacion.FiltroApoyos;
-import co.plataformaelectoral.aplicacion.ResumenLider;
+import co.plataformaelectoral.aplicacion.Situacion;
+import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
 import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.Cedula;
@@ -23,14 +26,37 @@ import co.plataformaelectoral.dominio.ReglaIncumplida;
 @Repository
 class ApoyosPostgres implements Apoyos {
 
-    /** Un apoyo confirmado es repetido si en la campaña hay otro confirmado con esa cédula que llegó antes. */
-    private static final String ES_REPETIDO = """
-            (a.estado = 'CONFIRMADO' and exists (
-                select 1 from apoyo previo
-                where previo.campana_id = a.campana_id
-                  and previo.cedula = a.cedula
-                  and previo.estado = 'CONFIRMADO'
-                  and (previo.creado_en, previo.id) < (a.creado_en, a.id)))
+    /**
+     * Compara unos apoyos con los demás de su campaña. Va entre {@code COMPARAR} y {@code COMPARADOS} la consulta
+     * que los escoge: primero se escoge la página y después se compara, para no comparar los que no se van a mostrar.
+     *
+     * <p>Solo se comparan los confirmados: la cédula de uno por revisar puede estar mal leída, y sería acusar de
+     * repetido a quien no lo es. Las situaciones son los nombres de {@link Situacion}.
+     */
+    private static final String COMPARAR = """
+            select a.*,
+                   case
+                       when a.estado <> 'CONFIRMADO' then a.estado
+                       when otros.nombres is null then 'UNICO'
+                       when otros.alguno_antes then 'REPETIDO_DESPUES'
+                       else 'REPETIDO_PRIMERO'
+                   end as situacion,
+                   coalesce(otros.nombres, '{}') as otros_lideres
+            from (
+            """;
+
+    private static final String COMPARADOS = """
+            ) a
+            left join lateral (
+                select array_agg(l.nombre order by otro.creado_en, otro.id) as nombres,
+                       bool_or((otro.creado_en, otro.id) < (a.creado_en, a.id)) as alguno_antes
+                from apoyo otro
+                join lider l on l.id = otro.lider_id
+                where a.estado = 'CONFIRMADO'
+                  and otro.campana_id = a.campana_id and otro.cedula = a.cedula
+                  and otro.estado = 'CONFIRMADO' and otro.id <> a.id
+            ) otros on true
+            order by a.creado_en, a.id
             """;
 
     private final JdbcClient jdbc;
@@ -100,57 +126,73 @@ class ApoyosPostgres implements Apoyos {
     }
 
     @Override
+    public ApoyoConsultado consultar(UUID campanaId, UUID id) {
+        return jdbc.sql(COMPARAR + "select * from apoyo where campana_id = :campanaId and id = :id" + COMPARADOS)
+                .param("campanaId", campanaId)
+                .param("id", id)
+                .query(this::leerConsultado)
+                .single();
+    }
+
+    @Override
     public List<ApoyoConsultado> listar(UUID campanaId, FiltroApoyos filtro) {
         String estado = filtro.estado() == null ? null : filtro.estado().name();
-        return jdbc.sql("select a.*, " + ES_REPETIDO + """
-                 as repetido
-                from apoyo a
-                where a.campana_id = :campanaId
-                  and (cast(:liderId as uuid) is null or a.lider_id = :liderId)
-                  and (cast(:estado as text) is null or a.estado = :estado)
-                order by a.creado_en, a.id
+        return jdbc.sql(COMPARAR + """
+                select * from apoyo
+                where campana_id = :campanaId
+                  and (cast(:liderId as uuid) is null or lider_id = :liderId)
+                  and (cast(:estado as text) is null or estado = :estado)
+                order by creado_en, id
                 limit :tamano offset :saltar
-                """)
+                """ + COMPARADOS)
                 .param("campanaId", campanaId)
                 .param("liderId", filtro.liderId())
                 .param("estado", estado)
                 .param("tamano", filtro.tamano())
                 .param("saltar", (long) filtro.pagina() * filtro.tamano())
-                .query((fila, numero) -> new ApoyoConsultado(leer(fila, numero), fila.getBoolean("repetido")))
+                .query(this::leerConsultado)
                 .list();
     }
 
     @Override
-    public List<ResumenLider> resumirPorLider(UUID campanaId) {
-        return jdbc.sql("""
-                with marcados as (
-                    select a.lider_id, a.estado,
-                """ + ES_REPETIDO + """
-                     as repetido
-                    from apoyo a
-                    where a.campana_id = :campanaId
+    public Map<UUID, Totales> totalesPorLider(UUID campanaId) {
+        Map<UUID, Totales> totales = new HashMap<>();
+        // Pone en fila a quienes entregaron cada cédula: el puesto 1 es el primero, y "veces" dice cuántos fueron.
+        // Así recorre la tabla una sola vez, en lugar de buscar los repetidos de cada apoyo por separado.
+        jdbc.sql("""
+                with en_fila as (
+                    select lider_id, estado,
+                           row_number() over (partition by estado, cedula order by creado_en, id) as puesto,
+                           count(*) over (partition by estado, cedula) as veces
+                    from apoyo
+                    where campana_id = :campanaId
                 )
-                select l.id, l.nombre, l.lider_padre_id,
-                       count(*) filter (where m.estado = 'CONFIRMADO' and not m.repetido) as cuentan,
-                       count(*) filter (where m.repetido) as repetidos,
-                       count(*) filter (where m.estado = 'POR_REVISAR') as por_revisar,
-                       count(*) filter (where m.estado = 'DESCARTADO') as descartados
-                from lider l
-                left join marcados m on m.lider_id = l.id
-                where l.campana_id = :campanaId
-                group by l.id, l.nombre, l.lider_padre_id
-                order by cuentan desc, l.nombre, l.id
+                select lider_id,
+                       count(*) filter (where estado = 'CONFIRMADO' and veces = 1) as unicos,
+                       count(*) filter (where estado = 'CONFIRMADO' and veces > 1 and puesto = 1) as repetidos_primero,
+                       count(*) filter (where estado = 'CONFIRMADO' and puesto > 1) as repetidos_despues,
+                       count(*) filter (where estado = 'POR_REVISAR') as por_revisar,
+                       count(*) filter (where estado = 'DESCARTADO') as descartados
+                from en_fila
+                group by lider_id
                 """)
                 .param("campanaId", campanaId)
-                .query((fila, numero) -> new ResumenLider(
-                        fila.getObject("id", UUID.class),
-                        fila.getString("nombre"),
-                        fila.getObject("lider_padre_id", UUID.class),
-                        fila.getLong("cuentan"),
-                        fila.getLong("repetidos"),
-                        fila.getLong("por_revisar"),
-                        fila.getLong("descartados")))
-                .list();
+                .query(fila -> {
+                    totales.put(fila.getObject("lider_id", UUID.class), new Totales(
+                            fila.getLong("unicos"),
+                            fila.getLong("repetidos_primero"),
+                            fila.getLong("repetidos_despues"),
+                            fila.getLong("por_revisar"),
+                            fila.getLong("descartados")));
+                });
+        return totales;
+    }
+
+    private ApoyoConsultado leerConsultado(ResultSet fila, int numero) throws SQLException {
+        return new ApoyoConsultado(
+                leer(fila, numero),
+                Situacion.valueOf(fila.getString("situacion")),
+                List.of((String[]) fila.getArray("otros_lideres").getArray()));
     }
 
     private static ReglaIncumplida yaLaTiene() {

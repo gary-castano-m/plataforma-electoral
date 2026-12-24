@@ -76,27 +76,70 @@ class ApiTest {
     }
 
     @Test
-    void siDosLideresTraenALaMismaPersonaCuentaParaElPrimero() {
+    void elRegistroDelPrimeroPasaDeVerdeAAmarilloYElDelSegundoEntraEnRojo() {
+        assertThat(apoyo(marta, CEDULA, "DIGITACION").<String>leer("$.situacion")).isEqualTo("UNICO");
+
+        Respuesta segundo = apoyo(julio, CEDULA, "DIGITACION");
+
+        assertThat(segundo.<String>leer("$.situacion")).isEqualTo("REPETIDO_DESPUES");
+        assertThat(segundo.<String>leer("$.advertencia")).contains("Marta Prueba", "No cuenta aquí");
+        Respuesta listado = get("/apoyos?liderId=" + marta);
+        assertThat(listado.<String>leer("$[0].situacion")).isEqualTo("REPETIDO_PRIMERO");
+        assertThat(listado.<String>leer("$[0].advertencia")).contains("Julio Prueba");
+        assertThat(conteos(get("/resumen"), marta)).isEqualTo("1 cuentan: 0 únicos, 1 primero, 0 después, 0 por revisar");
+        assertThat(conteos(get("/resumen"), julio)).isEqualTo("0 cuentan: 0 únicos, 0 primero, 1 después, 0 por revisar");
+    }
+
+    @Test
+    void siTresLideresLaTraenSoloElPrimeroQuedaEnAmarillo() {
+        String lina = crearLider(campana, "Lina Prueba");
         apoyo(marta, CEDULA, "DIGITACION");
         apoyo(julio, CEDULA, "DIGITACION");
-        apoyo(julio, "1900000102", "DIGITACION");
+        apoyo(lina, CEDULA, "DIGITACION");
 
-        Respuesta resumen = get("/resumen");
-        assertThat(conteos(resumen, marta)).isEqualTo("cuentan=1 repetidos=0 porRevisar=0 descartados=0");
-        assertThat(conteos(resumen, julio)).isEqualTo("cuentan=1 repetidos=1 porRevisar=0 descartados=0");
-        assertThat(get("/apoyos?liderId=" + julio).<Object>leer("$[*].repetido").toString()).isEqualTo("[true,false]");
+        assertThat(get("/apoyos").<Object>leer("$[*].situacion").toString())
+                .isEqualTo("[\"REPETIDO_PRIMERO\",\"REPETIDO_DESPUES\",\"REPETIDO_DESPUES\"]");
+        assertThat(get("/apoyos").<Object>leer("$[1].otrosLideres").toString())
+                .isEqualTo("[\"Marta Prueba\",\"Lina Prueba\"]");
+    }
+
+    @Test
+    void unaFotoSinRevisarNoLePoneAdvertenciaANadie() {
+        apoyo(julio, CEDULA, "FOTO");
+
+        assertThat(apoyo(marta, CEDULA, "DIGITACION").<String>leer("$.situacion")).isEqualTo("UNICO");
+        assertThat(get("/apoyos?liderId=" + julio).<String>leer("$[0].situacion")).isEqualTo("POR_REVISAR");
+    }
+
+    @Test
+    void elResumenDaPorcentajesYSumaLosSublideresAlLider() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+        apoyo(marta, CEDULA, "DIGITACION");
+        apoyo(sara, CEDULA, "DIGITACION");
+        apoyo(sara, "1900000102", "DIGITACION");
+        apoyo(sara, "1900000103", "FOTO");
+
+        Map<String, Object> fila = fila(get("/resumen"), marta);
+        assertThat(JsonPath.<Integer>read(fila, "$.propio.entregados")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(fila, "$.conSublideres.entregados")).isEqualTo(4);
+        assertThat(JsonPath.<Integer>read(fila, "$.conSublideres.cuentan.cantidad")).isEqualTo(2);
+        assertThat(JsonPath.<Double>read(fila, "$.conSublideres.cuentan.porcentaje")).isEqualTo(50.0);
+        assertThat(JsonPath.<Double>read(fila, "$.conSublideres.repetidosDespues.porcentaje")).isEqualTo(25.0);
+        assertThat(JsonPath.<String>read(fila, "$.conSublideres.descripcion")).startsWith("Entregó 4 y cuentan 2 (50,0 %).");
+        assertThat(JsonPath.<String>read(fila(get("/resumen"), julio), "$.propio.descripcion"))
+                .isEqualTo("Todavía no ha entregado registros.");
     }
 
     @Test
     void loQueVieneDeFotoCuentaSoloCuandoUnaPersonaLoConfirma() {
         String id = apoyo(marta, "7900000101", "FOTO").leer("$.id");
-        assertThat(conteos(get("/resumen"), marta)).isEqualTo("cuentan=0 repetidos=0 porRevisar=1 descartados=0");
+        assertThat(conteos(get("/resumen"), marta)).isEqualTo("0 cuentan: 0 únicos, 0 primero, 0 después, 1 por revisar");
 
         Respuesta confirmado = post("/apoyos/" + id + "/confirmacion", Map.of("cedula", CEDULA, "nombre", "Ana Prueba"));
 
         assertThat(confirmado.codigo()).isEqualTo(200);
         assertThat(confirmado.<String>leer("$.cedulaLeida")).isEqualTo("7900000101");
-        assertThat(conteos(get("/resumen"), marta)).isEqualTo("cuentan=1 repetidos=0 porRevisar=0 descartados=0");
+        assertThat(conteos(get("/resumen"), marta)).isEqualTo("1 cuentan: 1 únicos, 0 primero, 0 después, 0 por revisar");
         // Ya se revisó: no se descarta después.
         assertThat(post("/apoyos/" + id + "/descarte", Map.of()).codigo()).isEqualTo(409);
     }
@@ -139,7 +182,7 @@ class ApiTest {
         String liderDeB = crearLider(campana, "Lina Prueba");
         apoyo(liderDeB, CEDULA, "DIGITACION");
 
-        assertThat(conteos(get("/resumen"), liderDeB)).isEqualTo("cuentan=1 repetidos=0 porRevisar=0 descartados=0");
+        assertThat(conteos(get("/resumen"), liderDeB)).isEqualTo("1 cuentan: 1 únicos, 0 primero, 0 después, 0 por revisar");
     }
 
     @Test
@@ -223,10 +266,17 @@ class ApiTest {
                 new String(respuesta.getContentAsByteArray(), java.nio.charset.StandardCharsets.UTF_8));
     }
 
+    private static Map<String, Object> fila(Respuesta resumen, String lider) {
+        return resumen.<java.util.List<Map<String, Object>>>leer("$[?(@.liderId == '" + lider + "')]").getFirst();
+    }
+
     private static String conteos(Respuesta resumen, String lider) {
-        Map<String, Object> fila = resumen.<java.util.List<Map<String, Object>>>leer(
-                "$[?(@.liderId == '" + lider + "')]").getFirst();
-        return "cuentan=%s repetidos=%s porRevisar=%s descartados=%s".formatted(
-                fila.get("cuentan"), fila.get("repetidos"), fila.get("porRevisar"), fila.get("descartados"));
+        Map<String, Object> fila = fila(resumen, lider);
+        return "%s cuentan: %s únicos, %s primero, %s después, %s por revisar".formatted(
+                JsonPath.<Object>read(fila, "$.propio.cuentan.cantidad"),
+                JsonPath.<Object>read(fila, "$.propio.unicos.cantidad"),
+                JsonPath.<Object>read(fila, "$.propio.repetidosPrimero.cantidad"),
+                JsonPath.<Object>read(fila, "$.propio.repetidosDespues.cantidad"),
+                JsonPath.<Object>read(fila, "$.propio.porRevisar.cantidad"));
     }
 }

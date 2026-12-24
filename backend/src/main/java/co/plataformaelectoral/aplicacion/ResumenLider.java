@@ -3,11 +3,8 @@ package co.plataformaelectoral.aplicacion;
 import java.util.UUID;
 
 /**
- * Lo que trajo un líder directamente, sin sumar lo de sus sublíderes.
- *
- * @param cuentan   confirmados sin los repetidos: cada persona suma una sola vez en la campaña
- * @param repetidos confirmados que otro líder trajo primero
+ * @param propio        lo que entregó directamente
+ * @param conSublideres lo propio más lo de sus sublíderes; en un sublíder es igual a lo propio
  */
-public record ResumenLider(
-        UUID liderId, String nombre, UUID liderPadreId, long cuentan, long repetidos, long porRevisar, long descartados) {
+public record ResumenLider(UUID liderId, String nombre, UUID liderPadreId, Totales propio, Totales conSublideres) {
 }

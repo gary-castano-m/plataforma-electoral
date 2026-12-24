@@ -2,6 +2,7 @@ package co.plataformaelectoral.aplicacion;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 
@@ -18,6 +19,8 @@ import co.plataformaelectoral.dominio.ReglaIncumplida;
 @Transactional
 public class GestionApoyos {
 
+    private static final Totales SIN_REGISTROS = new Totales(0, 0, 0, 0, 0);
+
     private final GestionCampanas campanas;
     private final GestionLideres lideres;
     private final Apoyos apoyos;
@@ -30,19 +33,19 @@ public class GestionApoyos {
         this.reloj = reloj;
     }
 
-    public Apoyo registrar(UUID campanaId, UUID liderId, String cedula, String nombre, Origen origen) {
+    public ApoyoConsultado registrar(UUID campanaId, UUID liderId, String cedula, String nombre, Origen origen) {
         campanas.exigirActiva(campanaId);
         Lider lider = lideres.buscar(campanaId, liderId);
         Apoyo apoyo = Apoyo.nuevo(lider, cedula, nombre, origen, reloj.instant());
         apoyos.guardar(apoyo);
-        return apoyo;
+        return apoyos.consultar(campanaId, apoyo.id());
     }
 
-    public Apoyo confirmar(UUID campanaId, UUID id, String cedula, String nombre) {
+    public ApoyoConsultado confirmar(UUID campanaId, UUID id, String cedula, String nombre) {
         return revisar(campanaId, id, apoyo -> apoyo.confirmar(cedula, nombre, reloj.instant()));
     }
 
-    public Apoyo descartar(UUID campanaId, UUID id) {
+    public ApoyoConsultado descartar(UUID campanaId, UUID id) {
         return revisar(campanaId, id, apoyo -> apoyo.descartar(reloj.instant()));
     }
 
@@ -54,16 +57,23 @@ public class GestionApoyos {
 
     @Transactional(readOnly = true)
     public List<ResumenLider> resumirPorLider(UUID campanaId) {
-        campanas.exigirQueExista(campanaId);
-        return apoyos.resumirPorLider(campanaId);
+        List<Lider> todos = lideres.listar(campanaId);
+        Map<UUID, Totales> propios = apoyos.totalesPorLider(campanaId);
+        return todos.stream().map(lider -> {
+            Totales propio = propios.getOrDefault(lider.id(), SIN_REGISTROS);
+            Totales conSublideres = todos.stream()
+                    .filter(otro -> lider.id().equals(otro.liderPadreId()))
+                    .map(sublider -> propios.getOrDefault(sublider.id(), SIN_REGISTROS))
+                    .reduce(propio, Totales::mas);
+            return new ResumenLider(lider.id(), lider.nombre(), lider.liderPadreId(), propio, conSublideres);
+        }).toList();
     }
 
-    private Apoyo revisar(UUID campanaId, UUID id, UnaryOperator<Apoyo> decision) {
+    private ApoyoConsultado revisar(UUID campanaId, UUID id, UnaryOperator<Apoyo> decision) {
         campanas.exigirActiva(campanaId);
         Apoyo apoyo = apoyos.buscar(campanaId, id)
                 .orElseThrow(() -> ReglaIncumplida.noEncontrado("No existe ese apoyo en esta campaña."));
-        Apoyo revisado = decision.apply(apoyo);
-        apoyos.guardarRevision(revisado);
-        return revisado;
+        apoyos.guardarRevision(decision.apply(apoyo));
+        return apoyos.consultar(campanaId, id);
     }
 }

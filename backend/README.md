@@ -30,7 +30,24 @@ Una persona pasa los `POR_REVISAR` a `CONFIRMADO` (corrigiendo si hace falta) o 
 
 ### La misma persona en dos listas
 
-Si Marta y Julio traen a la misma persona, se guardan los dos, pero cuenta para el primero que la entregó. Al otro le aparece como *repetido*. Así el candidato no ve el total inflado y se sabe quién trajo repetidos. Entre campañas no se comparan: una persona puede aparecer en dos sin que ninguna se entere.
+Si Marta entrega a una persona y después Julio entrega a la misma, se guardan los dos registros, pero cuenta solo para Marta. Los dos salen con advertencia:
+
+| Situación | Color en la web | Qué pasa |
+|---|---|---|
+| `UNICO` | Verde | No aparece en ningún otro listado. Cuenta |
+| `REPETIDO_PRIMERO` | Amarillo | Otro líder también la entregó, pero este fue el primero. Cuenta |
+| `REPETIDO_DESPUES` | Rojo | Otro líder la entregó antes. No cuenta |
+| `POR_REVISAR` | | Falta que una persona lo mire. Todavía no se compara |
+
+El registro de Marta **cambia solo**: era `UNICO` y pasa a `REPETIDO_PRIMERO` cuando llega el de Julio. Por eso la situación no se guarda en la base, se calcula cada vez que se consulta. Si se guardara, habría que acordarse de corregir el de Marta cada vez que otro líder entrega algo.
+
+`UNICO` solo dice que no hay repetidos. No dice que la Registraduría la haya validado.
+
+Un sublíder se compara igual que un líder, también contra el líder al que pertenece. Entre campañas no se compara nada: una persona puede aparecer en dos sin que ninguna se entere.
+
+### El resumen
+
+Por cada líder y sublíder trae lo **propio** y el total **con sus sublíderes**: cantidad, porcentaje de lo entregado y una descripción en palabras.
 
 ### Por qué hexagonal
 
@@ -73,11 +90,11 @@ Abre <http://localhost:8080>. En cada operación: clic en ella, **Try it out**, 
 
 1. **Crear una campaña.** Copia el `id` que devuelve: es el `campanaId` de todo lo demás.
 2. **Crear un líder** dos veces, "Marta Prueba" y "Julio Prueba". Copia los dos `id`.
-3. **Registrar un apoyo** de Marta con cédula `1.900.000.101` y origen `DIGITACION`. Queda `CONFIRMADO`.
-4. **Registrar el mismo** para Julio. Se acepta.
+3. **Registrar un apoyo** de Marta con cédula `1.900.000.101` y origen `DIGITACION`. Queda `CONFIRMADO` y `UNICO` (verde).
+4. **Registrar el mismo** para Julio. Se acepta, pero sale `REPETIDO_DESPUES` (rojo) y la advertencia nombra a Marta. En **Ver los apoyos**, el de Marta pasó a `REPETIDO_PRIMERO` (amarillo).
 5. **Registrar otro** de Marta con cédula `7900000102` y origen `FOTO`. Queda `POR_REVISAR` y sin `cedula`, porque una de 10 dígitos no empieza por 7.
-6. **Ver el resumen.** Marta: 1 que cuenta y 1 por revisar. Julio: 0 que cuentan y 1 repetido.
-7. **Confirmar** el del paso 5 con la cédula `1900000102` y mirar el resumen otra vez: Marta sube a 2.
+6. **Ver los totales.** Marta entregó 2: 1 cuenta (50 %) y 1 está por revisar (50 %). Julio entregó 1 y no cuenta ninguno.
+7. **Confirmar** el del paso 5 con la cédula `1900000102` y mirar los totales otra vez: a Marta le cuentan 2 (100 %).
 8. **Registrar** uno con origen `DIGITACION` y cédula `3000000003`. Responde error 400 y explica por qué.
 
 Usa siempre datos inventados.
