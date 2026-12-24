@@ -84,17 +84,27 @@ def test_lo_que_no_dice_de_quien_es_se_queda(tmp_path):
     assert (tmp_path / POR_LEER / "suelto.csv").exists()
 
 
-def test_el_nombre_escrito_en_la_hoja_queda_como_sublider(tmp_path):
+@pytest.mark.parametrize(
+    ("en_la_hoja", "sublider"),
+    [
+        ("Sara León", "SARA LEÓN"),
+        ("Sara Gómez", "SARA GÓMEZ"),
+        ("Marta Gómez Díaz", ""),
+        ("MARTA GOMES", ""),
+        ("", ""),
+    ],
+)
+def test_otro_nombre_escrito_en_la_hoja_queda_como_sublider(tmp_path, en_la_hoja, sublider):
     foto = tmp_path / POR_LEER / "Marta Gómez" / "hoja.jpg"
     foto.parent.mkdir(parents=True)
     Image.new("RGB", (900, 1200), "white").save(foto)
     entrega = recibir(tmp_path, DIA_1).entregas[0]
     for lectura in ("lectura1", "lectura2"):
         with (entrega / "trabajo" / f"{lectura}.csv").open("w", encoding="utf-8", newline="") as f:
-            filas = [[1, 0, "Sara León", "", "", ""], [1, 1, *ANA, "", ""]]
+            filas = [[1, 0, en_la_hoja, "", "", ""], [1, 1, *ANA, "", ""]]
             csv.writer(f, delimiter=";").writerows([COLUMNAS_LECTURA, *filas])
     registro = cerrar(tmp_path, entrega)[0]
-    assert (registro.lider, registro.sublider) == ("MARTA GÓMEZ", "SARA LEÓN")
+    assert (registro.lider, registro.sublider) == ("MARTA GÓMEZ", sublider)
 
 
 def test_una_entrega_cerrada_no_se_pisa(tmp_path):

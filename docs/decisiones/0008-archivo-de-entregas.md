@@ -14,7 +14,7 @@ Los líderes no entregan todo de una vez: hoy unos registros, mañana otros y en
 - La fecha es la del día en que se archiva, salvo que se indique otra.
 - Cada entrega queda aparte con sus originales. Nada se borra ni se pisa.
 - Un archivo idéntico que ya entregó esa misma persona se guarda, pero no se lee otra vez. Si lo entrega otro líder, sí se lee.
-- La carpeta decide el líder. Si la hoja trae otro nombre en la casilla del líder, queda como sublíder.
+- La carpeta decide el líder. Si la hoja trae otro nombre en la casilla del líder, queda como sublíder. Si solo falta o sobra un apellido (Marta Gómez y Marta Gómez Díaz), se toma como la misma persona.
 
 ## Consecuencias
 

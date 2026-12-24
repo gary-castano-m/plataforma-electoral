@@ -12,6 +12,7 @@ primero, y la fecha es la prueba.
 import argparse
 import csv
 import hashlib
+import json
 import re
 import shutil
 from collections.abc import Iterator
@@ -108,10 +109,14 @@ def _asignar(registro: Registro, cadena: tuple[str, ...]) -> None:
     registro.lider = cadena[0].upper()
     if len(cadena) > 1:
         registro.sublider = cadena[-1].upper()
-    elif parecido(en_la_hoja, cadena[0]) < 0.9:
-        registro.sublider = en_la_hoja
     else:
-        registro.sublider = ""
+        registro.sublider = "" if _misma_persona(en_la_hoja, cadena[0]) else en_la_hoja
+
+
+def _misma_persona(a: str, b: str) -> bool:
+    """Sí, si a un nombre solo le faltan palabras del otro: Marta Gómez y Marta Gómez Díaz."""
+    palabras_a, palabras_b = set(normalizar(a).split()), set(normalizar(b).split())
+    return palabras_a <= palabras_b or palabras_b <= palabras_a or parecido(a, b) >= 0.9
 
 
 def acumular(persona: Path) -> int:
@@ -228,7 +233,9 @@ def _correr(args: argparse.Namespace) -> None:
         print(f"Listas: {len(registros) - dudosos}. A revisión: {dudosos}.")
         return
     for entrega in pendientes(raiz):
-        print(f"Por leer con Claude: {entrega}")
+        lote = json.loads((entrega / "trabajo" / "lote.json").read_text("utf-8"))
+        falta = "Por leer con Claude" if lote["hojas"] else "Sin hojas para leer, lista para cerrar"
+        print(f"{falta}: {entrega}")
 
 
 if __name__ == "__main__":
