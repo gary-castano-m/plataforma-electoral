@@ -1,11 +1,11 @@
-# 0002. OCR local en el prototipo del extractor
+# 0003. OCR local en el prototipo del extractor
 
 - Fecha: 2026-12-24
 - Estado: propuesta
 
 ## Contexto
 
-La nube del proyecto es Google Cloud, sobre todo porque la mayoría de los listados son manuscritos. Falta decidir cuál de sus lectores usar: Gemini, Cloud Vision o Document AI. Todos cuestan por uso, necesitan una cuenta configurada y reciben la imagen completa. Un listado de apoyos revela preferencia política, que la [Ley 1581 de 2012](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981) trata como dato sensible, y la revisión jurídica todavía está pendiente.
+La nube del proyecto es Google Cloud ([decisión 0002](0002-google-cloud.md)), con Document AI como punto de partida para el OCR. Falta confirmarlo con una medición frente a Gemini y Cloud Vision. Todos cuestan por uso, necesitan una cuenta configurada y reciben la imagen completa. Un listado de apoyos revela preferencia política, que la [Ley 1581 de 2012](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981) trata como dato sensible, y la revisión jurídica todavía está pendiente.
 
 ## Decisión
 
