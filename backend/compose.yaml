@@ -1,0 +1,17 @@
+# PostgreSQL para desarrollo. Spring Boot lo levanta solo al arrancar el backend.
+# La clave es de juguete: esta base solo se alcanza desde tu PC y solo guarda datos inventados.
+name: plataforma-electoral
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: plataforma_electoral
+      POSTGRES_USER: desarrollo
+      POSTGRES_PASSWORD: desarrollo
+    ports:
+      # Sin puerto fijo: Docker elige uno libre y no choca con otro PostgreSQL que ya tengas.
+      - "127.0.0.1::5432"
+    volumes:
+      - datos:/var/lib/postgresql
+volumes:
+  datos:

@@ -1,0 +1,390 @@
+package co.plataformaelectoral.infraestructura;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import com.jayway.jsonpath.JsonPath;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** Todo el recorrido, de la petición HTTP a un PostgreSQL de verdad. Cada prueba crea sus propias campañas. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers
+class ApiTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer BASE = new PostgreSQLContainer("postgres:18");
+
+    private static final String CEDULA = "1900000101";
+
+    @Autowired
+    MockMvcTester http;
+
+    @Autowired
+    JsonMapper json;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    private String campana;
+    private String marta;
+    private String julio;
+
+    @BeforeEach
+    void unaCampanaConDosLideres() {
+        campana = crearCampana("Campaña A");
+        marta = crearLider(campana, "Marta Prueba");
+        julio = crearLider(campana, "Julio Prueba");
+    }
+
+    @Test
+    void lideresYSublideres() {
+        crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+
+        assertThat(get("/lideres").cuerpo()).contains("\"esSublider\":true");
+        assertThat(post("/lideres", Map.of("nombre", " ")).codigo()).isEqualTo(400);
+    }
+
+    @Test
+    void elCelularYElPuestoReportadoSeGuardanYSeCorrigen() {
+        Respuesta foto = post("/apoyos", Map.of("liderId", marta, "cedula", CEDULA, "nombre", "Ana Prueba",
+                "celular", "300 000 0001", "puestoReportado", "Colejio de Prueba", "origen", "FOTO"));
+        assertThat(foto.<String>leer("$.celular")).isEqualTo("3000000001");
+
+        post("/apoyos/" + foto.leer("$.id") + "/confirmacion",
+                Map.of("cedula", CEDULA, "nombre", "Ana Prueba", "puestoReportado", "Colegio de Prueba"));
+
+        assertThat(get("/apoyos").<String>leer("$[0].celular")).isEqualTo("3000000001");
+        assertThat(get("/apoyos").<String>leer("$[0].puestoReportado")).isEqualTo("Colegio de Prueba");
+    }
+
+    @Test
+    void unLiderNoRepiteLaMismaCedula() {
+        assertThat(apoyo(marta, CEDULA, "DIGITACION").codigo()).isEqualTo(201);
+        assertThat(apoyo(marta, "1.900.000.101", "DIGITACION").codigo()).isEqualTo(409);
+    }
+
+    @Test
+    void elRegistroDelPrimeroPasaDeGrisAAmarilloYElDelSegundoEntraEnRojo() {
+        assertThat(apoyo(marta, CEDULA, "DIGITACION").<String>leer("$.situacion")).isEqualTo("SIN_VALIDAR");
+
+        Respuesta segundo = apoyo(julio, CEDULA, "DIGITACION");
+
+        assertThat(segundo.<String>leer("$.situacion")).isEqualTo("REPETIDO_DESPUES");
+        assertThat(segundo.<String>leer("$.advertencia")).contains("Marta Prueba", "No cuenta aquí");
+        Respuesta listado = get("/apoyos?liderId=" + marta);
+        assertThat(listado.<String>leer("$[0].situacion")).isEqualTo("REPETIDO_PRIMERO");
+        assertThat(listado.<String>leer("$[0].advertencia")).contains("Julio Prueba");
+        assertThat(conteos(get("/resumen"), marta)).isEqualTo("1 cuentan: 0 sin validar, 1 primero, 0 después, 0 por revisar");
+        assertThat(conteos(get("/resumen"), julio)).isEqualTo("0 cuentan: 0 sin validar, 0 primero, 1 después, 0 por revisar");
+    }
+
+    @Test
+    void siTresLideresLaTraenSoloElPrimeroQuedaEnAmarillo() {
+        String lina = crearLider(campana, "Lina Prueba");
+        apoyo(marta, CEDULA, "DIGITACION");
+        apoyo(julio, CEDULA, "DIGITACION");
+        apoyo(lina, CEDULA, "DIGITACION");
+
+        assertThat(get("/apoyos").<Object>leer("$[*].situacion").toString())
+                .isEqualTo("[\"REPETIDO_PRIMERO\",\"REPETIDO_DESPUES\",\"REPETIDO_DESPUES\"]");
+        assertThat(get("/apoyos").<Object>leer("$[1].otrosLideres").toString())
+                .isEqualTo("[\"Marta Prueba\",\"Lina Prueba\"]");
+    }
+
+    @Test
+    void unaFotoSinRevisarNoLePoneAdvertenciaANadie() {
+        apoyo(julio, CEDULA, "FOTO");
+
+        assertThat(apoyo(marta, CEDULA, "DIGITACION").<String>leer("$.situacion")).isEqualTo("SIN_VALIDAR");
+        assertThat(get("/apoyos?liderId=" + julio).<String>leer("$[0].situacion")).isEqualTo("POR_REVISAR");
+    }
+
+    @Test
+    void elResumenDaPorcentajesYSumaLosSublideresAlLider() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+        apoyo(marta, CEDULA, "DIGITACION");
+        apoyo(sara, CEDULA, "DIGITACION");
+        apoyo(sara, "1900000102", "DIGITACION");
+        apoyo(sara, "1900000103", "FOTO");
+
+        Map<String, Object> fila = fila(get("/resumen"), marta);
+        assertThat(JsonPath.<Integer>read(fila, "$.propio.entregados")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(fila, "$.conSublideres.entregados")).isEqualTo(4);
+        assertThat(JsonPath.<Integer>read(fila, "$.conSublideres.cuentan.cantidad")).isEqualTo(2);
+        assertThat(JsonPath.<Double>read(fila, "$.conSublideres.cuentan.porcentaje")).isEqualTo(50.0);
+        assertThat(JsonPath.<Double>read(fila, "$.conSublideres.repetidosDespues.porcentaje")).isEqualTo(25.0);
+        assertThat(JsonPath.<String>read(fila, "$.conSublideres.descripcion")).startsWith("Entregó 4 y cuentan 2 (50,0 %).");
+        assertThat(JsonPath.<String>read(fila(get("/resumen"), julio), "$.propio.descripcion"))
+                .isEqualTo("Todavía no ha entregado registros.");
+    }
+
+    @Test
+    void elListadoDeCualquieraSeVeSoloOConTodoSuGrupo() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+        String luis = crear("/lideres", Map.of("nombre", "Luis Prueba", "liderPadreId", sara));
+        apoyo(marta, "1900000301", "DIGITACION");
+        apoyo(sara, "1900000302", "DIGITACION");
+        apoyo(luis, "1900000303", "FOTO");
+        apoyo(julio, "1900000304", "DIGITACION");
+
+        assertThat(entregadosPor("liderId=" + sara)).isEqualTo("[\"Sara Prueba\"]");
+        assertThat(entregadosPor("liderId=" + sara + "&conSublideres=true")).isEqualTo("[\"Sara Prueba\",\"Luis Prueba\"]");
+        assertThat(entregadosPor("liderId=" + marta + "&conSublideres=true"))
+                .isEqualTo("[\"Marta Prueba\",\"Sara Prueba\",\"Luis Prueba\"]");
+        assertThat(entregadosPor("liderId=" + marta + "&conSublideres=true&estado=POR_REVISAR"))
+                .isEqualTo("[\"Luis Prueba\"]");
+        assertThat(get("/apoyos?liderId=" + UUID.randomUUID()).codigo()).isEqualTo(404);
+    }
+
+    @Test
+    void unGrupoEncabezaAVariosLideresYSusSublideresEntranConEllos() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+        String lina = crearLider(campana, "Lina Prueba");
+        String grupo = crear("/grupos", Map.of("nombre", "Nueva Generación"));
+        apoyo(marta, CEDULA, "DIGITACION");
+        apoyo(sara, "1900000102", "DIGITACION");
+        apoyo(julio, CEDULA, "DIGITACION");
+        apoyo(lina, "1900000103", "DIGITACION");
+
+        assertThat(put("/lideres/" + marta + "/grupo", Map.of("grupoId", grupo)).codigo()).isEqualTo(200);
+        assertThat(put("/lideres/" + julio + "/grupo", Map.of("grupoId", grupo)).codigo()).isEqualTo(200);
+
+        Respuesta resumen = get("/grupos/resumen");
+        assertThat(resumen.<String>leer("$[0].nombre")).isEqualTo("Nueva Generación");
+        assertThat(resumen.<Integer>leer("$[0].lideres")).isEqualTo(2);
+        assertThat(resumen.<Integer>leer("$[0].sublideres")).isEqualTo(1);
+        assertThat(resumen.<Integer>leer("$[0].totales.entregados")).isEqualTo(3);
+        // Marta y Julio trajeron a la misma persona: en el grupo cuenta una vez.
+        assertThat(resumen.<Integer>leer("$[0].totales.cuentan.cantidad")).isEqualTo(2);
+        assertThat(entregadosPor("grupoId=" + grupo))
+                .isEqualTo("[\"Marta Prueba\",\"Sara Prueba\",\"Julio Prueba\"]");
+
+        assertThat(pedir(HttpMethod.DELETE, "/api/campanas/" + campana + "/lideres/" + marta + "/grupo", null).codigo())
+                .isEqualTo(200);
+        assertThat(entregadosPor("grupoId=" + grupo)).isEqualTo("[\"Julio Prueba\"]");
+    }
+
+    @Test
+    void losGruposTienenNombreUnicoSoloAgrupanLideresYNoCruzanCampanas() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+        String grupo = crear("/grupos", Map.of("nombre", "Nueva Generación"));
+
+        assertThat(post("/grupos", Map.of("nombre", "nueva  generación")).codigo()).isEqualTo(409);
+        assertThat(put("/lideres/" + sara + "/grupo", Map.of("grupoId", grupo)).codigo()).isEqualTo(409);
+
+        campana = crearCampana("Campaña B");
+        String liderDeB = crearLider(campana, "Lina Prueba");
+        assertThat(get("/grupos").cuerpo()).isEqualTo("[]");
+        assertThat(get("/apoyos?grupoId=" + grupo).codigo()).isEqualTo(404);
+        assertThat(put("/lideres/" + liderDeB + "/grupo", Map.of("grupoId", grupo)).codigo()).isEqualTo(404);
+        assertThat(post("/grupos", Map.of("nombre", "Nueva Generación")).codigo()).isEqualTo(201);
+    }
+
+    @Test
+    void cadaQuienSumaLoDeTodosLosQueTienePorDebajo() {
+        // Marta -> Sara -> Luis -> Rosa, y Pablo también debajo de Sara. Julio va aparte.
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", marta));
+        String luis = crear("/lideres", Map.of("nombre", "Luis Prueba", "liderPadreId", sara));
+        String rosa = crear("/lideres", Map.of("nombre", "Rosa Prueba", "liderPadreId", luis));
+        String pablo = crear("/lideres", Map.of("nombre", "Pablo Prueba", "liderPadreId", sara));
+        int numero = 1900000200;
+        for (String lider : java.util.List.of(marta, sara, luis, rosa, pablo, julio)) {
+            apoyo(lider, String.valueOf(numero++), "DIGITACION");
+        }
+
+        Respuesta resumen = get("/resumen");
+        assertThat(entregadosConSublideres(resumen, marta)).isEqualTo(5);
+        assertThat(entregadosConSublideres(resumen, sara)).isEqualTo(4);
+        assertThat(entregadosConSublideres(resumen, luis)).isEqualTo(2);
+        assertThat(entregadosConSublideres(resumen, rosa)).isEqualTo(1);
+        assertThat(entregadosConSublideres(resumen, pablo)).isEqualTo(1);
+        assertThat(entregadosConSublideres(resumen, julio)).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(fila(resumen, marta), "$.propio.entregados")).isEqualTo(1);
+    }
+
+    @Test
+    void loQueVieneDeFotoCuentaSoloCuandoUnaPersonaLoConfirma() {
+        String id = apoyo(marta, "7900000101", "FOTO").leer("$.id");
+        assertThat(conteos(get("/resumen"), marta)).isEqualTo("0 cuentan: 0 sin validar, 0 primero, 0 después, 1 por revisar");
+
+        Respuesta confirmado = post("/apoyos/" + id + "/confirmacion", Map.of("cedula", CEDULA, "nombre", "Ana Prueba"));
+
+        assertThat(confirmado.codigo()).isEqualTo(200);
+        assertThat(confirmado.<String>leer("$.cedulaLeida")).isEqualTo("7900000101");
+        assertThat(conteos(get("/resumen"), marta)).isEqualTo("1 cuentan: 1 sin validar, 0 primero, 0 después, 0 por revisar");
+        // Ya se revisó: no se descarta después.
+        assertThat(post("/apoyos/" + id + "/descarte", Map.of()).codigo()).isEqualTo(409);
+    }
+
+    @Test
+    void siDosPersonasRevisanALaVezSoloUnaGana() {
+        String id = apoyo(marta, CEDULA, "FOTO").leer("$.id");
+
+        var respuestas = IntStream.range(0, 8)
+                .mapToObj(i -> CompletableFuture.supplyAsync(() ->
+                        post("/apoyos/" + id + "/confirmacion", Map.of("cedula", CEDULA, "nombre", "Ana")).codigo()))
+                .toList();
+
+        assertThat(respuestas.stream().map(CompletableFuture::join)).filteredOn(c -> c == 200).hasSize(1);
+        assertThat(respuestas.stream().map(CompletableFuture::join)).filteredOn(c -> c == 409).hasSize(7);
+    }
+
+    @Test
+    void unaCampanaNoVeNiTocaLoDeOtra() {
+        String idApoyo = apoyo(marta, CEDULA, "FOTO").leer("$.id");
+        String liderDeA = marta;
+
+        campana = crearCampana("Campaña B");
+
+        assertThat(get("/lideres").cuerpo()).isEqualTo("[]");
+        assertThat(get("/apoyos").cuerpo()).isEqualTo("[]");
+        assertThat(get("/apoyos?conSublideres=true&liderId=" + liderDeA).codigo()).isEqualTo(404);
+        assertThat(get("/resumen").cuerpo()).isEqualTo("[]");
+        assertThat(apoyo(liderDeA, CEDULA, "DIGITACION").codigo()).isEqualTo(404);
+        assertThat(post("/lideres", Map.of("nombre", "Sub", "liderPadreId", liderDeA)).codigo()).isEqualTo(404);
+        assertThat(post("/apoyos/" + idApoyo + "/confirmacion", Map.of("cedula", CEDULA, "nombre", "Ana")).codigo())
+                .isEqualTo(404);
+        assertThat(post("/apoyos/" + idApoyo + "/descarte", Map.of()).codigo()).isEqualTo(404);
+    }
+
+    @Test
+    void laMismaPersonaPuedeApoyarADosCampanasSinSerRepetida() {
+        apoyo(marta, CEDULA, "DIGITACION");
+
+        campana = crearCampana("Campaña B");
+        String liderDeB = crearLider(campana, "Lina Prueba");
+        apoyo(liderDeB, CEDULA, "DIGITACION");
+
+        assertThat(conteos(get("/resumen"), liderDeB)).isEqualTo("1 cuentan: 1 sin validar, 0 primero, 0 después, 0 por revisar");
+    }
+
+    @Test
+    void laBaseRechazaUnApoyoCuyoLiderEsDeOtraCampanaAunqueElCodigoFalle() {
+        UUID otra = UUID.fromString(crearCampana("Campaña B"));
+
+        assertThatThrownBy(() -> jdbc.sql("""
+                insert into apoyo (id, campana_id, lider_id, cedula_leida, nombre_leido, origen, estado, creado_en)
+                values (gen_random_uuid(), ?, ?, '', '', 'FOTO', 'POR_REVISAR', now())
+                """).params(otra, UUID.fromString(marta)).update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void unaCampanaSuspendidaSeConsultaPeroNoRecibeDatosYUnaCerradaNoSeAbre() {
+        assertThat(estado("SUSPENDIDA")).isEqualTo(200);
+        assertThat(apoyo(marta, CEDULA, "DIGITACION").codigo()).isEqualTo(409);
+        assertThat(get("/resumen").codigo()).isEqualTo(200);
+
+        assertThat(estado("ACTIVA")).isEqualTo(200);
+        assertThat(apoyo(marta, CEDULA, "DIGITACION").codigo()).isEqualTo(201);
+
+        assertThat(estado("CERRADA")).isEqualTo(200);
+        assertThat(estado("ACTIVA")).isEqualTo(409);
+    }
+
+    @Test
+    void losDatosMalosSonError400YElMensajeNoRepiteLaCedula() {
+        Respuesta mala = apoyo(marta, "3000000003", "DIGITACION");
+        assertThat(mala.codigo()).isEqualTo(400);
+        assertThat(mala.cuerpo()).contains("de 6 a 8 dígitos").doesNotContain("3000000003");
+
+        assertThat(apoyo(marta, CEDULA, "PALOMA").codigo()).isEqualTo(400);
+        assertThat(get("/apoyos?tamano=100000").codigo()).isEqualTo(400);
+    }
+
+    // --- Ayudas para que las pruebas se lean como frases ---
+
+    private record Respuesta(int codigo, String cuerpo) {
+
+        <T> T leer(String ruta) {
+            return JsonPath.read(cuerpo, ruta);
+        }
+    }
+
+    private String crearCampana(String nombre) {
+        return pedir(HttpMethod.POST, "/api/campanas", Map.of("nombre", nombre)).leer("$.id");
+    }
+
+    private String crearLider(String campanaId, String nombre) {
+        return pedir(HttpMethod.POST, "/api/campanas/" + campanaId + "/lideres", Map.of("nombre", nombre)).leer("$.id");
+    }
+
+    private String crear(String ruta, Object datos) {
+        return post(ruta, datos).leer("$.id");
+    }
+
+    private Respuesta apoyo(String lider, String cedula, String origen) {
+        return post("/apoyos", Map.of("liderId", lider, "cedula", cedula, "nombre", "Ana Prueba", "origen", origen));
+    }
+
+    private int estado(String nuevo) {
+        return pedir(HttpMethod.PUT, "/api/campanas/" + campana + "/estado", Map.of("estado", nuevo)).codigo();
+    }
+
+    private Respuesta post(String ruta, Object datos) {
+        return pedir(HttpMethod.POST, "/api/campanas/" + campana + ruta, datos);
+    }
+
+    private Respuesta put(String ruta, Object datos) {
+        return pedir(HttpMethod.PUT, "/api/campanas/" + campana + ruta, datos);
+    }
+
+    private Respuesta get(String ruta) {
+        return pedir(HttpMethod.GET, "/api/campanas/" + campana + ruta, null);
+    }
+
+    private Respuesta pedir(HttpMethod metodo, String ruta, Object datos) {
+        var peticion = http.method(metodo).uri(ruta);
+        if (datos != null) {
+            peticion = peticion.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(datos));
+        }
+        var respuesta = peticion.exchange().getResponse();
+        return new Respuesta(respuesta.getStatus(),
+                new String(respuesta.getContentAsByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static Map<String, Object> fila(Respuesta resumen, String lider) {
+        return resumen.<java.util.List<Map<String, Object>>>leer("$[?(@.liderId == '" + lider + "')]").getFirst();
+    }
+
+    private String entregadosPor(String filtro) {
+        return get("/apoyos?" + filtro).<Object>leer("$[*].entregadoPor").toString();
+    }
+
+    private static int entregadosConSublideres(Respuesta resumen, String lider) {
+        return JsonPath.read(fila(resumen, lider), "$.conSublideres.entregados");
+    }
+
+    private static String conteos(Respuesta resumen, String lider) {
+        Map<String, Object> fila = fila(resumen, lider);
+        return "%s cuentan: %s sin validar, %s primero, %s después, %s por revisar".formatted(
+                JsonPath.<Object>read(fila, "$.propio.cuentan.cantidad"),
+                JsonPath.<Object>read(fila, "$.propio.sinValidar.cantidad"),
+                JsonPath.<Object>read(fila, "$.propio.repetidosPrimero.cantidad"),
+                JsonPath.<Object>read(fila, "$.propio.repetidosDespues.cantidad"),
+                JsonPath.<Object>read(fila, "$.propio.porRevisar.cantidad"));
+    }
+}

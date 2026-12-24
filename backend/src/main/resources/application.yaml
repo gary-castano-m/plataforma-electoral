@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: plataforma-electoral
+  docker:
+    compose:
+      # Al cerrar el backend la base queda apagada, pero sus datos se conservan.
+      lifecycle-management: start-and-stop
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  # Todavia no hay inicio de sesion: por eso el backend solo escucha en tu propio PC.
+  # No se abre a la red hasta el modulo de usuarios.
+  address: 127.0.0.1
+  # No es el 8080: en Windows lo ocupa el Apache que se instala con las herramientas de PostgreSQL.
+  port: 8090
+
+springdoc:
+  swagger-ui:
+    path: /
+    # En el orden de los pasos: 1. Campañas, 2. Líderes...
+    tags-sorter: alpha
