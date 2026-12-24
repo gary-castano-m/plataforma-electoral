@@ -17,11 +17,25 @@ CONFIANZA_MINIMA_NOMBRE = 0.80
 # Celular colombiano: 10 dígitos que empiezan por 3, con o sin +57.
 CELULAR = re.compile(r"(?<!\d)(?:\+?57[\s-]?)?3\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}(?!\d)")
 FECHA = re.compile(r"(?<!\d)\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}(?!\d)")
-# Primero el número con separador de miles (1.047.382.910) y después el corrido (1047382910).
-NUMERO = re.compile(r"(?<!\d)(?:\d{1,3}([.,'’ ])\d{3}(?:\1\d{3})*|\d{5,})(?!\d)")
 # Letras que el OCR suele confundir con números. Solo se usan para PROPONER una corrección.
-CONFUSIONES = str.maketrans("OoQDlI|SsBZz", "000011155822")
-CASI_NUMERO = re.compile(r"(?<!\w)[\dOoQDlI|SsBZz][\dOoQDlI|SsBZz.,]{5,}(?!\w)")
+LETRAS = "OoQDlI|SsBZz"
+CONFUSIONES = str.maketrans(LETRAS, "000011155822")
+# Un número limpio está solo: antes y después hay un espacio, un signo de puntuación o nada. Si
+# tiene algo pegado ("19OO900101", "19?900101"), 900101 es un pedazo de otra cédula.
+# Primero la forma con separador de miles (1.047.382.910) y después la corrida (1047382910).
+NUMERO = re.compile(
+    r"(?<![^\s,;:|()/-])"
+    r"(?:(?<![.,])\d{1,3}([.,'’ ])\d{3}(?:\1\d{3})*(?![.,]\S)(?!\s(?=\S*\d)\S{1,3}(?!\S))|\d{5,})"
+    r"(?![^\s.,;:|()/-])(?!\.\d)"
+)
+# "CC1900000101": la etiqueta pegada es lo único que se acepta junto al número.
+ETIQUETA_PEGADA = re.compile(r"\b(?:c\.?\s?c|c[eé]dula|no|nro)[.:]*(?=\d)", re.IGNORECASE)
+# Lo mismo, pero dejando que haya letras en el lugar de los números.
+CASI_NUMERO = re.compile(
+    rf"(?<![\d{LETRAS}])"
+    rf"(?:[\d{LETRAS}]{{1,3}} [\d{LETRAS}]{{3}}(?: [\d{LETRAS}]{{3}})+|[\d{LETRAS}.,]{{6,}})"
+    rf"(?![\d{LETRAS}])"
+)
 
 ETIQUETAS = re.compile(
     r"\b(?:c\.?\s?c\.?|c[eé]dula(?: de ciudadan[ií]a)?|documento|identificaci[oó]n|nombres?"
@@ -73,9 +87,18 @@ def revisar_cedula(cedula: str) -> str | None:
 
 def buscar_numeros(texto: str) -> list[str]:
     """Números con cara de cédula dentro de un texto libre, ya sin puntos ni espacios."""
-    limpio = FECHA.sub(" ", CELULAR.sub(" ", texto))
+    limpio = ETIQUETA_PEGADA.sub(" ", FECHA.sub(" ", CELULAR.sub(" ", texto)))
     numeros = (re.sub(r"\D", "", m.group()) for m in NUMERO.finditer(limpio))
     return [n for n in numeros if len(n) >= 5]
+
+
+def buscar_numeros_con_letras(texto: str) -> list[str]:
+    """Pedazos como 19OO900101: casi todo números, con alguna letra metida."""
+    return [
+        m.group()
+        for m in CASI_NUMERO.finditer(CELULAR.sub(" ", texto))
+        if sum(c.isdigit() for c in m.group()) >= 4 and any(c in LETRAS for c in m.group())
+    ]
 
 
 def leer_cedula(texto: str, es_columna: bool) -> tuple[str, str | None]:
@@ -85,16 +108,22 @@ def leer_cedula(texto: str, es_columna: bool) -> tuple[str, str | None]:
         cedula = re.sub(r"\D", "", texto)
         return cedula, revisar_cedula(cedula)
 
+    # Esto va ANTES de buscar números limpios: si hay letras metidas, un pedazo del número puede
+    # tener forma de cédula por pura casualidad.
+    for leido in buscar_numeros_con_letras(texto):
+        propuesta = re.sub(r"\D", "", leido.translate(CONFUSIONES))
+        return propuesta, f"se leyó «{leido}», hay letras entre los números"
+
     numeros = buscar_numeros(texto)
     if len(numeros) == 1:
+        if es_columna and sum(c.isdigit() for c in texto) > len(numeros[0]):
+            return numeros[0], "en la casilla de la cédula sobran números"
+        if len(numeros[0]) == 6 and numeros[0] not in texto:
+            # "1.9A0.900.101" deja suelto "900.101". Hay cédulas de 6 dígitos, pero son muy raras.
+            return numeros[0], "puede ser solo el final de una cédula más larga"
         return numeros[0], revisar_cedula(numeros[0])
     if len(numeros) > 1:
         return "", "varios números posibles: " + ", ".join(numeros)
-
-    for m in CASI_NUMERO.finditer(CELULAR.sub(" ", texto)):
-        if sum(c.isdigit() for c in m.group()) >= 4:
-            propuesta = re.sub(r"\D", "", m.group().translate(CONFUSIONES))
-            return propuesta, f"se leyó «{m.group()}», hay letras entre los números"
     if CELULAR.search(texto):
         return "", "solo trae celular, falta la cédula"
     return "", "falta la cédula o no se pudo leer"
@@ -233,7 +262,10 @@ class Interprete:
         if m := re.search(r"puesto(?: de votaci[oó]n)?\s*:\s*([^|,;]+)", texto, re.IGNORECASE):
             puesto, texto = m.group(1).strip(), texto.replace(m.group(), " ")
         # El número también separa: "45.000.001 Ana Ruiz, Olaya" -> ["Ana Ruiz", "Olaya"]
-        partes = re.split(r"[|,;\t:]|\s[-–]\s", NUMERO.sub("|", CELULAR.sub("|", texto)))
+        sin_numeros = CELULAR.sub("|", texto)
+        for leido in buscar_numeros_con_letras(sin_numeros):
+            sin_numeros = sin_numeros.replace(leido, "|")
+        partes = re.split(r"[|,;\t:]|\s[-–]\s", NUMERO.sub("|", sin_numeros))
         nombre = next((n for p in partes if len(n := limpiar_nombre(p)) > 2), "")
 
         cedula, duda = leer_cedula(texto, es_columna=False)

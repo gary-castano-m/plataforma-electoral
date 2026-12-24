@@ -49,6 +49,51 @@ def test_letras_entre_numeros_se_corrigen_pero_van_a_revision():
     assert duda
 
 
+@pytest.mark.parametrize("es_columna", [True, False])
+@pytest.mark.parametrize(
+    ("texto", "propuesta"),
+    [
+        ("19OO900101", "1900900101"),
+        ("19OO000101", "1900000101"),
+        ("CC19OO900101", "1900900101"),
+        ("1.9OO.900.101", "1900900101"),
+        ("1.900.900.1O1", "1900900101"),
+        ("1 900 900 1O1", "1900900101"),
+        ("1 9O0 900 101", "1900900101"),
+    ],
+)
+def test_un_pedazo_de_numero_no_se_toma_como_cedula(texto, propuesta, es_columna):
+    """900101 tiene forma de cédula, pero aquí es un pedazo de otra: sería de otra persona."""
+    cedula, duda = leer_cedula(texto, es_columna)
+    assert cedula == propuesta
+    assert "letras entre los números" in duda
+
+
+@pytest.mark.parametrize("texto", ["1.900.900.1", "1.900.900.10", "19.00.900.101"])
+def test_numero_con_puntos_cortado_no_pasa_como_listo(texto):
+    _, duda = leer_cedula(texto, es_columna=False)
+    assert duda
+
+
+@pytest.mark.parametrize("es_columna", [True, False])
+@pytest.mark.parametrize("texto", ["19A1900101", "19?900101", "19AA900101", "1900101G01"])
+def test_un_simbolo_cualquiera_en_medio_tambien_es_duda(texto, es_columna):
+    assert leer_cedula(texto, es_columna)[1]
+
+
+def test_en_la_columna_no_pueden_sobrar_digitos():
+    assert leer_cedula("19 _ 900101", es_columna=True)[1]
+
+
+def test_letras_entre_numeros_no_ensucian_el_nombre():
+    [r] = leer(["Ana Ruiz 19OO900101"])
+    assert (r.nombre, r.cedula, r.dudoso) == ("ANA RUIZ", "1900900101", True)
+
+
+def test_cedula_pegada_a_su_etiqueta():
+    assert leer_cedula("CC1900000101", es_columna=False) == ("1900000101", None)
+
+
 def test_limpiar_nombre():
     assert limpiar_nombre("1. Nombre: José  Núñez-Díaz C.C.") == "JOSÉ NÚÑEZ-DÍAZ"
 
