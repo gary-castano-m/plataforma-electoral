@@ -5,7 +5,7 @@ from html import unescape
 import pytest
 
 from extractor.entregas import POR_LEER, cerrar, recibir
-from extractor.informe import fecha_larga
+from extractor.informe import _motivo_corto, fecha_larga
 
 
 def entregar(raiz, dia, **archivos):
@@ -80,3 +80,18 @@ def test_un_nombre_con_codigo_no_daña_la_pagina(tmp_path):
 )
 def test_fecha_larga(entrega, texto):
     assert fecha_larga(entrega) == texto
+
+
+@pytest.mark.parametrize(
+    ("motivo", "corto"),
+    [
+        ("no es seguro: el 1 parece 7; las lecturas no coinciden", "algo no se distingue bien"),
+        (
+            "no es seguro: borroso; cédula de 9 dígitos: puede faltar uno",
+            "cédula de 9 dígitos, puede faltar uno",
+        ),
+        ("la misma cédula está con otro nombre en a.pdf", "la misma cédula está con otro nombre"),
+    ],
+)
+def test_motivo_corto(motivo, corto):
+    assert _motivo_corto(motivo) == corto

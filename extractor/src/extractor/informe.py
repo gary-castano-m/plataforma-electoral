@@ -115,8 +115,15 @@ def _restas(repetidas: list[dict], en_revision: list[dict]) -> Iterable[Resta]:
 
 
 def _motivo_corto(motivo: str) -> str:
-    """El primero de los motivos, sin el detalle, para poder agruparlos."""
-    corto = motivo.split("; ")[0].split(":")[0].split(" en ")[0]
+    """Un solo motivo, sin el detalle, para poder agruparlos.
+
+    Si el número tiene un largo imposible se dice eso: volver a mirar la hoja quizá no baste y
+    haya que preguntarle al líder.
+    """
+    motivos = motivo.split("; ")
+    if del_numero := [m for m in motivos if "dígitos" in m or "celular" in m]:
+        return del_numero[0].replace(":", ",")
+    corto = motivos[0].split(":")[0].split(" en ")[0]
     return "algo no se distingue bien" if corto == "no es seguro" else corto
 
 
