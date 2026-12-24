@@ -15,6 +15,7 @@ El prototipo usa RapidOCR, que corre en el computador y no envía datos a nadie.
 
 - Se puede probar ya, gratis y sin cuenta en la nube.
 - Lee bien lo impreso, pero no es confiable con letra a mano (mediciones en `extractor/README.md`). Todo lo que viene de una imagen pasa por revisión humana.
-- El motor definitivo se elige midiendo, no por la fama: se llena a mano una planilla con datos inventados y se pasa por los tres lectores de Google y por el local. Gana el que deje menos cédulas equivocadas entre las que da por buenas.
-- [Cloud Vision](https://docs.cloud.google.com/vision/docs/languages) declara soporte de letra a mano para el alfabeto latino, que es el del español. [Textract](https://aws.amazon.com/textract/faqs), de AWS, solo la declara en inglés. Eso orienta la elección, pero no reemplaza la medición.
+- El motor definitivo se elige midiendo, no por la fama: se llena a mano una planilla con datos inventados y se pasa por el lector local y los de Google. Textract, de AWS, queda como comparación opcional.
+- En la primera extracción importan dos datos, el nombre y la cédula, y se miden por separado: cuántas cédulas salen exactas y cuántos nombres salen bien. Pesa más la cédula, porque un dígito malo apunta a otra persona. Gana el que deje menos cédulas equivocadas entre las que da por buenas.
+- El idioma casi no afecta a los dígitos; donde puede notarse es en los nombres, por las tildes y la ñ. [Cloud Vision](https://docs.cloud.google.com/vision/docs/languages) declara letra a mano para el alfabeto latino y [Textract](https://aws.amazon.com/textract/faqs) solo en inglés, pero eso no dice cuál lee mejor los números.
 - La revisión humana de lo que viene de fotos se mantiene, sea cual sea el motor.
