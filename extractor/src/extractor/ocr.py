@@ -1,7 +1,7 @@
 """De una imagen a filas de texto.
 
 `MotorOCR` es el "enchufe": hoy se conecta RapidOCR, que corre en tu computador y no le manda
-los datos a nadie. Mañana se puede conectar Textract sin tocar las reglas ni los lectores.
+los datos a nadie. Mañana se puede conectar un OCR de Google sin tocar las reglas ni los lectores.
 """
 
 import math

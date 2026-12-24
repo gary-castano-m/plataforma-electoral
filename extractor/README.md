@@ -84,6 +84,6 @@ Para aprenderlo, empieza por `reglas.py` junto con `tests/test_reglas.py`: cada 
 
 ### Lo que todavía no hace
 
-- No vigila la carpeta: se corre a mano. En AWS eso lo hará el aviso que manda S3 cuando llega un archivo.
+- No vigila la carpeta: se corre a mano. En Google Cloud eso lo hará el aviso que manda Cloud Storage cuando llega un archivo.
 - No lee `.doc`, `.xls` ni `.heic` (fotos de iPhone): los reporta en revisión.
 - No quita duplicados: eso es de la etapa 3, que sí ve todos los listados juntos.
