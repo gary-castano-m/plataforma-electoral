@@ -19,7 +19,8 @@ public record ApoyoConsultado(Apoyo apoyo, Situacion situacion, List<String> otr
             case REPETIDO_DESPUES -> "Repetida: también está en el listado de " + nombres()
                     + ". No cuenta aquí, porque otro líder la entregó primero.";
             case POR_REVISAR -> "Falta que una persona la revise.";
-            case UNICO, DESCARTADO -> null;
+            case SIN_VALIDAR -> "No se repite. Falta consultarla en la Registraduría.";
+            case DESCARTADO -> null;
         };
     }
 

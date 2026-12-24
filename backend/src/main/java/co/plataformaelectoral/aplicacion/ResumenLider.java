@@ -4,7 +4,7 @@ import java.util.UUID;
 
 /**
  * @param propio        lo que entregó directamente
- * @param conSublideres lo propio más lo de sus sublíderes; en un sublíder es igual a lo propio
+ * @param conSublideres lo propio más lo de todos los que tiene por debajo, en cualquier nivel
  */
 public record ResumenLider(UUID liderId, String nombre, UUID liderPadreId, Totales propio, Totales conSublideres) {
 }

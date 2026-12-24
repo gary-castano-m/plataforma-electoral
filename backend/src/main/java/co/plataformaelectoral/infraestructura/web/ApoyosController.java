@@ -52,7 +52,7 @@ class ApoyosController {
     record ApoyoRespuesta(
             UUID id, UUID liderId, String cedula, String nombre, String cedulaLeida, String nombreLeido,
             Origen origen, EstadoApoyo estado, Instant creadoEn, Instant revisadoEn,
-            @Schema(description = "UNICO es verde, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo")
+            @Schema(description = "SIN_VALIDAR y POR_REVISAR son gris, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo")
             Situacion situacion,
             String advertencia, List<String> otrosLideres) {
 
@@ -70,12 +70,12 @@ class ApoyosController {
     }
 
     record TotalesRespuesta(
-            long entregados, Parte cuentan, Parte unicos, Parte repetidosPrimero, Parte repetidosDespues,
+            long entregados, Parte cuentan, Parte sinValidar, Parte repetidosPrimero, Parte repetidosDespues,
             Parte porRevisar, Parte descartados, String descripcion) {
 
         static TotalesRespuesta de(Totales t) {
             return new TotalesRespuesta(
-                    t.entregados(), parte(t, t.cuentan()), parte(t, t.unicos()), parte(t, t.repetidosPrimero()),
+                    t.entregados(), parte(t, t.cuentan()), parte(t, t.sinValidar()), parte(t, t.repetidosPrimero()),
                     parte(t, t.repetidosDespues()), parte(t, t.porRevisar()), parte(t, t.descartados()),
                     t.descripcion());
         }

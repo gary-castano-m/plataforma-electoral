@@ -6,11 +6,13 @@ La API de la plataforma: guarda campañas, líderes y apoyos, y aplica las regla
 
 ### Tres piezas
 
-Una **campaña** es de un candidato. Tiene **líderes**, que pueden tener **sublíderes**, y cada uno trae **apoyos**: personas con nombre y cédula.
+Una **campaña** es de un candidato. Tiene **líderes**, que pueden tener **sublíderes**, y estos los suyos, sin límite de niveles. Cada uno trae **apoyos**: personas con nombre y cédula.
 
 ```
-Campaña A ── Marta (líder) ── Sara (sublíder) ── 12 apoyos
-          └─ Julio (líder) ── 30 apoyos
+Campaña A ── Marta (líder): 10 apoyos
+          │    └─ Sara (sublíder): 12 apoyos
+          │         └─ Luis (sublíder de Sara): 5 apoyos
+          └─ Julio (líder): 30 apoyos
 Campaña B ── ...              nunca se mezcla con la A
 ```
 
@@ -34,20 +36,20 @@ Si Marta entrega a una persona y después Julio entrega a la misma, se guardan l
 
 | Situación | Color en la web | Qué pasa |
 |---|---|---|
-| `UNICO` | Verde | No aparece en ningún otro listado. Cuenta |
+| `SIN_VALIDAR` | Gris | No aparece en ningún otro listado, pero falta consultarla en la Registraduría. Cuenta |
 | `REPETIDO_PRIMERO` | Amarillo | Otro líder también la entregó, pero este fue el primero. Cuenta |
 | `REPETIDO_DESPUES` | Rojo | Otro líder la entregó antes. No cuenta |
-| `POR_REVISAR` | | Falta que una persona lo mire. Todavía no se compara |
+| `POR_REVISAR` | Gris | Falta que una persona lo mire. Todavía no se compara |
 
-El registro de Marta **cambia solo**: era `UNICO` y pasa a `REPETIDO_PRIMERO` cuando llega el de Julio. Por eso la situación no se guarda en la base, se calcula cada vez que se consulta. Si se guardara, habría que acordarse de corregir el de Marta cada vez que otro líder entrega algo.
+El registro de Marta **cambia solo**: era `SIN_VALIDAR` y pasa a `REPETIDO_PRIMERO` cuando llega el de Julio. Por eso la situación no se guarda en la base, se calcula cada vez que se consulta. Si se guardara, habría que acordarse de corregir el de Marta cada vez que otro líder entrega algo.
 
-`UNICO` solo dice que no hay repetidos. No dice que la Registraduría la haya validado.
+Todavía no hay **verde**. Verde va a significar dos cosas a la vez: no se repite y la Registraduría ya la validó. Llega con el módulo de validación. Pintarla de verde antes sería prometer algo que nadie ha comprobado.
 
 Un sublíder se compara igual que un líder, también contra el líder al que pertenece. Entre campañas no se compara nada: una persona puede aparecer en dos sin que ninguna se entere.
 
 ### El resumen
 
-Por cada líder y sublíder trae lo **propio** y el total **con sus sublíderes**: cantidad, porcentaje de lo entregado y una descripción en palabras.
+Por cada líder y sublíder trae lo **propio** y el total **con sus sublíderes**, que suma a todos los que tiene por debajo: cantidad, porcentaje de lo entregado y una descripción en palabras. En el ejemplo de arriba, lo propio de Marta son 10, y con sus sublíderes son 27: los 10 suyos, los 12 de Sara y los 5 de Luis.
 
 ### Por qué hexagonal
 
@@ -90,7 +92,7 @@ Abre <http://localhost:8080>. En cada operación: clic en ella, **Try it out**, 
 
 1. **Crear una campaña.** Copia el `id` que devuelve: es el `campanaId` de todo lo demás.
 2. **Crear un líder** dos veces, "Marta Prueba" y "Julio Prueba". Copia los dos `id`.
-3. **Registrar un apoyo** de Marta con cédula `1.900.000.101` y origen `DIGITACION`. Queda `CONFIRMADO` y `UNICO` (verde).
+3. **Registrar un apoyo** de Marta con cédula `1.900.000.101` y origen `DIGITACION`. Queda `CONFIRMADO` y `SIN_VALIDAR` (gris).
 4. **Registrar el mismo** para Julio. Se acepta, pero sale `REPETIDO_DESPUES` (rojo) y la advertencia nombra a Marta. En **Ver los apoyos**, el de Marta pasó a `REPETIDO_PRIMERO` (amarillo).
 5. **Registrar otro** de Marta con cédula `7900000102` y origen `FOTO`. Queda `POR_REVISAR` y sin `cedula`, porque una de 10 dígitos no empieza por 7.
 6. **Ver los totales.** Marta entregó 2: 1 cuenta (50 %) y 1 está por revisar (50 %). Julio entregó 1 y no cuenta ninguno.

@@ -37,7 +37,7 @@ class ApoyosPostgres implements Apoyos {
             select a.*,
                    case
                        when a.estado <> 'CONFIRMADO' then a.estado
-                       when otros.nombres is null then 'UNICO'
+                       when otros.nombres is null then 'SIN_VALIDAR'
                        when otros.alguno_antes then 'REPETIDO_DESPUES'
                        else 'REPETIDO_PRIMERO'
                    end as situacion,
@@ -168,7 +168,7 @@ class ApoyosPostgres implements Apoyos {
                     where campana_id = :campanaId
                 )
                 select lider_id,
-                       count(*) filter (where estado = 'CONFIRMADO' and veces = 1) as unicos,
+                       count(*) filter (where estado = 'CONFIRMADO' and veces = 1) as sin_validar,
                        count(*) filter (where estado = 'CONFIRMADO' and veces > 1 and puesto = 1) as repetidos_primero,
                        count(*) filter (where estado = 'CONFIRMADO' and puesto > 1) as repetidos_despues,
                        count(*) filter (where estado = 'POR_REVISAR') as por_revisar,
@@ -179,7 +179,7 @@ class ApoyosPostgres implements Apoyos {
                 .param("campanaId", campanaId)
                 .query(fila -> {
                     totales.put(fila.getObject("lider_id", UUID.class), new Totales(
-                            fila.getLong("unicos"),
+                            fila.getLong("sin_validar"),
                             fila.getLong("repetidos_primero"),
                             fila.getLong("repetidos_despues"),
                             fila.getLong("por_revisar"),

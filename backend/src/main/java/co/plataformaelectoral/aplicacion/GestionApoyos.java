@@ -1,10 +1,13 @@
 package co.plataformaelectoral.aplicacion;
 
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,14 +62,25 @@ public class GestionApoyos {
     public List<ResumenLider> resumirPorLider(UUID campanaId) {
         List<Lider> todos = lideres.listar(campanaId);
         Map<UUID, Totales> propios = apoyos.totalesPorLider(campanaId);
-        return todos.stream().map(lider -> {
+        Map<UUID, Totales> conSublideres = sumarHaciaArriba(todos, propios);
+        return todos.stream()
+                .map(lider -> new ResumenLider(
+                        lider.id(), lider.nombre(), lider.liderPadreId(),
+                        propios.getOrDefault(lider.id(), SIN_REGISTROS), conSublideres.get(lider.id())))
+                .toList();
+    }
+
+    /** Le suma lo de cada líder a él mismo y a todos los que tiene por encima, hasta llegar a la cabeza. */
+    private static Map<UUID, Totales> sumarHaciaArriba(List<Lider> todos, Map<UUID, Totales> propios) {
+        Map<UUID, Lider> porId = todos.stream().collect(Collectors.toMap(Lider::id, Function.identity()));
+        Map<UUID, Totales> sumas = new HashMap<>();
+        for (Lider lider : todos) {
             Totales propio = propios.getOrDefault(lider.id(), SIN_REGISTROS);
-            Totales conSublideres = todos.stream()
-                    .filter(otro -> lider.id().equals(otro.liderPadreId()))
-                    .map(sublider -> propios.getOrDefault(sublider.id(), SIN_REGISTROS))
-                    .reduce(propio, Totales::mas);
-            return new ResumenLider(lider.id(), lider.nombre(), lider.liderPadreId(), propio, conSublideres);
-        }).toList();
+            for (Lider actual = lider; actual != null; actual = porId.get(actual.liderPadreId())) {
+                sumas.merge(actual.id(), propio, Totales::mas);
+            }
+        }
+        return sumas;
     }
 
     private ApoyoConsultado revisar(UUID campanaId, UUID id, UnaryOperator<Apoyo> decision) {
