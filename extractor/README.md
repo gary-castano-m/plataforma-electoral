@@ -1,3 +1,100 @@
 # Extractor
 
-Etapas 1 y 2: toma los archivos de los líderes (Word, PDF, imagen) de una carpeta y devuelve un CSV con cédula, nombre, líder y archivo de origen. Lo dudoso se aparta para revisión humana. Python 3.13 (el runtime python3.13 de Lambda); luego se despliega en AWS Lambda.
+Etapas 1 y 2 del proceso: le das una carpeta con los listados de los líderes (Word, PDF, Excel, fotos) y te devuelve un CSV con las cédulas listas para validar y otro con lo que debe mirar una persona.
+
+## El concepto
+
+### El problema: muchos formatos, una sola pregunta
+
+Un líder manda un Word, otro una foto de la planilla y otro un Excel. La pregunta siempre es la misma: ¿qué cédula y qué nombre hay en cada renglón? Si las reglas para reconocer una cédula se escribieran dentro del lector de cada formato, habría que corregirlas en cinco partes cada vez que cambiaran.
+
+Por eso el trabajo se parte en dos. Primero, un **lector** por formato convierte el archivo en *filas de texto*. Después, unas **reglas** únicas miran esas filas sin saber de dónde salieron.
+
+```
+carpeta -> router -> lector de Word  -+
+                     lector de PDF    +-> filas -> reglas -> cedulas.csv
+                     lector de Excel  |                   -> revision.csv
+                     OCR (fotos)     -+
+```
+
+Es la misma idea de la arquitectura hexagonal del backend: el centro (`reglas.py`) no conoce los detalles de afuera.
+
+### Texto digital y foto no son lo mismo
+
+En un Word, el número `1.900.000.101` está guardado como texto: leerlo es copiarlo y no hay error posible de lectura. En una foto solo hay puntos de colores, y el OCR *adivina* qué letra forman. Un PDF puede ser cualquiera de los dos, así que el lector revisa cada página: si es una foto grande, la manda al OCR.
+
+### Cómo se reconoce una cédula
+
+| Lo que aparece | Qué se decide | Por qué |
+|---|---|---|
+| `1.900.000.101` | lista | 10 dígitos que empiezan por 1: los números nuevos (NUIP) arrancan en 1.000.000.000 ([Resolución 3571 de 2003](https://cancilleria.gov.co/sites/default/files/Normograma/docs/resolucion_registraduria_3571_2003.htm)) |
+| `45.000.503` | lista | las cédulas anteriores son más cortas; se aceptan de 6 a 8 dígitos |
+| `3000000003` | revisión | 10 dígitos que empiezan por 3: es un celular |
+| `190000050` | revisión | 9 dígitos: lo más probable es que a una de 10 le falte uno |
+| `19OO000101` | revisión, con el número propuesto | hay letras O donde van ceros |
+
+El mapa técnico hablaba de "6 a 10 dígitos". Con esa sola regla, los celulares se colarían como cédulas.
+
+### Lo dudoso no se cuela, y nada se pierde
+
+Un dígito mal leído no es un dato incompleto: es la cédula de otra persona. Todo lo dudoso va a `revision.csv` con el motivo, el texto original y el lugar exacto. También van ahí los archivos que no se pudieron abrir, para que ninguno se pierda en silencio.
+
+### La planilla escrita a mano
+
+En una hoja impresa, lo que está a la misma altura es de la misma persona. A mano no: el nombre ocupa dos líneas, la cédula queda más abajo, el celular se pega a la cédula. Lo único que aparece una sola vez por persona es la cédula, así que `tabla.py` la usa de **ancla** y le une los nombres que tenga más cerca.
+
+También pasa que mucha gente hace el **1 inicial como un 7**. Una cédula de 10 dígitos no puede empezar por 7, así que se propone el 1 y una persona lo confirma. Una de 8 dígitos sí puede, y esa no se toca.
+
+### Por qué todas las fotos pasan por revisión
+
+El OCR da un porcentaje de confianza, y lo natural sería aceptar solo los altos. Se midió si eso alcanzaba (24 de diciembre de 2026):
+
+| Prueba | Cédulas exactas | Pasaron todos los filtros | De esas, equivocadas |
+|---|---|---|---|
+| 180 cédulas impresas, 12 tipos de letra | 180 (100 %) | 177 | 0 |
+| 420 cédulas inventadas con dígitos manuscritos | 240 (57 %) | 114 | 6 |
+| 64 cédulas de una planilla real llenada a mano | 48 (75 %) | 20 | 1 |
+
+En la planilla real, 36 de 70 nombres salieron casi iguales (al menos 90 % de parecido) y 15 exactos.
+
+Con letra a mano el OCR se equivoca *estando seguro*, así que la confianza no basta y por defecto todo lo que viene de una imagen lo confirma una persona. Límites de la prueba: los dígitos inventados salen de MNIST (letra de Estados Unidos), y en la planilla real la respuesta correcta se obtuvo leyendo 8 de sus 29 páginas a ojo, sin una lista oficial. La planilla no está en el repositorio porque trae datos de personas.
+
+## La práctica
+
+En PowerShell, dentro de `extractor/`:
+
+```powershell
+py -3.13 -m venv .venv               # un Python aparte, solo para este proyecto
+.venv\Scripts\Activate.ps1           # entrar en él
+pip install -e ".[dev]"              # instalar el extractor y sus herramientas
+python -m extractor samples/listados salida
+```
+
+- Si PowerShell bloquea `Activate.ps1`, ejecuta antes `Set-ExecutionPolicy -Scope Process RemoteSigned`. Solo aplica a esa ventana.
+- Si aparece un error de DLL con `onnxruntime`, falta el [Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) de Microsoft.
+
+Para usarlo con tus archivos, ponlos en `entrada/` y corre `python -m extractor entrada salida`. Git ignora `entrada/`, `salida/` y los CSV, para que nunca se suban datos reales.
+
+- **Líder:** sale de la columna "Líder"; si no hay, del renglón `Líder: ...`; si tampoco, del nombre de la subcarpeta (`entrada/Marta Gómez/lista.pdf`).
+- **Cada corrida crea su propia carpeta** en `salida/`, así no se pisa una revisión que ya empezaste.
+- **`--confiar-ocr`** deja pasar lo leído de imágenes cuando la confianza es muy alta. Úsalo solo con listados impresos a máquina.
+
+### Qué hay en cada archivo
+
+| Archivo | Qué hace |
+|---|---|
+| `modelos.py` | Los datos que viajan: `Celda`, `Fila`, `Registro` |
+| `lectores.py` | El router y un lector por formato |
+| `ocr.py` | De imagen a filas: endereza la foto y rearma los renglones |
+| `tabla.py` | Une cada nombre con su cédula en las planillas a mano |
+| `reglas.py` | Qué es una cédula, un nombre, un líder, y qué es dudoso |
+| `proceso.py` | Une todo y escribe los CSV |
+
+Para aprenderlo, empieza por `reglas.py` junto con `tests/test_reglas.py`: cada prueba es un ejemplo. Las pruebas se corren con `pytest`.
+
+### Lo que todavía no hace
+
+- No vigila la carpeta: se corre a mano. En Google Cloud eso lo hará el aviso que manda Cloud Storage cuando llega un archivo.
+- No lee `.doc`, `.xls` ni `.heic` (fotos de iPhone): los reporta en revisión.
+- No endereza hojas escaneadas de cabeza: hay que girarlas antes.
+- No quita duplicados: eso es de la etapa 3, que sí ve todos los listados juntos.

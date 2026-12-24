@@ -1,0 +1,32 @@
+[project]
+name = "extractor"
+version = "0.1.0"
+description = "Etapas 1 y 2: carpeta de listados -> CSV de cédulas"
+requires-python = ">=3.13"
+dependencies = [
+    "onnxruntime>=1.24",
+    "openpyxl>=3.1",
+    "pdfplumber>=0.11",
+    "pillow>=12",
+    "python-docx>=1.2",
+    "rapidocr>=3.10,<4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9", "reportlab>=4", "ruff>=0.14"]
+
+[project.scripts]
+extractor = "extractor.__main__:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
