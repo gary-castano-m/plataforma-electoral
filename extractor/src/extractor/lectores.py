@@ -137,7 +137,7 @@ def _leer_excel(ruta: Path, motor: LectorImagen) -> list[Fila]:
 
     libro = load_workbook(ruta, data_only=True)  # data_only: el resultado, no la fórmula
     return [
-        Fila([Celda(a_texto(v)) for v in valores], f"hoja {hoja.title}, fila {n}")
+        Fila([Celda(a_texto(v)) for v in valores], f"pestaña {hoja.title}, fila {n}")
         for hoja in libro.worksheets
         for n, valores in enumerate(hoja.iter_rows(values_only=True), 1)
     ]
