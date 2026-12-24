@@ -64,7 +64,9 @@ def _leer_pdf(ruta: Path, motor: MotorOCR) -> list[Fila]:
         for n, pagina in enumerate(pdf.pages, 1):
             lugar = f"página {n}"
             if _es_escaneada(pagina):
-                filas += leer_imagen(pagina.to_image(resolution=200).original, motor, lugar)
+                filas += leer_imagen(
+                    pagina.to_image(resolution=300, antialias=True).original, motor, lugar
+                )
             else:
                 filas += _leer_pagina_con_texto(pagina, lugar)
     return filas

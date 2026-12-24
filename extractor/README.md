@@ -39,16 +39,25 @@ El mapa técnico hablaba de "6 a 10 dígitos". Con esa sola regla, los celulares
 
 Un dígito mal leído no es un dato incompleto: es la cédula de otra persona. Todo lo dudoso va a `revision.csv` con el motivo, el texto original y el lugar exacto. También van ahí los archivos que no se pudieron abrir, para que ninguno se pierda en silencio.
 
+### La planilla escrita a mano
+
+En una hoja impresa, lo que está a la misma altura es de la misma persona. A mano no: el nombre ocupa dos líneas, la cédula queda más abajo, el celular se pega a la cédula. Lo único que aparece una sola vez por persona es la cédula, así que `tabla.py` la usa de **ancla** y le une los nombres que tenga más cerca.
+
+También pasa que mucha gente hace el **1 inicial como un 7**. Una cédula de 10 dígitos no puede empezar por 7, así que se propone el 1 y una persona lo confirma. Una de 8 dígitos sí puede, y esa no se toca.
+
 ### Por qué todas las fotos pasan por revisión
 
-El OCR da un porcentaje de confianza, y lo natural sería aceptar solo los altos. Se midió si eso alcanzaba, con números inventados (24 de diciembre de 2026):
+El OCR da un porcentaje de confianza, y lo natural sería aceptar solo los altos. Se midió si eso alcanzaba (24 de diciembre de 2026):
 
-| Prueba | Bien leídas | Pasaron el filtro de 99,5 % | De esas, equivocadas |
+| Prueba | Cédulas exactas | Pasaron todos los filtros | De esas, equivocadas |
 |---|---|---|---|
-| 180 cédulas impresas, 12 tipos de letra | 180 | 177 | 0 |
-| 600 cédulas con dígitos manuscritos | 269 (45 %) | 135 | 12 (9 %) |
+| 180 cédulas impresas, 12 tipos de letra | 180 (100 %) | 177 | 0 |
+| 420 cédulas inventadas con dígitos manuscritos | 240 (57 %) | 114 | 6 |
+| 64 cédulas de una planilla real llenada a mano | 48 (75 %) | 20 | 1 |
 
-Con letra a mano el OCR se equivoca *estando seguro*, así que la confianza no basta y por defecto todo lo que viene de una imagen lo confirma una persona. La prueba tiene límites: los dígitos salen de MNIST (letra de Estados Unidos) y se pegaron uno por uno, lo que los hace más difíciles que una planilla real. Falta repetirla con planillas de verdad.
+En la planilla real, 36 de 70 nombres salieron casi iguales (al menos 90 % de parecido) y 15 exactos.
+
+Con letra a mano el OCR se equivoca *estando seguro*, así que la confianza no basta y por defecto todo lo que viene de una imagen lo confirma una persona. Límites de la prueba: los dígitos inventados salen de MNIST (letra de Estados Unidos), y en la planilla real la respuesta correcta se obtuvo leyendo 8 de sus 29 páginas a ojo, sin una lista oficial. La planilla no está en el repositorio porque trae datos de personas.
 
 ## La práctica
 
@@ -77,6 +86,7 @@ Para usarlo con tus archivos, ponlos en `entrada/` y corre `python -m extractor 
 | `modelos.py` | Los datos que viajan: `Celda`, `Fila`, `Registro` |
 | `lectores.py` | El router y un lector por formato |
 | `ocr.py` | De imagen a filas: endereza la foto y rearma los renglones |
+| `tabla.py` | Une cada nombre con su cédula en las planillas a mano |
 | `reglas.py` | Qué es una cédula, un nombre, un líder, y qué es dudoso |
 | `proceso.py` | Une todo y escribe los CSV |
 
@@ -86,4 +96,5 @@ Para aprenderlo, empieza por `reglas.py` junto con `tests/test_reglas.py`: cada 
 
 - No vigila la carpeta: se corre a mano. En Google Cloud eso lo hará el aviso que manda Cloud Storage cuando llega un archivo.
 - No lee `.doc`, `.xls` ni `.heic` (fotos de iPhone): los reporta en revisión.
+- No endereza hojas escaneadas de cabeza: hay que girarlas antes.
 - No quita duplicados: eso es de la etapa 3, que sí ve todos los listados juntos.

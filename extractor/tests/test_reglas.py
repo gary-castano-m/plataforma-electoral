@@ -162,3 +162,11 @@ def test_ocr_inseguro_va_a_revision():
     [r] = Interprete("foto.jpg").interpretar([fila])
     assert r.cedula == "45000503"
     assert r.dudoso
+
+
+def test_uno_inicial_que_parece_siete_se_propone_pero_va_a_revision():
+    cedula, duda = leer_cedula("7900000101", es_columna=True)
+    assert cedula == "1900000101"
+    assert "debe ser un 1" in duda
+    # Con 8 dígitos sí puede empezar por 7: no se toca.
+    assert leer_cedula("73000101", es_columna=True) == ("73000101", None)

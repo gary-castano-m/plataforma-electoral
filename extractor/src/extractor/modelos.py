@@ -11,6 +11,7 @@ class Celda:
     confianza: float = 1.0  # 1.0 = texto digital; menos de 1.0 = qué tan seguro está el OCR
     x0: float | None = None
     x1: float | None = None
+    y: float | None = None  # altura del centro, en la imagen
 
 
 @dataclass
@@ -20,6 +21,7 @@ class Fila:
     celdas: list[Celda]
     ubicacion: str  # "página 2, renglón 5": para que una persona lo encuentre
     de_imagen: bool = False
+    sobre_titulos: bool = False  # está arriba de "NOMBRE | CÉDULA": membrete, líder, etc.
 
     @property
     def texto(self) -> str:

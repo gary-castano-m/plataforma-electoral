@@ -18,8 +18,8 @@ CONFIANZA_MINIMA_NOMBRE = 0.80
 CELULAR = re.compile(r"(?<!\d)(?:\+?57[\s-]?)?3\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}(?!\d)")
 FECHA = re.compile(r"(?<!\d)\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}(?!\d)")
 # Letras que el OCR suele confundir con números. Solo se usan para PROPONER una corrección.
-LETRAS = "OoQDlI|SsBZz"
-CONFUSIONES = str.maketrans(LETRAS, "000011155822")
+CONFUNDIBLES = "OoQDlI|TSsbBZzgq"
+CONFUSIONES = str.maketrans(CONFUNDIBLES, "0000111155682299")
 # Un número limpio está solo: antes y después hay un espacio, un signo de puntuación o nada. Si
 # tiene algo pegado ("19OO900101", "19?900101"), 900101 es un pedazo de otra cédula.
 # Primero la forma con separador de miles (1.047.382.910) y después la corrida (1047382910).
@@ -31,10 +31,11 @@ NUMERO = re.compile(
 # "CC1900000101": la etiqueta pegada es lo único que se acepta junto al número.
 ETIQUETA_PEGADA = re.compile(r"\b(?:c\.?\s?c|c[eé]dula|no|nro)[.:]*(?=\d)", re.IGNORECASE)
 # Lo mismo, pero dejando que haya letras en el lugar de los números.
+DIGITO = rf"[\d{CONFUNDIBLES}]"
 CASI_NUMERO = re.compile(
-    rf"(?<![\d{LETRAS}])"
-    rf"(?:[\d{LETRAS}]{{1,3}} [\d{LETRAS}]{{3}}(?: [\d{LETRAS}]{{3}})+|[\d{LETRAS}.,]{{6,}})"
-    rf"(?![\d{LETRAS}])"
+    rf"(?<!{DIGITO})"
+    rf"(?:{DIGITO}{{1,3}} {DIGITO}{{3}}(?: {DIGITO}{{3}})+|[\d{CONFUNDIBLES}.,]{{6,}})"
+    rf"(?!{DIGITO})"
 )
 
 ETIQUETAS = re.compile(
@@ -56,7 +57,7 @@ COLUMNAS = [
     ("lider", re.compile(r"\blider\b")),
     ("cedula", re.compile(r"^(?!tipo).*\b(cedula|cc|c c|documento|identificacion|nuip)\b")),
     ("puesto", re.compile(r"\b(puesto|lugar de votacion)\b")),
-    ("nombre", re.compile(r"\bnombres?\b")),
+    ("nombre", re.compile(r"\bnombre")),  # sin \b al final: el OCR pega "NOMBREYAPELLIDOS"
     ("apellido", re.compile(r"\bapellidos?\b")),
 ]
 
@@ -97,12 +98,20 @@ def buscar_numeros_con_letras(texto: str) -> list[str]:
     return [
         m.group()
         for m in CASI_NUMERO.finditer(CELULAR.sub(" ", texto))
-        if sum(c.isdigit() for c in m.group()) >= 4 and any(c in LETRAS for c in m.group())
+        if sum(c.isdigit() for c in m.group()) >= 4 and any(c in CONFUNDIBLES for c in m.group())
     ]
 
 
 def leer_cedula(texto: str, es_columna: bool) -> tuple[str, str | None]:
     """Saca la cédula de un texto. Devuelve (cédula, motivo de duda)."""
+    cedula, duda = _leer_cedula(texto, es_columna)
+    if len(cedula) == 10 and cedula.startswith("7"):
+        # Mucha gente hace el 1 con un gancho largo y parece un 7. Se propone, no se da por hecho.
+        return "1" + cedula[1:], f"se leyó {cedula}, pero el primer número debe ser un 1"
+    return cedula, duda
+
+
+def _leer_cedula(texto: str, es_columna: bool) -> tuple[str, str | None]:
     # En la columna "Cédula" todo lo que hay es la cédula, aunque los puntos estén mal puestos.
     if es_columna and re.fullmatch(r"[\d.,'’\s-]+", texto):
         cedula = re.sub(r"\D", "", texto)
@@ -143,6 +152,35 @@ def revisar_nombre(nombre: str) -> str | None:
     return None
 
 
+def buscar_columnas(fila: Fila) -> dict[str, list[int]]:
+    """Si la fila es la de los títulos, dice qué dato hay en cada columna; si no, {}."""
+    if buscar_numeros(fila.texto):
+        return {}
+    columnas: dict[str, list[int]] = {}
+    for i, celda in enumerate(fila.celdas):
+        titulo = normalizar(celda.texto)
+        for campo, patron in COLUMNAS:
+            if len(titulo) < 45 and patron.search(titulo):
+                columnas.setdefault(campo, []).append(i)
+                break
+    completa = "cedula" in columnas and {"nombre", "apellido"} & columnas.keys()
+    return columnas if completa else {}
+
+
+def columna_de(celda: Celda, titulos: list[Celda]) -> int:
+    """Debajo de qué título cae la celda, según su posición."""
+
+    def distancia(i: int) -> float:
+        t = titulos[i]
+        # Las columnas "N°", "Z" o "M" son angostas: ahí no cabe un nombre ni una cédula.
+        if len(normalizar(t.texto)) <= 2 and len(celda.texto) > 3:
+            return float("inf")
+        centros = abs((t.x0 + t.x1) - (celda.x0 + celda.x1)) / 2
+        return min(abs(t.x0 - celda.x0), centros)
+
+    return min(range(len(titulos)), key=distancia)
+
+
 class Interprete:
     """Recorre las filas de UN archivo y las convierte en registros.
 
@@ -152,7 +190,8 @@ class Interprete:
 
     def __init__(self, archivo: str, lider_carpeta: str = "", confiar_ocr: bool = False):
         self.archivo = archivo
-        self.lider = lider_carpeta
+        self.lider = self.lider_carpeta = lider_carpeta
+        self.falta_nombre_lider = False
         self.confiar_ocr = confiar_ocr
         self.sublider = ""
         self.titulos: list[Celda] = []
@@ -164,7 +203,13 @@ class Interprete:
     def _fila(self, fila: Fila) -> Registro | None:
         if not fila.texto.strip():
             return None
+        if fila.sobre_titulos:
+            self.titulos, self.columnas = [], {}  # empieza otra planilla: olvida la anterior
+        falta_nombre_lider, self.falta_nombre_lider = self.falta_nombre_lider, False
         if self._es_titulo(fila) or self._es_lider(fila) or PIE_DE_PAGINA.match(fila.texto):
+            return None
+        if falta_nombre_lider and fila.sobre_titulos:
+            self.lider = limpiar_nombre(fila.celdas[0].texto) or self.lider
             return None
         valores = self._por_columnas(fila)
         registro = self._de_tabla(fila, valores) if valores else self._de_texto_libre(fila)
@@ -179,19 +224,10 @@ class Interprete:
         return registro
 
     def _es_titulo(self, fila: Fila) -> bool:
-        if buscar_numeros(fila.texto):
-            return False
-        columnas: dict[str, list[int]] = {}
-        for i, celda in enumerate(fila.celdas):
-            titulo = normalizar(celda.texto)
-            for campo, patron in COLUMNAS:
-                if len(titulo) < 45 and patron.search(titulo):
-                    columnas.setdefault(campo, []).append(i)
-                    break
-        if "cedula" not in columnas or not ({"nombre", "apellido"} & columnas.keys()):
-            return False
-        self.columnas, self.titulos = columnas, fila.celdas
-        return True
+        columnas = buscar_columnas(fila)
+        if columnas:
+            self.columnas, self.titulos = columnas, fila.celdas
+        return bool(columnas)
 
     def _es_lider(self, fila: Fila) -> bool:
         m = ENCABEZADO_LIDER.match(fila.texto)
@@ -203,7 +239,9 @@ class Interprete:
         if m.group(1) or m.group(3):
             self.sublider = nombre
         else:
-            self.lider, self.sublider = nombre, ""
+            self.lider, self.sublider = nombre or self.lider_carpeta, ""
+            # En muchas planillas "LÍDER:" va arriba y el nombre se escribe en la línea de abajo.
+            self.falta_nombre_lider = not nombre
         return True
 
     def _por_columnas(self, fila: Fila) -> list[Celda] | None:
@@ -217,18 +255,10 @@ class Interprete:
             return None
         valores = [Celda("") for _ in self.titulos]
         for celda in fila.celdas:
-            destino = valores[self._columna_mas_cercana(celda)]
+            destino = valores[columna_de(celda, self.titulos)]
             destino.texto = f"{destino.texto} {celda.texto}".strip()
             destino.confianza = min(destino.confianza, celda.confianza)
         return valores
-
-    def _columna_mas_cercana(self, celda: Celda) -> int:
-        def distancia(i: int) -> float:
-            t = self.titulos[i]
-            centros = abs((t.x0 + t.x1) - (celda.x0 + celda.x1)) / 2
-            return min(abs(t.x0 - celda.x0), centros)
-
-        return min(range(len(self.titulos)), key=distancia)
 
     def _de_tabla(self, fila: Fila, valores: list[Celda]) -> Registro | None:
         def juntar(*campos: str) -> Celda:

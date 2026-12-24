@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from .modelos import Celda, Fila
+from .tabla import rearmar_tabla
 
 Punto = tuple[float, float]
 Texto = tuple[list[Punto], str, float]  # (las 4 esquinas, lo que dice, confianza)
@@ -24,7 +25,10 @@ class MotorOCR(Protocol):
 
 class OcrLocal:
     def leer(self, imagen: Image.Image) -> list[Texto]:
-        resultado = _rapidocr()(np.asarray(imagen)[:, :, ::-1])  # RapidOCR espera BGR
+        # use_cls=False: ese paso decide si un texto está de cabeza, y con números a mano se
+        # equivoca: volteaba "1045" y leía "ShOL".
+        bgr = np.asarray(imagen)[:, :, ::-1]  # RapidOCR espera BGR
+        resultado = _rapidocr()(bgr, use_cls=False)
         if resultado.boxes is None:
             return []
         return [
@@ -63,7 +67,7 @@ def agrupar_en_filas(textos: list[Texto], lugar: str = "") -> list[Fila]:
     for caja, texto, confianza in textos:
         xs = [x * cos - y * sen for x, y in caja]
         ys = [x * sen + y * cos for x, y in caja]
-        celda = Celda(texto.strip(), confianza, min(xs), max(xs))
+        celda = Celda(texto.strip(), confianza, min(xs), max(xs), sum(ys) / 4)
         piezas.append((sum(ys) / 4, max(ys) - min(ys), celda))
     piezas.sort(key=lambda p: p[0])
 
@@ -76,7 +80,8 @@ def agrupar_en_filas(textos: list[Texto], lugar: str = "") -> list[Fila]:
             renglones.append([pieza])
 
     prefijo = f"{lugar}, " if lugar else ""
-    return [
-        Fila(sorted((p[2] for p in renglon), key=lambda c: c.x0), f"{prefijo}renglón {n}", True)
-        for n, renglon in enumerate(renglones, 1)
-    ]
+    filas = [Fila(sorted((p[2] for p in r), key=lambda c: c.x0), "", True) for r in renglones]
+    filas = rearmar_tabla(filas)
+    for n, fila in enumerate(filas, 1):
+        fila.ubicacion = f"{prefijo}renglón {n}"
+    return filas
