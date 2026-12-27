@@ -11,6 +11,8 @@ public enum Situacion {
     REPETIDO_PRIMERO,
     /** Rojo: otro líder la entregó antes. No cuenta. */
     REPETIDO_DESPUES,
+    /** El mismo líder ya la había entregado, por ejemplo en una hoja que vino dos veces. No suma otra vez. */
+    DUPLICADO_PROPIO,
     /** Gris: falta que una persona lo mire, así que todavía no se compara. */
     POR_REVISAR,
     DESCARTADO

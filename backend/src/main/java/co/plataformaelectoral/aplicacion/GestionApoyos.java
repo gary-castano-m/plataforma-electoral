@@ -23,7 +23,7 @@ import co.plataformaelectoral.dominio.ReglaIncumplida;
 @Transactional
 public class GestionApoyos {
 
-    private static final Totales SIN_REGISTROS = new Totales(0, 0, 0, 0, 0);
+    private static final Totales SIN_REGISTROS = new Totales(0, 0, 0, 0, 0, 0);
 
     private final GestionCampanas campanas;
     private final GestionLideres lideres;

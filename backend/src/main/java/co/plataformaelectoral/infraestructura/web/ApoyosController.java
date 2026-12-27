@@ -71,9 +71,10 @@ class ApoyosController {
             UUID id, UUID liderId, String entregadoPor, String cedula, String nombre, String celular,
             String puestoReportado, String cedulaLeida, String nombreLeido,
             Origen origen, EstadoApoyo estado, Instant creadoEn, Instant revisadoEn,
-            @Schema(description = "SIN_VALIDAR y POR_REVISAR son gris, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo")
+            @Schema(description = "SIN_VALIDAR y POR_REVISAR son gris, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo. "
+                    + "DUPLICADO_PROPIO: el mismo líder ya la había entregado")
             Situacion situacion,
-            String advertencia, List<String> otrosLideres) {
+            String advertencia, Instant yaEntregadoEn, List<String> otrosLideres) {
 
         static ApoyoRespuesta de(ApoyoConsultado consultado) {
             Apoyo apoyo = consultado.apoyo();
@@ -82,7 +83,8 @@ class ApoyosController {
                     apoyo.cedula() == null ? null : apoyo.cedula().numero(),
                     apoyo.nombre(), apoyo.celular(), apoyo.puestoReportado(), apoyo.cedulaLeida(), apoyo.nombreLeido(),
                     apoyo.origen(), apoyo.estado(), apoyo.creadoEn(), apoyo.revisadoEn(),
-                    consultado.situacion(), consultado.advertencia(), consultado.otrosLideres());
+                    consultado.situacion(), consultado.advertencia(), consultado.yaEntregadoEn(),
+                    consultado.otrosLideres());
         }
     }
 
@@ -91,12 +93,12 @@ class ApoyosController {
 
     record TotalesRespuesta(
             long entregados, Parte cuentan, Parte sinValidar, Parte repetidosPrimero, Parte repetidosDespues,
-            Parte porRevisar, Parte descartados, String descripcion) {
+            Parte duplicados, Parte porRevisar, Parte descartados, String descripcion) {
 
         static TotalesRespuesta de(Totales t) {
             return new TotalesRespuesta(
                     t.entregados(), parte(t, t.cuentan()), parte(t, t.sinValidar()), parte(t, t.repetidosPrimero()),
-                    parte(t, t.repetidosDespues()), parte(t, t.porRevisar()), parte(t, t.descartados()),
+                    parte(t, t.repetidosDespues()), parte(t, t.duplicados()), parte(t, t.porRevisar()), parte(t, t.descartados()),
                     t.descripcion());
         }
 

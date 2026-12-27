@@ -13,7 +13,6 @@ import co.plataformaelectoral.dominio.Apoyo;
 /** Puerto de salida. Toda búsqueda pide la campaña, para que una no pueda ver los apoyos de otra. */
 public interface Apoyos {
 
-    /** Falla con un conflicto si el líder ya tiene confirmada esa cédula. */
     void guardar(Apoyo apoyo);
 
     /** Guarda el resultado de una revisión. Falla con un conflicto si otra persona lo revisó primero. */
