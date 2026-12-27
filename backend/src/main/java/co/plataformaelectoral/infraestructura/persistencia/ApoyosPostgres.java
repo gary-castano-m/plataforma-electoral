@@ -2,6 +2,7 @@ package co.plataformaelectoral.infraestructura.persistencia;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -128,9 +129,10 @@ class ApoyosPostgres implements Apoyos {
         jdbc.sql("""
                 insert into apoyo (id, campana_id, lider_id, cedula, nombre, celular, puesto_reportado,
                                    cedula_leida, nombre_leido, origen, entregado_el, archivo, hoja, renglon,
-                                   estado, creado_en, revisado_en)
+                                   documento_id, motivo_revision, cedula_mal_escrita, estado, motivo_descarte, creado_en, revisado_en)
                 values (:id, :campanaId, :liderId, :cedula, :nombre, :celular, :puestoReportado,
-                        :cedulaLeida, :nombreLeido, :origen, :entregadoEl, :archivo, :hoja, :renglon, :estado, :creadoEn, :revisadoEn)
+                        :cedulaLeida, :nombreLeido, :origen, :entregadoEl, :archivo, :hoja, :renglon,
+                        :documentoId, :motivoRevision, :cedulaMalEscrita, :estado, :motivoDescarte, :creadoEn, :revisadoEn)
                 """)
                 .param("id", apoyo.id())
                 .param("campanaId", apoyo.campanaId())
@@ -146,20 +148,25 @@ class ApoyosPostgres implements Apoyos {
                 .param("archivo", apoyo.procedencia().archivo())
                 .param("hoja", apoyo.procedencia().hoja())
                 .param("renglon", apoyo.procedencia().renglon())
+                .param("documentoId", apoyo.documentoId())
+                .param("motivoRevision", apoyo.motivoRevision())
+                .param("cedulaMalEscrita", apoyo.cedulaMalEscrita())
                 .param("estado", apoyo.estado().name())
+                .param("motivoDescarte", apoyo.motivoDescarte())
                 .param("creadoEn", Fechas.aBaseDeDatos(apoyo.creadoEn()))
                 .param("revisadoEn", Fechas.aBaseDeDatos(apoyo.revisadoEn()))
                 .update();
     }
 
     @Override
-    public void guardarRevision(Apoyo apoyo) {
-        // Si dos personas revisan el mismo apoyo a la vez, solo la primera encuentra POR_REVISAR.
+    public void guardarRevision(Apoyo apoyo, EstadoApoyo antes) {
+        // Si dos personas revisan el mismo apoyo a la vez, solo la primera lo encuentra como estaba.
         int cambiados = jdbc.sql("""
                 update apoyo
                 set cedula = :cedula, nombre = :nombre, celular = :celular, puesto_reportado = :puestoReportado,
-                    estado = :estado, motivo_descarte = :motivoDescarte, revisado_en = :revisadoEn
-                where campana_id = :campanaId and id = :id and estado = 'POR_REVISAR'
+                    estado = :estado, motivo_descarte = :motivoDescarte,
+                    cedula_mal_escrita = :cedulaMalEscrita, revisado_en = :revisadoEn
+                where campana_id = :campanaId and id = :id and estado = :antes
                 """)
                 .param("cedula", numero(apoyo))
                 .param("nombre", apoyo.nombre())
@@ -168,12 +175,27 @@ class ApoyosPostgres implements Apoyos {
                 .param("estado", apoyo.estado().name())
                 .param("revisadoEn", Fechas.aBaseDeDatos(apoyo.revisadoEn()))
                 .param("motivoDescarte", apoyo.motivoDescarte())
+                .param("cedulaMalEscrita", apoyo.cedulaMalEscrita())
+                .param("antes", antes.name())
                 .param("campanaId", apoyo.campanaId())
                 .param("id", apoyo.id())
                 .update();
         if (cambiados == 0) {
             throw ReglaIncumplida.conflicto("Otra persona acaba de revisar este apoyo.");
         }
+    }
+
+    @Override
+    public void descartarLosDelDocumento(UUID campanaId, UUID documentoId, String motivo, Instant ahora) {
+        jdbc.sql("""
+                update apoyo set estado = 'DESCARTADO', motivo_descarte = :motivo, revisado_en = :ahora
+                where campana_id = :campanaId and documento_id = :documentoId and estado <> 'DESCARTADO'
+                """)
+                .param("motivo", motivo)
+                .param("ahora", Fechas.aBaseDeDatos(ahora))
+                .param("campanaId", campanaId)
+                .param("documentoId", documentoId)
+                .update();
     }
 
     @Override
@@ -246,7 +268,8 @@ class ApoyosPostgres implements Apoyos {
                        count(*) filter (where situacion = 'REPETIDO_DESPUES') as repetidos_despues,
                        count(*) filter (where situacion = 'DUPLICADO_PROPIO') as duplicados,
                        count(*) filter (where situacion = 'POR_REVISAR') as por_revisar,
-                       count(*) filter (where situacion = 'DESCARTADO') as descartados
+                       count(*) filter (where situacion = 'DESCARTADO') as descartados,
+                       count(*) filter (where situacion = 'MAL_ESCRITA') as mal_escritos
                 from clasificados
                 group by lider_id
                 """)
@@ -258,7 +281,8 @@ class ApoyosPostgres implements Apoyos {
                             fila.getLong("repetidos_despues"),
                             fila.getLong("duplicados"),
                             fila.getLong("por_revisar"),
-                            fila.getLong("descartados")));
+                            fila.getLong("descartados"),
+                            fila.getLong("mal_escritos")));
                 });
         return totales;
     }
@@ -269,13 +293,15 @@ class ApoyosPostgres implements Apoyos {
         // No hace falta mirar a los demás líderes: "entrega" es el lugar entre las entregas del mismo.
         return jdbc.sql("""
                 with confirmados as (
-                    select id, lider_id, cedula, entregado_el, creado_en, archivo, hoja,
+                    select id, lider_id, cedula, entregado_el, creado_en, documento_id, archivo, hoja,
                            row_number() over (partition by cedula, lider_id order by entregado_el, creado_en, id)
                                as entrega
                     from apoyo
                     where campana_id = :campanaId and estado = 'CONFIRMADO' and lider_id in (:lideres)
                 ), renglones as materialized (
-                    select *, dense_rank() over (order by lider_id, entregado_el, archivo, coalesce(hoja, 0)) as cual
+                    -- Dos fotos distintas pueden llamarse igual: si hay documento, tambien separa.
+                    select *, dense_rank() over (
+                        order by lider_id, entregado_el, documento_id, archivo, coalesce(hoja, 0)) as cual
                     from confirmados
                     where archivo is not null
                 ), hojas as (
@@ -384,6 +410,9 @@ class ApoyosPostgres implements Apoyos {
                 new Procedencia(
                         fila.getObject("entregado_el", LocalDate.class), fila.getString("archivo"),
                         fila.getObject("hoja", Integer.class), fila.getObject("renglon", Integer.class)),
+                fila.getObject("documento_id", UUID.class),
+                fila.getString("motivo_revision"),
+                fila.getString("cedula_mal_escrita"),
                 EstadoApoyo.valueOf(fila.getString("estado")),
                 fila.getString("motivo_descarte"),
                 Fechas.leer(fila, "creado_en"),

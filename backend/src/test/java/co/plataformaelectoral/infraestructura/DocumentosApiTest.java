@@ -26,7 +26,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.jayway.jsonpath.JsonPath;
 
-/** Subir, ver y retirar documentos, con PostgreSQL y una carpeta de verdad. */
+/** Subir, ver, leer y retirar documentos, con PostgreSQL y una carpeta de verdad. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
@@ -121,6 +121,168 @@ class DocumentosApiTest {
     void unFormularioDeOtraPaginaNoPuedeSubirArchivos() {
         assertThat(http.post().uri(ruta("/lideres/{lider}/documentos?nombre=a.pdf"), campana, marta)
                 .contentType(MediaType.TEXT_PLAIN).content("%PDF-")).hasStatus(415);
+    }
+
+    @Test
+    void loQueSeLeeDeUnDocumentoQuedaEnLaCampanaConSuExplicacion() throws Exception {
+        String id = leer(subir(marta, "lunes.pdf", "%PDF-l1", "2026-12-20"), "$.id");
+
+        MvcTestResult lectura = registrarLectura(id, false,
+                renglon("LISTO", "1.900.000.101", "Ana Prueba", null, 1),
+                renglon("DUDOSO", "1900000102", "Beto Prueba", null, 2),
+                renglon("MAL_ESCRITO", "190000010", "Caro Prueba", null, 3),
+                // Dice estar listo y no tiene forma de cédula: no se cuela.
+                renglon("LISTO", "3000000001", "Dina Prueba", null, 4));
+
+        assertThat(lectura).hasStatus(201);
+        assertThat(cuerpo(lectura)).contains(
+                "\"confirmados\":1", "\"porRevisar\":2", "\"malEscritos\":1",
+                "\"estado\":\"LEIDO\"", "Leído. Se guardaron 4 registros.");
+        String apoyos = cuerpo(ver("/apoyos"));
+        assertThat(JsonPath.<List<String>>read(apoyos, "$[*].estado"))
+                .containsExactly("CONFIRMADO", "POR_REVISAR", "MAL_ESCRITA", "POR_REVISAR");
+        assertThat(JsonPath.<List<String>>read(apoyos, "$[*].documentoId")).containsOnly(id);
+        assertThat(JsonPath.<String>read(apoyos, "$[0].procedencia.entregadoEl")).isEqualTo("2026-12-20");
+        assertThat(JsonPath.<String>read(apoyos, "$[1].advertencia")).contains("dos lecturas distintas");
+        assertThat(JsonPath.<String>read(apoyos, "$[2].advertencia"))
+                .contains("mal escrita en la hoja", "190000010 tiene 9 dígitos");
+        assertThat(JsonPath.<String>read(cuerpo(ver("/explicacion")), "$.resumen")).isEqualTo(
+                "Se entregaron 4 y cuentan 1. No cuentan 3: 2 por revisar, 1 con la cédula mal escrita en la hoja.");
+    }
+
+    @Test
+    void unaCedulaMalEscritaSeCorrigeYNoOlvidaComoEstaba() throws Exception {
+        String id = leer(subir(marta, "a.pdf", "%PDF-l2", null), "$.id");
+        registrarLectura(id, false, renglon("DUDOSO", "190000010", "Ana Prueba", null, 1));
+        String apoyo = JsonPath.read(cuerpo(ver("/apoyos")), "$[0].id");
+
+        assertThat(enviar("/apoyos/" + apoyo + "/mal-escrita", "{\"cedula\":\"1900000101\"}")).hasStatus(400);
+        assertThat(enviar("/apoyos/" + apoyo + "/mal-escrita", "{}")).hasStatusOk();
+        assertThat(enviar("/apoyos/" + apoyo + "/mal-escrita", "{}")).hasStatus(409);
+
+        MvcTestResult corregido = enviar(
+                "/apoyos/" + apoyo + "/confirmacion", "{\"cedula\":\"1900000101\",\"nombre\":\"Ana Prueba\"}");
+        assertThat(corregido).hasStatusOk();
+        assertThat(cuerpo(corregido)).contains("\"estado\":\"CONFIRMADO\"", "\"cedulaMalEscrita\":\"190000010\"");
+    }
+
+    @Test
+    void unDocumentoSeLeeUnaSolaVez() throws Exception {
+        String original = leer(subir(marta, "a.pdf", "%PDF-l3", null), "$.id");
+        String copia = leer(subir(marta, "b.pdf", "%PDF-l3", null), "$.id");
+        String ana = renglon("LISTO", "1900000101", "Ana Prueba", null, 1);
+
+        assertThat(registrarLectura(copia, false, ana)).hasStatus(409);
+        assertThat(registrarLectura(original, false, ana)).hasStatus(201);
+        assertThat(registrarLectura(original, false, ana)).hasStatus(409);
+        assertThat(registrarLectura(copia, false, ana)).hasStatus(409);
+        assertThat(JsonPath.<List<String>>read(cuerpo(ver("/apoyos")), "$[*].id")).hasSize(1);
+    }
+
+    @Test
+    void losSublideresDeLasHojasSeReconocenYSoloSeCreanSiSePide() throws Exception {
+        String sara = leer(enviar("/lideres",
+                "{\"nombre\":\"Sara Peña\",\"liderPadreId\":\"" + marta + "\"}"), "$.id");
+        String id = leer(subir(marta, "a.pdf", "%PDF-l4", null), "$.id");
+        String[] renglones = {
+                renglon("LISTO", "1900000101", "Ana Prueba", "SARA  PENA", 1),
+                renglon("LISTO", "1900000102", "Beto Prueba", "Luis Nuevo", 2),
+                renglon("LISTO", "1900000103", "Caro Prueba", "Marta Prueba", 3)};
+
+        MvcTestResult faltan = registrarLectura(id, false, renglones);
+        assertThat(faltan).hasStatus(409);
+        assertThat(cuerpo(faltan)).contains("Luis Nuevo").doesNotContain("SARA");
+        assertThat(JsonPath.<List<?>>read(cuerpo(ver("/apoyos")), "$")).isEmpty();
+        assertThat(listar("")).containsExactly("POR_LEER");
+
+        MvcTestResult creados = registrarLectura(id, true, renglones);
+        assertThat(JsonPath.<List<String>>read(cuerpo(creados), "$.sublideresCreados")).containsExactly("Luis Nuevo");
+        String apoyos = cuerpo(ver("/apoyos"));
+        assertThat(JsonPath.<List<String>>read(apoyos, "$[*].entregadoPor"))
+                .containsExactly("Sara Peña", "Luis Nuevo", "Marta Prueba");
+        assertThat(JsonPath.<String>read(apoyos, "$[0].liderId")).isEqualTo(sara);
+    }
+
+    @Test
+    void alRetirarUnDocumentoLeidoSusRegistrosDejanDeContarYDicenPorQue() throws Exception {
+        String deMarta = leer(subir(marta, "a.pdf", "%PDF-l5", "2026-12-20"), "$.id");
+        String deJulio = leer(subir(julio, "a.pdf", "%PDF-l5", "2026-12-21"), "$.id");
+        String ana = renglon("LISTO", "1900000101", "Ana Prueba", null, 1);
+        registrarLectura(deMarta, false, ana);
+        registrarLectura(deJulio, false, ana);
+        assertThat(situaciones()).containsExactly("REPETIDO_PRIMERO", "REPETIDO_DESPUES");
+
+        assertThat(retirar(deMarta, "Era de Julio")).hasStatusOk();
+
+        assertThat(situaciones()).containsExactly("DESCARTADO", "SIN_VALIDAR");
+        assertThat(JsonPath.<String>read(cuerpo(ver("/apoyos")), "$[0].advertencia"))
+                .contains("se retiró el documento (Era de Julio)");
+        assertThat(registrarLectura(deMarta, false, ana)).hasStatus(409);
+    }
+
+    @Test
+    void dosFotosConElMismoNombreNoSeConfundenAlBuscarHojasRepetidas() throws Exception {
+        String[] hoja = {
+                renglon("LISTO", "1900000101", "Ana Prueba", null, 1),
+                renglon("LISTO", "1900000102", "Beto Prueba", null, 2),
+                renglon("LISTO", "1900000103", "Caro Prueba", null, 3)};
+        for (String contenido : List.of("%PDF-l6", "%PDF-otra foto de la misma hoja")) {
+            registrarLectura(leer(subir(marta, "foto.pdf", contenido, "2026-12-20"), "$.id"), false, hoja);
+        }
+
+        assertThat(JsonPath.<String>read(cuerpo(ver("/explicacion")), "$.resumen"))
+                .isEqualTo("Se entregaron 6 y cuentan 3. No cuentan 3: 3 de 1 hoja repetida.");
+    }
+
+    @Test
+    void unRepetidoSinCedulaNoSeRevisaDosVeces() throws Exception {
+        String lunes = leer(subir(marta, "lunes.pdf", "%PDF-l8", "2026-12-20"), "$.id");
+        String martes = leer(subir(marta, "martes.pdf", "%PDF-l9", "2026-12-21"), "$.id");
+        registrarLectura(lunes, false,
+                renglon("LISTO", "1900000101", "Ana Prueba", null, 1), renglon("DUDOSO", "", "Beto Prueba", null, 2));
+
+        MvcTestResult lectura = registrarLectura(martes, false,
+                renglon("REPETIDO", "1900000101", "Ana Prueba", null, 1),
+                renglon("REPETIDO", "", "Beto Prueba", null, 2));
+
+        assertThat(cuerpo(lectura)).contains("\"confirmados\":1", "\"porRevisar\":0", "\"descartados\":1");
+        assertThat(situaciones()).containsExactly("SIN_VALIDAR", "POR_REVISAR", "DUPLICADO_PROPIO", "DESCARTADO");
+        assertThat(JsonPath.<String>read(cuerpo(ver("/apoyos")), "$[3].advertencia"))
+                .contains("el mismo renglón ya venía en una hoja anterior");
+    }
+
+    @Test
+    void unaCampanaNoRegistraLecturasEnDocumentosDeOtra() throws Exception {
+        String ajeno = leer(subir(marta, "a.pdf", "%PDF-l7", null), "$.id");
+        campana = crearCampana();
+
+        assertThat(registrarLectura(ajeno, false, renglon("LISTO", "1900000101", "Ana Prueba", null, 1)))
+                .hasStatus(404);
+    }
+
+    private static String renglon(String resultado, String cedula, String nombre, String sublider, int renglon) {
+        return """
+                {"resultado":"%s","cedula":"%s","nombre":"%s","sublider":%s,"hoja":1,"renglon":%d,\
+                "motivo":"dos lecturas distintas"}"""
+                .formatted(resultado, cedula, nombre, sublider == null ? "null" : "\"" + sublider + "\"", renglon);
+    }
+
+    private MvcTestResult registrarLectura(String documento, boolean crearSublideres, String... renglones) {
+        return enviar("/documentos/" + documento + "/lectura?crearSublideres=" + crearSublideres,
+                "{\"renglones\":[" + String.join(",", renglones) + "]}");
+    }
+
+    private MvcTestResult enviar(String resto, String json) {
+        return http.post().uri(ruta(resto), campana)
+                .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+    }
+
+    private MvcTestResult ver(String resto) {
+        return http.get().uri(ruta(resto), campana).exchange();
+    }
+
+    private List<String> situaciones() throws Exception {
+        return JsonPath.read(cuerpo(ver("/apoyos")), "$[*].situacion");
     }
 
     private static String ruta(String resto) {

@@ -12,6 +12,7 @@ import java.util.UUID;
  *
  * @param entregadoEl  el día en que el líder lo entregó, que puede ser anterior al día en que se sube
  * @param huella       SHA-256 del contenido: si dos archivos tienen la misma, son idénticos
+ * @param leidoEn      cuándo se guardaron sus registros; {@code null} si falta leerlo
  * @param retiradoEn   {@code null} si sigue vigente
  * @param motivoRetiro por qué se retiró, por ejemplo "era de otro líder"
  */
@@ -25,6 +26,7 @@ public record Documento(
         long tamano,
         String huella,
         Instant creadoEn,
+        Instant leidoEn,
         Instant retiradoEn,
         String motivoRetiro) {
 
@@ -44,7 +46,19 @@ public record Documento(
         LocalDate fecha = Procedencia.de(entregadoEl, limpio, null, null, hoy).entregadoEl();
         return new Documento(
                 UUID.randomUUID(), lider.campanaId(), lider.id(), fecha, limpio, TipoDocumento.de(limpio, contenido),
-                contenido.length, huella(contenido), ahora, null, null);
+                contenido.length, huella(contenido), ahora, null, null, null);
+    }
+
+    /** Solo se lee una vez: si no, sus registros quedarían dobles. */
+    public Documento marcarLeido(Instant ahora) {
+        if (retiradoEn != null) {
+            throw ReglaIncumplida.conflicto("Este documento está retirado, así que no se lee.");
+        }
+        if (leidoEn != null) {
+            throw ReglaIncumplida.conflicto("Este documento ya se leyó.");
+        }
+        return new Documento(
+                id, campanaId, liderId, entregadoEl, nombre, tipo, tamano, huella, creadoEn, ahora, null, null);
     }
 
     /** Se subió por error. La ficha queda, con el motivo: nada desaparece sin explicación. */
@@ -57,7 +71,7 @@ public record Documento(
             throw ReglaIncumplida.datoInvalido("Escribe por qué se retira el documento.");
         }
         return new Documento(
-                id, campanaId, liderId, entregadoEl, nombre, tipo, tamano, huella, creadoEn, ahora, limpio);
+                id, campanaId, liderId, entregadoEl, nombre, tipo, tamano, huella, creadoEn, leidoEn, ahora, limpio);
     }
 
     private static String huella(byte[] contenido) {

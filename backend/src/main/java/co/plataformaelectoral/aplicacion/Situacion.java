@@ -15,5 +15,7 @@ public enum Situacion {
     DUPLICADO_PROPIO,
     /** Gris: falta que una persona lo mire, así que todavía no se compara. */
     POR_REVISAR,
-    DESCARTADO
+    DESCARTADO,
+    /** El número que está en la hoja no puede ser una cédula. No cuenta hasta que se corrija. */
+    MAL_ESCRITA
 }

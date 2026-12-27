@@ -51,6 +51,11 @@ public enum TipoDocumento {
         return mime;
     }
 
+    /** Un PDF cuenta como foto: casi siempre es una hoja escaneada, y desde aquí no se sabe si trae texto. */
+    Origen origen() {
+        return this == WORD || this == EXCEL || this == TEXTO ? Origen.ARCHIVO : Origen.FOTO;
+    }
+
     /** Si el navegador lo puede mostrar sin descargarlo. */
     public boolean seVeEnElNavegador() {
         return this == PDF || this == JPEG || this == PNG || this == WEBP;

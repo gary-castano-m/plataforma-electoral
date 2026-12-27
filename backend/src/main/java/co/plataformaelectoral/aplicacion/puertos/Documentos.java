@@ -12,6 +12,9 @@ public interface Documentos {
 
     void guardar(Documento documento);
 
+    /** Falla con un conflicto si otra persona lo leyó o lo retiró primero. */
+    void guardarLectura(Documento documento);
+
     /** Falla con un conflicto si otra persona lo retiró primero. */
     void guardarRetiro(Documento documento);
 

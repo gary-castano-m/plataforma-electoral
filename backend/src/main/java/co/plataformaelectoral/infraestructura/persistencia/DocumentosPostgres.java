@@ -28,7 +28,9 @@ class DocumentosPostgres implements Documentos {
                       and anterior.huella = d.huella
                       and (anterior.creado_en, anterior.id) < (d.creado_en, d.id)
                     order by anterior.creado_en, anterior.id
-                    limit 1) as ya_entregado_el
+                    limit 1) as ya_entregado_el,
+                   (select count(*) from apoyo a
+                    where a.campana_id = d.campana_id and a.documento_id = d.id) as registros
             from documento d
             join lider l on l.id = d.lider_id
             where d.campana_id = :campanaId
@@ -56,6 +58,21 @@ class DocumentosPostgres implements Documentos {
                 .param("huella", documento.huella())
                 .param("creadoEn", Fechas.aBaseDeDatos(documento.creadoEn()))
                 .update();
+    }
+
+    @Override
+    public void guardarLectura(Documento documento) {
+        int cambiados = jdbc.sql("""
+                update documento set leido_en = :leidoEn
+                where campana_id = :campanaId and id = :id and leido_en is null and retirado_en is null
+                """)
+                .param("leidoEn", Fechas.aBaseDeDatos(documento.leidoEn()))
+                .param("campanaId", documento.campanaId())
+                .param("id", documento.id())
+                .update();
+        if (cambiados == 0) {
+            throw ReglaIncumplida.conflicto("Otra persona acaba de leer o de retirar este documento.");
+        }
     }
 
     @Override
@@ -109,9 +126,11 @@ class DocumentosPostgres implements Documentos {
                 fila.getLong("tamano"),
                 fila.getString("huella"),
                 Fechas.leer(fila, "creado_en"),
+                Fechas.leer(fila, "leido_en"),
                 Fechas.leer(fila, "retirado_en"),
                 fila.getString("motivo_retiro"));
         return new DocumentoConsultado(
-                documento, fila.getString("entregado_por"), fila.getObject("ya_entregado_el", LocalDate.class));
+                documento, fila.getString("entregado_por"), fila.getObject("ya_entregado_el", LocalDate.class),
+                fila.getLong("registros"));
     }
 }

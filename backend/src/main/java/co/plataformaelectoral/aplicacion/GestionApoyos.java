@@ -26,7 +26,7 @@ import co.plataformaelectoral.dominio.ReglaIncumplida;
 @Transactional
 public class GestionApoyos {
 
-    private static final Totales SIN_REGISTROS = new Totales(0, 0, 0, 0, 0, 0);
+    private static final Totales SIN_REGISTROS = new Totales(0, 0, 0, 0, 0, 0, 0);
 
     private final GestionCampanas campanas;
     private final GestionLideres lideres;
@@ -61,6 +61,10 @@ public class GestionApoyos {
 
     public ApoyoConsultado descartar(UUID campanaId, UUID id, String motivo) {
         return revisar(campanaId, id, apoyo -> apoyo.descartar(motivo, reloj.instant()));
+    }
+
+    public ApoyoConsultado marcarMalEscrita(UUID campanaId, UUID id, String comoEstaEscrita) {
+        return revisar(campanaId, id, apoyo -> apoyo.marcarMalEscrita(comoEstaEscrita, reloj.instant()));
     }
 
     @Transactional(readOnly = true)
@@ -179,7 +183,7 @@ public class GestionApoyos {
         campanas.exigirActiva(campanaId);
         Apoyo apoyo = apoyos.buscar(campanaId, id)
                 .orElseThrow(() -> ReglaIncumplida.noEncontrado("No existe ese apoyo en esta campaña."));
-        apoyos.guardarRevision(decision.apply(apoyo));
+        apoyos.guardarRevision(decision.apply(apoyo), apoyo.estado());
         return apoyos.consultar(campanaId, id);
     }
 }

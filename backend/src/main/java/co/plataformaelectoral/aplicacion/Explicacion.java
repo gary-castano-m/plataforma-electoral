@@ -36,8 +36,10 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Str
                 "Otro líder entregó primero a esa persona, y le cuenta a él.", conteos(entregadoAntes));
         agregar(restas, MotivoResta.POR_REVISAR, totales.porRevisar(),
                 "Todavía no cuentan: falta que una persona los revise.", List.of());
+        agregar(restas, MotivoResta.CEDULA_MAL_ESCRITA, totales.malEscritos(),
+                "En la hoja está escrito un número que no puede ser una cédula. Cuentan si se corrigen.", List.of());
         agregar(restas, MotivoResta.DESCARTADO, totales.descartados(),
-                "Una persona los revisó y los descartó.", conteos(descartes));
+                "Se descartaron, cada uno con su motivo.", conteos(descartes));
         return new Explicacion(totales.entregados(), restas, totales.cuentan(), resumen(totales, restas));
     }
 
@@ -76,6 +78,7 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Str
             case REGISTRO_REPETIDO -> "que el mismo líder ya había entregado en otra hoja";
             case OTRO_LIDER_LO_ENTREGO_ANTES -> "que otro líder entregó antes";
             case POR_REVISAR -> "por revisar";
+            case CEDULA_MAL_ESCRITA -> "con la cédula mal escrita en la hoja";
             case DESCARTADO -> "por descarte";
         };
     }

@@ -26,12 +26,17 @@ public record ApoyoConsultado(
             case DUPLICADO_PROPIO -> "Duplicado: " + entregadoPor + " ya la había entregado el "
                     + Lugar.conFecha(yaEstabaEn) + ". No suma otra vez.";
             case POR_REVISAR -> "Todavía no cuenta: " + loQueFalta();
+            case MAL_ESCRITA -> "No cuenta: la cédula está mal escrita en la hoja. " + apoyo.cedulaMalEscrita() + " "
+                    + apoyo.defectoDeLaCedula() + ". Se puede corregir si el líder da el número correcto.";
             case DESCARTADO -> "No cuenta: se descartó"
                     + (apoyo.motivoDescarte() == null ? "." : " por este motivo: " + apoyo.motivoDescarte());
         };
     }
 
     private String loQueFalta() {
+        if (apoyo.motivoRevision() != null) {
+            return "una persona debe mirar la hoja. Motivo: " + apoyo.motivoRevision() + ".";
+        }
         if (apoyo.cedula() == null) {
             return "lo que se leyó no tiene forma de cédula y una persona debe corregirlo.";
         }

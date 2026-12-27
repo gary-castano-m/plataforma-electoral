@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -35,5 +36,18 @@ class CedulaTest {
     void rechazaLoQueNoTieneFormaDeCedula(String texto) {
         assertThat(Cedula.siEsValida(texto)).isEmpty();
         assertThatThrownBy(() -> Cedula.de(texto)).isInstanceOf(ReglaIncumplida.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "190000010, tiene 9 dígitos",
+        "12.345, tiene 5 dígitos",
+        "3000000003, parece un celular",
+        "7900000101, tiene 10 dígitos y no empieza por 1",
+        "0900001, empieza por 0",
+        "19OO000101, no es un número"
+    })
+    void explicaPorQueUnNumeroNoPuedeSerUnaCedula(String texto, String defecto) {
+        assertThat(Cedula.defecto(texto)).isEqualTo(defecto);
     }
 }
