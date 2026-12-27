@@ -1,0 +1,22 @@
+package co.plataformaelectoral.aplicacion.puertos;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import co.plataformaelectoral.aplicacion.DocumentoConsultado;
+import co.plataformaelectoral.dominio.Documento;
+
+/** Puerto de salida para las fichas. Toda búsqueda pide la campaña, para que una no pueda ver los de otra. */
+public interface Documentos {
+
+    void guardar(Documento documento);
+
+    /** Falla con un conflicto si otra persona lo retiró primero. */
+    void guardarRetiro(Documento documento);
+
+    Optional<DocumentoConsultado> buscar(UUID campanaId, UUID id);
+
+    /** @param liderId {@code null} para los de toda la campaña */
+    List<DocumentoConsultado> listar(UUID campanaId, UUID liderId, int pagina, int tamano);
+}

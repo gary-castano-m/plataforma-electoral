@@ -66,6 +66,18 @@ Todavía no hay **verde**. Verde va a significar dos cosas a la vez: no se repit
 
 Un sublíder se compara igual que un líder, también contra el líder al que pertenece. Entre campañas no se compara nada: una persona puede aparecer en dos sin que ninguna se entere.
 
+### Los documentos
+
+Un documento es el archivo que entregó un líder: un PDF, una foto, un Word, un Excel. Se guarda en dos partes: la **ficha** (de quién es, cuándo lo entregó, cómo se llama) va en PostgreSQL, y el **archivo** va en un almacén, que en tu PC es la carpeta `backend/documentos-locales/`. Git la ignora.
+
+| Estado | Qué significa |
+|---|---|
+| `POR_LEER` | Está guardado y falta sacar sus registros |
+| `REPETIDO` | El mismo líder ya había entregado ese archivo. No se lee otra vez |
+| `RETIRADO` | Se subió por error. Queda anotado, con el motivo |
+
+¿Cómo sabe que es el mismo si le cambiaron el nombre? Por la **huella**: un cálculo (SHA-256) que convierte el contenido en 64 caracteres. Si cambia un solo byte, la huella sale distinta. Por eso reconoce copias exactas, pero no otra foto de la misma hoja.
+
 ### El resumen
 
 Por cada líder y sublíder trae lo **propio** y el total **con sus sublíderes**, que suma a todos los que tiene por debajo: cantidad, porcentaje de lo entregado y una descripción en palabras. En el ejemplo de arriba, lo propio de Marta son 10, y con sus sublíderes son 27: los 10 suyos, los 12 de Sara y los 5 de Luis.

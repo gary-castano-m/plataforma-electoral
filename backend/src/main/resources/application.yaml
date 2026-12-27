@@ -21,3 +21,8 @@ springdoc:
     path: /
     # En el orden de los pasos: 1. Campañas, 2. Líderes...
     tags-sorter: alpha
+
+plataforma:
+  documentos:
+    # Solo para desarrollo, dentro de backend/ y fuera de Git. En la nube van a Cloud Storage.
+    carpeta: ${DOCUMENTOS_CARPETA:documentos-locales}
