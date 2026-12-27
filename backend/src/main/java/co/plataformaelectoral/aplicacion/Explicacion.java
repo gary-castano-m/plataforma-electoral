@@ -8,9 +8,10 @@ import java.util.stream.Collectors;
 /**
  * El paso de lo que se entregó a lo que cuenta: {@code entregados} menos todas las {@code restas} da {@code cuentan}.
  *
+ * @param archivosRepetidos una frase por cada archivo idéntico a uno anterior; sus registros no están en {@code entregados}
  * @param resumen todo lo anterior en una frase
  */
-public record Explicacion(long entregados, List<Resta> restas, long cuentan, String resumen) {
+public record Explicacion(long entregados, List<Resta> restas, long cuentan, List<String> archivosRepetidos, String resumen) {
 
     /** @param detalle una frase por cada hoja, líder o motivo; vacía si no hay más que decir */
     public record Resta(MotivoResta motivo, long cantidad, String explicacion, List<String> detalle) {
@@ -20,9 +21,11 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Str
      * @param hojas          las hojas repetidas de estos líderes
      * @param entregadoAntes quiénes habían entregado antes a las personas repetidas, y cuántas
      * @param descartes      los motivos de descarte, y cuántos registros tiene cada uno
+     * @param archivos       los que no se leyeron por ser idénticos a otro
      */
     static Explicacion de(
-            Totales totales, List<HojaRepetida> hojas, Map<String, Long> entregadoAntes, Map<String, Long> descartes) {
+            Totales totales, List<HojaRepetida> hojas, Map<String, Long> entregadoAntes, Map<String, Long> descartes,
+            List<ArchivoRepetido> archivos) {
         long enHojas = hojas.stream().mapToLong(HojaRepetida::registros).sum();
         List<Resta> restas = new ArrayList<>();
         agregar(restas, MotivoResta.HOJA_REPETIDA, enHojas,
@@ -40,7 +43,9 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Str
                 "En la hoja está escrito un número que no puede ser una cédula. Cuentan si se corrigen.", List.of());
         agregar(restas, MotivoResta.DESCARTADO, totales.descartados(),
                 "Se descartaron, cada uno con su motivo.", conteos(descartes));
-        return new Explicacion(totales.entregados(), restas, totales.cuentan(), resumen(totales, restas));
+        return new Explicacion(totales.entregados(), restas, totales.cuentan(),
+                archivos.stream().map(ArchivoRepetido::explicacion).toList(),
+                resumen(totales, restas) + sinLeer(archivos.size()));
     }
 
     private static void agregar(
@@ -69,6 +74,14 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Str
         }
         return inicio + " No cuentan " + (totales.entregados() - totales.cuentan()) + ": "
                 + restas.stream().map(r -> r.cantidad() + " " + enCorto(r)).collect(Collectors.joining(", ")) + ".";
+    }
+
+    private static String sinLeer(int archivos) {
+        return switch (archivos) {
+            case 0 -> "";
+            case 1 -> " Además, 1 archivo no se leyó porque es idéntico a uno que ya se había entregado.";
+            default -> " Además, " + archivos + " archivos no se leyeron porque son idénticos a otros que ya se habían entregado.";
+        };
     }
 
     private static String enCorto(Resta r) {
