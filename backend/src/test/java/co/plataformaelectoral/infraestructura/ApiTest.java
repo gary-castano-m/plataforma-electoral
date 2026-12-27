@@ -593,6 +593,67 @@ class ApiTest {
         assertThat(get("/validacion/pendientes").<String>leer("$[0].cedula")).isEqualTo("1900000107");
     }
 
+    @Test
+    void unLiderEnDosCampanasParaLaMismaEleccionSaleEnLaAlerta() {
+        String nombre = "Líder Único " + UUID.randomUUID();
+        String una = campana;
+        String enUna = conUnRegistro(nombre, "ALCALDIA", "Cartagena");
+        campana = crearCampana("Campaña rival");
+        String rival = campana;
+        // Mismo territorio escrito de otra forma, y el mismo nombre sin tildes.
+        String enRival = conUnRegistro(nombre.replace("í", "i").replace("Ú", "U"), "ALCALDIA", "CARTAGENA DE INDIAS");
+
+        assertThat(alertas(enUna)).hasSize(1);
+        assertThat(alertas(enUna).getFirst().get("certeza")).isEqualTo("POSIBLE");
+        assertThat(alertas(enUna).getFirst().get("explicacion").toString()).contains("a la alcaldía de", "Solo coincide el nombre");
+
+        cedulaDelLider(una, enUna, "1.900.000.201");
+        cedulaDelLider(rival, enRival, "1900000201");
+        assertThat(alertas(enRival).getFirst().get("certeza")).isEqualTo("SEGURA");
+        // Lo que cuenta en cada campaña no cambia.
+        assertThat(get("/apoyos").<String>leer("$[0].situacion")).isEqualTo("SIN_VALIDAR");
+
+        // Con cédulas distintas son dos personas que se llaman igual.
+        cedulaDelLider(rival, enRival, "1900000202");
+        assertThat(alertas(enUna)).isEmpty();
+        cedulaDelLider(rival, enRival, "1900000201");
+        estado("CERRADA");
+        assertThat(alertas(enUna)).isEmpty();
+    }
+
+    @Test
+    void noHayAlertaSiLasCampanasNoCompitenOElLiderNoHaEntregado() {
+        String nombre = "Líder Único " + UUID.randomUUID();
+        String enUna = conUnRegistro(nombre, "ALCALDIA", "Cartagena");
+        campana = crearCampana("Otro cargo");
+        conUnRegistro(nombre, "CONCEJO", "Cartagena");
+        campana = crearCampana("Otro municipio");
+        conUnRegistro(nombre, "ALCALDIA", "Turbaco");
+        campana = crearCampana("Sin registros");
+        territorio("ALCALDIA", "Cartagena", null);
+        crearLider(campana, nombre);
+
+        assertThat(alertas(enUna)).isEmpty();
+    }
+
+    private String conUnRegistro(String lider, String cargo, String municipio) {
+        territorio(cargo, municipio, null);
+        String id = crearLider(campana, lider);
+        assertThat(apoyo(id, CEDULA, "DIGITACION").codigo()).isEqualTo(201);
+        return id;
+    }
+
+    private void cedulaDelLider(String deCampana, String lider, String cedula) {
+        assertThat(pedir(HttpMethod.PUT, "/api/campanas/" + deCampana + "/lideres/" + lider + "/cedula",
+                Map.of("cedula", cedula)).codigo()).isEqualTo(200);
+    }
+
+    /** Las de este líder: la base la comparten todas las pruebas. */
+    private java.util.List<Map<String, Object>> alertas(String lider) {
+        return pedir(HttpMethod.GET, "/api/alertas/lideres-en-dos-campanas", null)
+                .leer("$[?('" + lider + "' in @.apariciones[*].liderId)]");
+    }
+
     private void territorio(String cargo, String municipio, String localidad) {
         Map<String, String> datos = new java.util.HashMap<>(Map.of("cargo", cargo, "departamento", "Bolívar"));
         datos.put("municipio", municipio);
