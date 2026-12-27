@@ -14,6 +14,7 @@ Desde `extractor/`, con el entorno de Python activo:
    - Lo que diga "sin una campaña ya creada" no se leyó. Si es una campaña nueva y confirman el nombre, créala con `python -m extractor.entregas campana <Listados> "<cargo> - <candidato>"`.
    - Si avisa que el mismo archivo está en dos campañas, pregunta si fue un error.
    - Repite los pasos 2 a 5 con cada entrega. Lo que sigue pasa en su carpeta `trabajo/`. Si `lote.json` no tiene hojas, ve directo al paso 5.
+   - **Si imprime `ALERTA ROJA`, avisa de inmediato, antes de seguir leyendo:** un líder, un sublíder o una cédula está en dos campañas para la misma elección. Empieza el mensaje con 🔴 y "Alerta", di cuántos son y que el detalle está en `Listados/alertas.html`. Es solo para Gary: no va en el informe de una campaña ni en nada que vea un candidato. No quites ni descuentes nada; Gary decide. También puede salir al cerrar, en el paso 5, cuando ya se conocen las cédulas.
 2. **Haz la lectura 1.** Mira todas las imágenes de `lectura1/` (`h001_1.jpg` es la hoja 1, franja 1; las franjas se traslapan, no repitas renglones). Sigue `src/extractor/instrucciones_lectura.md` y escribe `trabajo/lectura1.csv`.
 3. **Haz la lectura 2** igual, con `lectura2/` y `lectura2.csv`.
 4. **Aclara las dudas.** `python -m extractor.lote dudas <entrega>/trabajo` lista los renglones por aclarar y los números con un largo imposible. Léelos otra vez, comparando con el resto de la hoja, y escribe solo esos en `trabajo/lectura3.csv`.

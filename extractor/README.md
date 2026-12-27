@@ -77,7 +77,7 @@ Una cédula sale lista solo si dos lecturas seguras escribieron lo mismo, la úl
 
 ### Las entregas de los líderes
 
-Un líder entrega hoy unos registros, mañana otros y en un mes muchos más. Es como una ventanilla: los papeles se dejan en `Por leer` y adentro se archivan por campaña, persona y fecha (decisiones [0008](../docs/decisiones/0008-archivo-de-entregas.md) y [0017](../docs/decisiones/0017-listados-por-campana.md)).
+Un líder entrega hoy unos registros, mañana otros y en un mes muchos más. Es como una ventanilla: los papeles se dejan en `Por leer` y adentro se archivan por campaña, persona y fecha (decisiones [0008](../docs/decisiones/0008-archivo-de-entregas.md) y [0018](../docs/decisiones/0018-listados-por-campana.md)).
 
 La campaña va primero porque un mismo líder puede traer un listado para un edil y otro para un gobernador. Si Marta entrega a Ana Ruiz en los dos, Ana cuenta en los dos: son elecciones distintas. Dentro de cada uno sí se buscan repetidas.
 
@@ -104,6 +104,8 @@ Cada campaña se crea una vez, con el cargo (Edil, Concejo, Alcaldía, Asamblea 
 ```powershell
 python -m extractor.entregas campana "C:\ruta\Listados" "Edil - Eva Gil"
 ```
+
+Si un líder, un sublíder o una cédula aparece en dos campañas para el mismo cargo, el programa imprime `ALERTA ROJA` y escribe el detalle en `Listados/alertas.html`. No es lógico apoyar a dos candidatos para la misma elección. Los líderes se comparan apenas llega el archivo; las cédulas, al cerrar la entrega. Es solo para quien administra: el informe de cada campaña no lo menciona, porque mostraría datos del rival. Se revisa cuando se quiera con `python -m extractor.alertas "C:\ruta\Listados"`.
 
 Lo que llegue sin una campaña creada se queda en `Por leer` y el programa lo dice. No adivina para quién es.
 

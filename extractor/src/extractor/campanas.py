@@ -27,6 +27,10 @@ def nombre_de_campana(texto: str) -> str | None:
     return f"{cargo} - {' '.join(palabras[1:])}" if cargo else None
 
 
+def cargo_de(campana: str) -> str:
+    return nombre_de_campana(campana).split(" - ")[0]
+
+
 def campanas(raiz: Path) -> list[str]:
     """Las que ya se crearon en Listados."""
     return sorted(r.name for r in raiz.iterdir() if r.is_dir() and nombre_de_campana(r.name))

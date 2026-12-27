@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
+from . import alertas
 from .campanas import buscar_campana, campanas, carpeta_de_campana, crear_campana
 from .informe import escribir_informe
 from .lote import cruzar, preparar
@@ -46,6 +47,7 @@ class Recibido:
     sin_campana: list[str] = field(default_factory=list)
     sin_lider: list[str] = field(default_factory=list)
     en_otra_campana: list[str] = field(default_factory=list)
+    alerta: str = ""
 
 
 def recibir(raiz: Path, fecha: date | None = None) -> Recibido:
@@ -105,6 +107,7 @@ def recibir(raiz: Path, fecha: date | None = None) -> Recibido:
             recibido.entregas.append(entrega)
         else:
             informar(raiz, entrega)
+    recibido.alerta = alertas.revisar(raiz)  # de una vez, sin esperar a que se lea
     return recibido
 
 
@@ -269,6 +272,8 @@ def _correr(args: argparse.Namespace) -> None:
         return
     if args.paso == "recibir":
         recibido = recibir(raiz, args.fecha)
+        if recibido.alerta:
+            print(recibido.alerta)
         print(f"Entregas nuevas: {len(recibido.entregas)}")
         for texto in recibido.repetidos:
             print(f"Ya lo había entregado, no se lee otra vez: {texto}")
@@ -283,6 +288,8 @@ def _correr(args: argparse.Namespace) -> None:
         return
     elif args.paso == "cerrar":
         registros = cerrar(raiz, args.entrega.resolve())
+        if alerta := alertas.revisar(raiz):
+            print(alerta)
         repetidos = [r for r in registros if r.repetido]
         dudosos = sum(r.dudoso for r in registros if not r.repetido)
         nuevas = sum(r.lista for r in registros)
