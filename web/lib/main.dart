@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'datos/api.dart';
+import 'presentacion/presentacion.dart';
 import 'rutas.dart';
 import 'tema.dart';
 
@@ -29,22 +30,27 @@ class PlataformaWeb extends StatefulWidget {
 }
 
 class _PlataformaWebState extends State<PlataformaWeb> {
-  late final _rutas = crearRutas(widget.api, widget.rutaInicial);
+  final _presentacion = Presentacion();
+  late final _rutas = crearRutas(widget.api, widget.rutaInicial, _presentacion);
 
   @override
   void dispose() {
     _rutas.dispose();
+    _presentacion.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp.router(
-    title: 'Plataforma Electoral',
-    debugShowCheckedModeBanner: false,
-    theme: temaClaro(),
-    routerConfig: _rutas,
-    locale: const Locale('es', 'CO'),
-    supportedLocales: const [Locale('es', 'CO')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+  Widget build(BuildContext context) => ConPresentacion(
+    presentacion: _presentacion,
+    child: MaterialApp.router(
+      title: 'Plataforma Electoral',
+      debugShowCheckedModeBanner: false,
+      theme: temaClaro(),
+      routerConfig: _rutas,
+      locale: const Locale('es', 'CO'),
+      supportedLocales: const [Locale('es', 'CO')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    ),
   );
 }

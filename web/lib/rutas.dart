@@ -5,14 +5,17 @@ import 'campanas/pantalla_campanas.dart';
 import 'datos/api.dart';
 import 'datos/modelos.dart';
 import 'documentos/pantalla_documentos.dart';
+import 'presentacion/presentacion.dart';
 import 'resultados/pantalla_resultados.dart';
 import 'resultados/seleccion.dart';
 import 'revision/pantalla_revision.dart';
 
 /// Cada pantalla tiene su dirección, y lo que se está mirando también va en ella. Por eso funcionan el botón
 /// de atrás del navegador, recargar la página y guardar un enlace.
-GoRouter crearRutas(Api api, String inicial) => GoRouter(
+GoRouter crearRutas(Api api, String inicial, Presentacion presentacion) => GoRouter(
   initialLocation: inicial,
+  refreshListenable: presentacion,
+  redirect: (_, estado) => presentacion.desviar(estado.uri),
   routes: [
     GoRoute(
       path: '/',
