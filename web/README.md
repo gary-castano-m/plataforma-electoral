@@ -1,6 +1,6 @@
 # Plataforma web de administración
 
-Las pantallas para mirar los resultados de una campaña y revisar los registros dudosos. Flutter Web, sobre la API de `backend/`.
+Las pantallas para subir los documentos de una campaña, revisar los registros dudosos y mirar los resultados. Flutter Web, sobre la API de `backend/`.
 
 ## El concepto
 
@@ -10,7 +10,7 @@ Qué registro cuenta, cuál está repetido y quién llegó primero lo calcula el
 
 Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es el del backend: la web no tiene su propia copia de la regla.
 
-### Las dos pantallas
+### Las tres pantallas
 
 **Resultados.** A la izquierda está la campaña como árbol: grupos, líderes y, debajo de cada uno, sus sublíderes. A la derecha, lo que elegiste:
 
@@ -19,6 +19,16 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 - **El listado**, con el color y la explicación de cada registro.
 
 **Por revisar.** Lo que llegó de una foto o de un audio y todavía no cuenta. Se ve lo que se leyó, se escribe lo correcto y se confirma. Al confirmar uno se abre el siguiente. Para descartar hay que decir el motivo.
+
+**Documentos.** Se elige de quién son, qué día los entregó y cuáles archivos, con el botón o arrastrándolos. Nada se envía hasta tocar **Subir**, por si el líder no era el correcto. Debajo queda la lista de lo recibido:
+
+- **Por leer:** está guardado, pero sus registros todavía no se han sacado.
+- **Repetido:** es exactamente el mismo archivo que ese líder ya había entregado, aunque tenga otro nombre. Queda en la lista y no se lee otra vez.
+- **Retirado:** se subió por error. No se borra: queda con el motivo.
+
+La fecha se pregunta porque no siempre es la de hoy. Si Juan entregó el lunes y Marta el martes, una persona que está en los dos listados cuenta para Juan, aunque el de Marta se haya subido antes.
+
+Dos fotos distintas de la misma hoja son archivos distintos, así que aquí no salen como repetidas. Esas se descubren después, al comparar las cédulas.
 
 ### Los colores
 
@@ -40,6 +50,7 @@ El verde aparece con el módulo de validación en la Registraduría. Cada color 
 | `lib/datos/` | `api.dart` es el único que habla con el backend; `modelos.dart` convierte sus respuestas en objetos |
 | `lib/resultados/` | La pantalla de resultados: árbol, resumen y listado |
 | `lib/revision/` | La pantalla de los dudosos |
+| `lib/documentos/` | La pantalla de carga: el formulario y la lista de lo recibido |
 | `lib/campanas/` | La entrada, donde se elige la campaña |
 | `lib/comun/` | Lo que comparten: barra de arriba, colores, formatos, avisos de carga y error |
 
@@ -68,6 +79,11 @@ La primera línea crea una campaña inventada, y hace falta una sola vez: si la 
 4. Entra a **Por revisar** y busca la cédula `7900000601`. Intenta confirmarla así: el backend dice por qué no. Cámbiala por `1900000601` y confirma.
 5. Vuelve a **Resultados**: hay uno menos por revisar y uno más que cuenta.
 
+6. Entra a **Documentos**, elige a **Marta Prueba** y sube `listado-pdf.pdf` y `foto-planilla.jpg`, que están en `extractor/samples/listados/`. Son inventados.
+7. Copia `listado-pdf.pdf` con otro nombre y súbelo también: queda como **Repetido**.
+8. Sube `listado-viejo.doc`: no se guarda y dice por qué.
+9. Retira uno con el ícono de la caneca. Pide el motivo y lo deja en la lista.
+
 ### Pruebas automáticas
 
 ```powershell
@@ -78,7 +94,8 @@ Usan un backend de mentira, así que no hace falta encender el de verdad.
 
 ## Lo que todavía no hace
 
-- **No carga documentos.** Cuando los cargue, en la revisión se verá la foto de la hoja junto al número.
+- **No lee los documentos que se suben.** Quedan guardados, por leer. Pasar lo que saca el extractor a la base de datos es la entrega que sigue.
+- **No muestra la foto de la hoja en la revisión.** Llega con esa misma entrega, que es la que une cada registro con su documento.
 - **No crea campañas, líderes ni grupos.** Por ahora se crean en la página del backend.
-- **No filtra el listado por color** ni nombra las hojas repetidas. El backend ya lo está preparando.
+- **No filtra el listado por color** ni nombra las hojas repetidas. El backend ya lo entrega; falta pintarlo.
 - **No tiene inicio de sesión**, igual que el backend: solo se usa en tu PC.

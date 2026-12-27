@@ -52,3 +52,6 @@ venv/
 **/ios/Flutter/Generated.xcconfig
 *.keystore
 *.jks
+
+# Los documentos que se suben en desarrollo: pueden traer datos de personas.
+backend/documentos-locales/

@@ -271,3 +271,48 @@ class Apoyo {
   /// La explicación que escribe el backend, por ejemplo con quién se repite.
   final String? advertencia;
 }
+
+enum EstadoDocumento { porLeer, repetido, retirado, desconocido }
+
+/// Un archivo que entregó un líder.
+class Documento {
+  const Documento({
+    required this.id,
+    required this.liderId,
+    required this.entregadoPor,
+    required this.entregadoEl,
+    required this.nombre,
+    required this.tamano,
+    required this.estado,
+    required this.explicacion,
+  });
+
+  factory Documento.deJson(Map<String, dynamic> json) => Documento(
+    id: json['id'] as String,
+    liderId: json['liderId'] as String,
+    entregadoPor: json['entregadoPor'] as String,
+    entregadoEl: DateTime.parse(json['entregadoEl'] as String),
+    nombre: json['nombre'] as String,
+    tamano: json['tamano'] as int,
+    estado: switch (json['estado']) {
+      'POR_LEER' => EstadoDocumento.porLeer,
+      'REPETIDO' => EstadoDocumento.repetido,
+      'RETIRADO' => EstadoDocumento.retirado,
+      _ => EstadoDocumento.desconocido,
+    },
+    explicacion: json['explicacion'] as String,
+  );
+
+  final String id;
+  final String liderId;
+  final String entregadoPor;
+
+  /// El día en que lo entregó el líder. No tiene hora.
+  final DateTime entregadoEl;
+  final String nombre;
+
+  /// En bytes.
+  final int tamano;
+  final EstadoDocumento estado;
+  final String explicacion;
+}

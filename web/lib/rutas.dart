@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'campanas/pantalla_campanas.dart';
 import 'datos/api.dart';
+import 'documentos/pantalla_documentos.dart';
 import 'resultados/pantalla_resultados.dart';
 import 'resultados/seleccion.dart';
 import 'revision/pantalla_revision.dart';
@@ -28,6 +29,15 @@ GoRouter crearRutas(Api api, String inicial) => GoRouter(
     GoRoute(
       path: '/campanas/:campanaId/revision',
       builder: (_, estado) => PantallaRevision(
+        key: ValueKey(estado.pathParameters['campanaId']),
+        api: api,
+        campanaId: estado.pathParameters['campanaId']!,
+        seleccion: Seleccion.deParametros(estado.uri.queryParameters),
+      ),
+    ),
+    GoRoute(
+      path: '/campanas/:campanaId/documentos',
+      builder: (_, estado) => PantallaDocumentos(
         key: ValueKey(estado.pathParameters['campanaId']),
         api: api,
         campanaId: estado.pathParameters['campanaId']!,

@@ -1,0 +1,70 @@
+package co.plataformaelectoral.dominio;
+
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HexFormat;
+import java.util.UUID;
+
+/**
+ * La ficha de un archivo que entregó un líder. El contenido se guarda aparte, en el almacén.
+ *
+ * @param entregadoEl  el día en que el líder lo entregó, que puede ser anterior al día en que se sube
+ * @param huella       SHA-256 del contenido: si dos archivos tienen la misma, son idénticos
+ * @param retiradoEn   {@code null} si sigue vigente
+ * @param motivoRetiro por qué se retiró, por ejemplo "era de otro líder"
+ */
+public record Documento(
+        UUID id,
+        UUID campanaId,
+        UUID liderId,
+        LocalDate entregadoEl,
+        String nombre,
+        TipoDocumento tipo,
+        long tamano,
+        String huella,
+        Instant creadoEn,
+        Instant retiradoEn,
+        String motivoRetiro) {
+
+    /** Un servicio de Cloud Run no recibe peticiones de más de 32 MiB: se deja un margen. */
+    public static final int TAMANO_MAXIMO = 30 * 1024 * 1024;
+
+    /** @param entregadoEl {@code null} si se entregó hoy */
+    public static Documento nuevo(Lider lider, String nombre, byte[] contenido, LocalDate entregadoEl, Instant ahora) {
+        LocalDate hoy = LocalDate.ofInstant(ahora, Procedencia.COLOMBIA);
+        String limpio = Textos.nombreObligatorio(nombre, "del archivo");
+        if (contenido.length == 0) {
+            throw ReglaIncumplida.datoInvalido("El archivo está vacío.");
+        }
+        if (contenido.length > TAMANO_MAXIMO) {
+            throw ReglaIncumplida.datoInvalido("El archivo pasa de 30 MB. Divídelo en partes y súbelas por separado.");
+        }
+        LocalDate fecha = Procedencia.de(entregadoEl, limpio, null, null, hoy).entregadoEl();
+        return new Documento(
+                UUID.randomUUID(), lider.campanaId(), lider.id(), fecha, limpio, TipoDocumento.de(limpio, contenido),
+                contenido.length, huella(contenido), ahora, null, null);
+    }
+
+    /** Se subió por error. La ficha queda, con el motivo: nada desaparece sin explicación. */
+    public Documento retirar(String motivo, Instant ahora) {
+        if (retiradoEn != null) {
+            throw ReglaIncumplida.conflicto("Este documento ya estaba retirado.");
+        }
+        String limpio = Textos.opcional(motivo);
+        if (limpio == null) {
+            throw ReglaIncumplida.datoInvalido("Escribe por qué se retira el documento.");
+        }
+        return new Documento(
+                id, campanaId, liderId, entregadoEl, nombre, tipo, tamano, huella, creadoEn, ahora, limpio);
+    }
+
+    private static String huella(byte[] contenido) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(contenido));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Java siempre trae SHA-256", e);
+        }
+    }
+}

@@ -6,7 +6,7 @@ import '../resultados/seleccion.dart';
 import '../tema.dart';
 import 'formatos.dart';
 
-enum Seccion { resultados, revision }
+enum Seccion { resultados, revision, documentos }
 
 /// A partir de este ancho caben las listas al lado del detalle. Con menos, se ve una cosa a la vez.
 const anchoDeDosPaneles = 960.0;
@@ -48,6 +48,11 @@ class Marco extends StatelessWidget {
           cantidad: porRevisar,
           activa: seccion == Seccion.revision,
           alTocar: () => context.go(seleccion.ruta(campana.id, 'revision')),
+        ),
+        _Pestana(
+          texto: 'Documentos',
+          activa: seccion == Seccion.documentos,
+          alTocar: () => context.go(seleccion.ruta(campana.id, 'documentos')),
         ),
       ],
     );
