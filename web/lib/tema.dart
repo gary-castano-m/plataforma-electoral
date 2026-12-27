@@ -10,6 +10,9 @@ abstract final class Colores {
   static const papel = Color(0xFFFFFFFF);
   static const acento = Color(0xFF1F4E79);
   static const acentoSuave = Color(0xFFE3ECF5);
+
+  /// Solo para las alertas entre campañas. Es más oscuro que el rojo de un registro repetido.
+  static const alerta = Color(0xFFA3160F);
 }
 
 /// Dígitos del mismo ancho, para que las cifras de una columna queden alineadas.

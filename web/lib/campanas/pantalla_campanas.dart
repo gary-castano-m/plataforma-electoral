@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../alertas/panel_de_alertas.dart';
 import '../comun/estados.dart';
 import '../comun/pedir_nombre.dart';
 import '../datos/api.dart';
@@ -54,10 +55,12 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
           children: [
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+                constraints: const BoxConstraints(maxWidth: 720),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    PanelDeAlertas(api: widget.api),
+                    const SizedBox(height: 24),
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 16,

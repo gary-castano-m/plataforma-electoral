@@ -48,7 +48,7 @@ class PantallaResultados extends StatelessWidget {
           accion: campana.recibeCambios
               ? Acciones(
                   api: api,
-                  campanaId: campanaId,
+                  campana: campana,
                   estructura: estructura,
                   seleccion: const Seleccion.campana(),
                   alCambiar: actualizar,
@@ -88,6 +88,8 @@ class PantallaResultados extends StatelessWidget {
         );
       }
       return Marco(
+        api: api,
+        version: version,
         campana: campana,
         seccion: Seccion.resultados,
         seleccion: seleccion,
@@ -203,7 +205,7 @@ class _DetalleState extends State<_Detalle> {
                     ),
                   ),
                 ),
-              _Titulo(estructura: estructura, seleccion: seleccion, alElegir: alElegir),
+              _Titulo(campana: widget.campana, estructura: estructura, seleccion: seleccion, alElegir: alElegir),
               if (lider != null && lider.tieneSublideres) ...[
                 const SizedBox(height: 16),
                 _CambioDeVista(lider: lider, vista: seleccion.vista, alElegir: alElegir),
@@ -212,7 +214,7 @@ class _DetalleState extends State<_Detalle> {
                 const SizedBox(height: 16),
                 Acciones(
                   api: api,
-                  campanaId: campanaId,
+                  campana: widget.campana,
                   estructura: estructura,
                   seleccion: seleccion,
                   alCambiar: widget.alCambiar,
@@ -282,7 +284,8 @@ class _DetalleState extends State<_Detalle> {
                 // Con otro filtro se empieza en la primera página.
                 key: ValueKey(situacion),
                 api: api,
-                campanaId: campanaId,
+                campana: widget.campana,
+                alCambiar: widget.alCambiar,
                 filtro: seleccion.filtro(situacion: situacion),
                 total: situacion == null ? totales.entregados : totales.de(situacion),
                 mostrarQuienEntrego: lider == null || (lider.tieneSublideres && seleccion.vista == Vista.grupal),
@@ -297,8 +300,9 @@ class _DetalleState extends State<_Detalle> {
 
 /// El nombre de lo elegido y dónde está dentro de la campaña.
 class _Titulo extends StatelessWidget {
-  const _Titulo({required this.estructura, required this.seleccion, required this.alElegir});
+  const _Titulo({required this.campana, required this.estructura, required this.seleccion, required this.alElegir});
 
+  final Campana campana;
   final Estructura estructura;
   final Seleccion seleccion;
   final ValueChanged<Seleccion> alElegir;
@@ -341,6 +345,12 @@ class _Titulo extends StatelessWidget {
           ),
         Semantics(header: true, child: Text(nombre, style: textos.headlineSmall)),
         Text(detalle, style: textos.bodySmall),
+        if (seleccion.esCampana)
+          Text(
+            campana.territorio?.enPalabras ??
+                'Falta decir a qué cargo aspira y dónde: sin eso no se puede validar en la Registraduría.',
+            style: textos.bodySmall,
+          ),
       ],
     );
   }

@@ -33,6 +33,8 @@ class _PantallaDocumentosState extends State<PantallaDocumentos> {
     api: widget.api,
     campanaId: widget.campanaId,
     construir: (campana, estructura, version, actualizar) => Marco(
+      api: widget.api,
+      version: version,
       campana: campana,
       seccion: Seccion.documentos,
       seleccion: widget.seleccion,
