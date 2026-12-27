@@ -1,6 +1,7 @@
 package co.plataformaelectoral.infraestructura.web;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import co.plataformaelectoral.aplicacion.ApoyoConsultado;
+import co.plataformaelectoral.aplicacion.Explicacion;
 import co.plataformaelectoral.aplicacion.FiltroApoyos;
 import co.plataformaelectoral.aplicacion.GestionApoyos;
 import co.plataformaelectoral.aplicacion.ResumenLider;
@@ -24,6 +26,7 @@ import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
+import co.plataformaelectoral.dominio.Procedencia;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -47,7 +50,13 @@ class ApoyosController {
             @Size(max = 200) @Schema(nullable = true, example = "Colegio de Prueba",
                     description = "Opcional. Donde dice la persona que vota; el oficial lo da la Registraduría")
             String puestoReportado,
-            @NotNull Origen origen) {
+            @NotNull Origen origen,
+            @Schema(nullable = true, example = "2026-12-21",
+                    description = "Cuándo lo entregó el líder. Si falta, hoy") LocalDate entregadoEl,
+            @Size(max = 300) @Schema(nullable = true, example = "lunes.pdf",
+                    description = "Opcional. El documento de donde salió") String archivo,
+            @Min(1) @Schema(nullable = true, example = "2") Integer hoja,
+            @Min(1) @Schema(nullable = true, example = "5") Integer renglon) {
 
         DatosApoyo datos() {
             return new DatosApoyo(cedula, nombre, celular, puestoReportado);
@@ -67,14 +76,21 @@ class ApoyosController {
         }
     }
 
+    record Descarte(@Size(max = 300) @Schema(example = "El renglón está tachado") String motivo) {
+    }
+
     record ApoyoRespuesta(
             UUID id, UUID liderId, String entregadoPor, String cedula, String nombre, String celular,
             String puestoReportado, String cedulaLeida, String nombreLeido,
-            Origen origen, EstadoApoyo estado, Instant creadoEn, Instant revisadoEn,
+            Origen origen, Procedencia procedencia, EstadoApoyo estado, String motivoDescarte,
+            Instant creadoEn, Instant revisadoEn,
             @Schema(description = "SIN_VALIDAR y POR_REVISAR son gris, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo. "
                     + "DUPLICADO_PROPIO: el mismo líder ya la había entregado")
             Situacion situacion,
-            String advertencia, Instant yaEntregadoEn, List<String> otrosLideres) {
+            @Schema(description = "Qué pasó con este registro, en palabras")
+            String advertencia,
+            @Schema(description = "Solo en DUPLICADO_PROPIO: dónde estaba la primera vez") Procedencia yaEstabaEn,
+            List<String> otrosLideres) {
 
         static ApoyoRespuesta de(ApoyoConsultado consultado) {
             Apoyo apoyo = consultado.apoyo();
@@ -82,8 +98,9 @@ class ApoyosController {
                     apoyo.id(), apoyo.liderId(), consultado.entregadoPor(),
                     apoyo.cedula() == null ? null : apoyo.cedula().numero(),
                     apoyo.nombre(), apoyo.celular(), apoyo.puestoReportado(), apoyo.cedulaLeida(), apoyo.nombreLeido(),
-                    apoyo.origen(), apoyo.estado(), apoyo.creadoEn(), apoyo.revisadoEn(),
-                    consultado.situacion(), consultado.advertencia(), consultado.yaEntregadoEn(),
+                    apoyo.origen(), apoyo.procedencia(), apoyo.estado(), apoyo.motivoDescarte(),
+                    apoyo.creadoEn(), apoyo.revisadoEn(),
+                    consultado.situacion(), consultado.explicacion(), consultado.yaEstabaEn(),
                     consultado.otrosLideres());
         }
     }
@@ -126,8 +143,10 @@ class ApoyosController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Registrar un apoyo")
     ApoyoRespuesta registrar(@PathVariable UUID campanaId, @Valid @RequestBody NuevoApoyo datos) {
+        Procedencia procedencia = Procedencia.de(
+                datos.entregadoEl(), datos.archivo(), datos.hoja(), datos.renglon(), apoyos.hoy());
         return ApoyoRespuesta.de(
-                apoyos.registrar(campanaId, datos.liderId(), datos.datos(), datos.origen()));
+                apoyos.registrar(campanaId, datos.liderId(), datos.datos(), datos.origen(), procedencia));
     }
 
     @GetMapping("/apoyos")
@@ -139,10 +158,11 @@ class ApoyosController {
             @RequestParam(defaultValue = "false") boolean conSublideres,
             @RequestParam(required = false) UUID grupoId,
             @RequestParam(required = false) EstadoApoyo estado,
+            @RequestParam(required = false) Situacion situacion,
             @RequestParam(defaultValue = "0") @Min(0) int pagina,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int tamano) {
-        return apoyos.listar(campanaId, new FiltroApoyos(liderId, conSublideres, grupoId, estado, pagina, tamano))
-                .stream()
+        return apoyos.listar(campanaId, new FiltroApoyos(
+                        liderId, conSublideres, grupoId, estado, situacion, pagina, tamano)).stream()
                 .map(ApoyoRespuesta::de)
                 .toList();
     }
@@ -155,14 +175,26 @@ class ApoyosController {
     }
 
     @PostMapping("/apoyos/{apoyoId}/descarte")
-    @Operation(summary = "Descartar un apoyo por revisar")
-    ApoyoRespuesta descartar(@PathVariable UUID campanaId, @PathVariable UUID apoyoId) {
-        return ApoyoRespuesta.de(apoyos.descartar(campanaId, apoyoId));
+    @Operation(summary = "Descartar un apoyo por revisar, diciendo por qué")
+    ApoyoRespuesta descartar(
+            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody Descarte datos) {
+        return ApoyoRespuesta.de(apoyos.descartar(campanaId, apoyoId, datos.motivo()));
     }
 
     @GetMapping("/resumen")
     @Operation(summary = "Ver los totales de cada líder y sublíder, con porcentajes")
     List<ResumenRespuesta> resumir(@PathVariable UUID campanaId) {
         return apoyos.resumirPorLider(campanaId).stream().map(ResumenRespuesta::de).toList();
+    }
+
+    @GetMapping("/explicacion")
+    @Operation(summary = "Ver por qué no cuenta todo lo que entregó la campaña, un líder (solo o con su gente) o un grupo")
+    Explicacion explicar(
+            @PathVariable UUID campanaId,
+            @RequestParam(required = false) UUID liderId,
+            @Parameter(description = "true: también los de todos los que ese líder tiene por debajo")
+            @RequestParam(defaultValue = "false") boolean conSublideres,
+            @RequestParam(required = false) UUID grupoId) {
+        return apoyos.explicar(campanaId, liderId, conSublideres, grupoId);
     }
 }

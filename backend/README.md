@@ -70,7 +70,22 @@ Un sublíder se compara igual que un líder, también contra el líder al que pe
 
 Por cada líder y sublíder trae lo **propio** y el total **con sus sublíderes**, que suma a todos los que tiene por debajo: cantidad, porcentaje de lo entregado y una descripción en palabras. En el ejemplo de arriba, lo propio de Marta son 10, y con sus sublíderes son 27: los 10 suyos, los 12 de Sara y los 5 de Luis.
 
-El listado de registros también se puede ver de las dos formas, para cualquier líder o sublíder: solo lo suyo, o con `conSublideres=true` lo suyo y lo de todos los que tiene por debajo. Con `grupoId` se ve el listado de un grupo completo. Cada registro dice quién lo entregó (`entregadoPor`).
+### Todo se explica
+
+De cada registro que no cuenta se dice por qué. Hay dos niveles:
+
+- **Por registro:** el campo `advertencia`. Por ejemplo: "Duplicado: Juan ya la había entregado el 21/12/2026 (lunes.pdf, hoja 3, renglón 1). No suma otra vez."
+- **Por líder, grupo o campaña:** la consulta `explicacion`, que va de lo entregado a lo que cuenta. En el ejemplo de Juan: "Se entregaron 225 y cuentan 195. No cuentan 30: 30 de 2 hojas repetidas." Debajo dice cuáles hojas eran y de qué hoja anterior son copia.
+
+Entregado menos todas las restas da siempre lo que cuenta. Para que eso se pueda decir, cada apoyo guarda su fecha de entrega y, si viene de un documento, el archivo, la hoja y el renglón. Descartar un registro también pide el motivo.
+
+Una hoja es **repetida** si al menos 3 de sus personas, y el 80 % de las que trae, ya estaban juntas en otra hoja del mismo líder. Es el mismo criterio del extractor ([decisión 0009](../docs/decisiones/0009-hojas-y-registros-repetidos.md)).
+
+"El primero que la entregó" se decide con la **fecha de entrega**, no con el momento en que se registra: una planilla que llegó el lunes y se sube el jueves sigue siendo del lunes.
+
+### Ver los registros
+
+El listado de registros también se puede ver de las dos formas, para cualquier líder o sublíder: solo lo suyo, o con `conSublideres=true` lo suyo y lo de todos los que tiene por debajo. Con `grupoId` se ve el listado de un grupo completo. Cada registro dice quién lo entregó (`entregadoPor`). Con `situacion` se ven solo los de un color, por ejemplo `REPETIDO_DESPUES`.
 
 ### Por qué hexagonal
 
