@@ -1,0 +1,31 @@
+name: Validador
+
+# Corre las pruebas del validador cuando un pull request lo cambia, y al unirlo a main.
+# Usan una página inventada: nunca consultan la de la Registraduría.
+on:
+  pull_request:
+    paths: ["validador/**", ".github/workflows/validador.yml"]
+  push:
+    branches: [main]
+    paths: ["validador/**", ".github/workflows/validador.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: validador
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      # El navegador es el Chrome que ya trae la máquina de GitHub.
+      - run: pytest

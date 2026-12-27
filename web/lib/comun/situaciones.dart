@@ -14,6 +14,13 @@ class Apariencia {
   });
 
   factory Apariencia.de(Situacion situacion) => switch (situacion) {
+    Situacion.validado => const Apariencia(
+      nombre: 'Validado',
+      color: Color(0xFF12A150),
+      fondo: Color(0xFFE0F2E7),
+      icono: Icons.check_circle_outline,
+      explicacion: 'No se repiten y la Registraduría confirma que votan en el territorio de la campaña.',
+    ),
     Situacion.sinValidar => const Apariencia(
       nombre: 'Sin validar',
       color: Color(0xFF7D8794),
@@ -56,6 +63,20 @@ class Apariencia {
       icono: Icons.edit_off_outlined,
       explicacion: 'El número que está en la hoja no puede ser una cédula. Cuentan si se corrigen.',
     ),
+    Situacion.fueraDelCenso => const Apariencia(
+      nombre: 'Fuera del censo',
+      color: Color(0xFF8A5A2B),
+      fondo: Color(0xFFF4E9DD),
+      icono: Icons.person_search_outlined,
+      explicacion: 'La Registraduría no encontró esa cédula.',
+    ),
+    Situacion.fueraDelTerritorio => const Apariencia(
+      nombre: 'Vota en otra parte',
+      color: Color(0xFF1C8FA8),
+      fondo: Color(0xFFDFF2F6),
+      icono: Icons.wrong_location_outlined,
+      explicacion: 'Están en el censo, pero votan donde el candidato no aspira.',
+    ),
     Situacion.descartado => const Apariencia(
       nombre: 'Descartado',
       color: Color(0xFF3E4651),
@@ -80,7 +101,7 @@ class Apariencia {
 }
 
 /// Las que suman a la campaña, en el orden en que se muestran.
-const situacionesQueCuentan = [Situacion.sinValidar, Situacion.repetidoPrimero];
+const situacionesQueCuentan = [Situacion.validado, Situacion.sinValidar, Situacion.repetidoPrimero];
 
 /// Las que se restan de lo entregado.
 const situacionesQueNoCuentan = [
@@ -88,8 +109,13 @@ const situacionesQueNoCuentan = [
   Situacion.duplicadoPropio,
   Situacion.porRevisar,
   Situacion.malEscrita,
+  Situacion.fueraDelCenso,
+  Situacion.fueraDelTerritorio,
   Situacion.descartado,
 ];
+
+/// Las que salen de consultar a la Registraduría. Mientras no haya ninguna, su renglón en cero solo haría ruido.
+const situacionesDeLaConsulta = [Situacion.validado, Situacion.fueraDelCenso, Situacion.fueraDelTerritorio];
 
 class EtiquetaSituacion extends StatelessWidget {
   const EtiquetaSituacion(this.situacion, {super.key});

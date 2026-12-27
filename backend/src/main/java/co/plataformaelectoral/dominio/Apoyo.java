@@ -107,6 +107,18 @@ public record Apoyo(
      */
     public Apoyo confirmar(DatosApoyo correctos, Instant ahora) {
         exigirSinResolver();
+        return conDatos(correctos, ahora);
+    }
+
+    /** Uno ya confirmado resultó mal leído, por ejemplo porque la Registraduría lo encontró en otra ciudad. */
+    public Apoyo corregir(DatosApoyo correctos, Instant ahora) {
+        if (estado != EstadoApoyo.CONFIRMADO) {
+            throw ReglaIncumplida.conflicto("Solo se corrige lo que ya está confirmado.");
+        }
+        return conDatos(correctos, ahora);
+    }
+
+    private Apoyo conDatos(DatosApoyo correctos, Instant ahora) {
         return revisado(
                 Cedula.de(correctos.cedula()), Textos.nombreObligatorio(correctos.nombre(), "de la persona"),
                 correctos.celular() == null ? celular : Celular.digitado(correctos.celular()),

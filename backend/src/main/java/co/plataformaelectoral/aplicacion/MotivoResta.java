@@ -10,5 +10,9 @@ public enum MotivoResta {
     POR_REVISAR,
     /** En la hoja está escrito un número que no puede ser una cédula. */
     CEDULA_MAL_ESCRITA,
+    /** La Registraduría no encontró ese número. */
+    FUERA_DEL_CENSO,
+    /** Vota donde el candidato no aspira. */
+    FUERA_DEL_TERRITORIO,
     DESCARTADO
 }

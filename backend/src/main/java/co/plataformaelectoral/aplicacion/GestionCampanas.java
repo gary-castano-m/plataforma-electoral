@@ -11,6 +11,7 @@ import co.plataformaelectoral.aplicacion.puertos.Campanas;
 import co.plataformaelectoral.dominio.Campana;
 import co.plataformaelectoral.dominio.EstadoCampana;
 import co.plataformaelectoral.dominio.ReglaIncumplida;
+import co.plataformaelectoral.dominio.Territorio;
 
 @Service
 @Transactional
@@ -38,6 +39,14 @@ public class GestionCampanas {
         return campana;
     }
 
+    public Campana definirTerritorio(UUID id, Territorio territorio) {
+        Campana campana = campanas.buscarParaCambiarEstado(id)
+                .orElseThrow(GestionCampanas::noExiste)
+                .aspirarA(territorio);
+        campanas.actualizarTerritorio(campana);
+        return campana;
+    }
+
     @Transactional(readOnly = true)
     public List<Campana> listar() {
         return campanas.listar();
@@ -51,6 +60,10 @@ public class GestionCampanas {
     /** Para escribir: además tiene que estar activa. */
     void exigirActiva(UUID id) {
         campanas.buscarParaEscribirEnElla(id).orElseThrow(GestionCampanas::noExiste).exigirActiva();
+    }
+
+    void exigirTerritorio(UUID id) {
+        campanas.buscar(id).orElseThrow(GestionCampanas::noExiste).exigirTerritorio();
     }
 
     private static ReglaIncumplida noExiste() {

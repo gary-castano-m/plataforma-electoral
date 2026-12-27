@@ -43,6 +43,14 @@ class BackendFalso {
     pedidos.add(pedido);
     if (apagado) throw http.ClientException('sin conexión');
     final ruta = pedido.url.path;
+    if (rechazo case final motivo? when pedido.method != 'GET') return _json({'status': 400, 'detail': motivo}, 400);
+    if (ruta == '/api/campanas' && pedido.method == 'POST') {
+      return _json({'id': 'c1', 'nombre': 'Campaña A', 'estado': 'ACTIVA'}, 201);
+    }
+    if (ruta.endsWith('/grupo') ||
+        (pedido.method == 'POST' && (ruta.endsWith('/lideres') || ruta.endsWith('/grupos')))) {
+      return _json({'id': 'nuevo'});
+    }
     if (ruta == '/api/campanas') {
       return _json([
         {'id': 'c1', 'nombre': 'Campaña A', 'estado': estadoCampana},
@@ -76,6 +84,7 @@ class BackendFalso {
           },
         ],
         'cuentan': 10,
+        'archivosRepetidos': ['Marta: el archivo copia.pdf es idéntico al del 21/12/2026.'],
         'resumen': '',
       });
     }
@@ -147,7 +156,6 @@ class BackendFalso {
       documento.addAll({'estado': 'RETIRADO', 'explicacion': 'Motivo: $motivo'});
       return _json(documento);
     }
-    if (rechazo case final motivo?) return _json({'status': 400, 'detail': motivo}, 400);
     final id = pedido.url.pathSegments[4];
     final resuelto = [...pendientes, ...malEscritos].firstWhere((p) => p['id'] == id);
     pendientes.remove(resuelto);

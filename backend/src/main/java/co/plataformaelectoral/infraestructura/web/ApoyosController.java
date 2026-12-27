@@ -23,6 +23,7 @@ import co.plataformaelectoral.aplicacion.ResumenLider;
 import co.plataformaelectoral.aplicacion.Situacion;
 import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.dominio.Apoyo;
+import co.plataformaelectoral.dominio.ConsultaCenso;
 import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
@@ -84,6 +85,22 @@ class ApoyosController {
                     description = "El número tal como está en la hoja. Si falta, el que se leyó") String cedula) {
     }
 
+    record Censo(
+            ConsultaCenso.Resultado resultado, String departamento, String municipio, String puesto, String direccion,
+            String mesa, String novedad, String consultadoPor, Instant consultadoEn,
+            @Schema(description = "Si el puesto que dice la hoja es el oficial") ConsultaCenso.Contraste puestoDeLaHoja,
+            @Schema(description = "En una campaña de edil: falta decir en qué localidad queda el puesto")
+            boolean faltaLocalidad,
+            @Schema(description = "Se consultó antes del censo definitivo: hay que repetirla") boolean provisional) {
+
+        static Censo de(ApoyoConsultado consultado) {
+            ConsultaCenso c = consultado.censo();
+            return c == null ? null : new Censo(
+                    c.resultado(), c.departamento(), c.municipio(), c.puesto(), c.direccion(), c.mesa(), c.novedad(),
+                    c.consultadoPor(), c.consultadoEn(), consultado.contraste(), consultado.faltaLocalidad(), consultado.esProvisional());
+        }
+    }
+
     record ApoyoRespuesta(
             UUID id, UUID liderId, String entregadoPor, String cedula, String nombre, String celular,
             String puestoReportado, String cedulaLeida, String nombreLeido,
@@ -94,13 +111,14 @@ class ApoyosController {
             @Schema(description = "El número imposible que está en la hoja") String cedulaMalEscrita,
             String motivoDescarte,
             Instant creadoEn, Instant revisadoEn,
-            @Schema(description = "SIN_VALIDAR y POR_REVISAR son gris, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo. "
+            @Schema(description = "VALIDADO es verde, SIN_VALIDAR y POR_REVISAR son gris, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo. "
                     + "DUPLICADO_PROPIO: el mismo líder ya la había entregado")
             Situacion situacion,
             @Schema(description = "Qué pasó con este registro, en palabras")
             String advertencia,
             @Schema(description = "Solo en DUPLICADO_PROPIO: dónde estaba la primera vez") Procedencia yaEstabaEn,
-            List<String> otrosLideres) {
+            List<String> otrosLideres,
+            @Schema(description = "Lo que respondió la Registraduría. Falta mientras no se haya consultado") Censo censo) {
 
         static ApoyoRespuesta de(ApoyoConsultado consultado) {
             Apoyo apoyo = consultado.apoyo();
@@ -112,7 +130,7 @@ class ApoyosController {
                     apoyo.motivoRevision(), apoyo.cedulaMalEscrita(), apoyo.motivoDescarte(),
                     apoyo.creadoEn(), apoyo.revisadoEn(),
                     consultado.situacion(), consultado.explicacion(), consultado.yaEstabaEn(),
-                    consultado.otrosLideres());
+                    consultado.otrosLideres(), Censo.de(consultado));
         }
     }
 
@@ -120,14 +138,15 @@ class ApoyosController {
     }
 
     record TotalesRespuesta(
-            long entregados, Parte cuentan, Parte sinValidar, Parte repetidosPrimero, Parte repetidosDespues,
-            Parte duplicados, Parte porRevisar, Parte descartados, Parte malEscritos, String descripcion) {
+            long entregados, Parte cuentan, Parte validados, Parte sinValidar, Parte repetidosPrimero, Parte repetidosDespues,
+            Parte duplicados, Parte porRevisar, Parte descartados, Parte malEscritos, Parte fueraDelCenso, Parte fueraDelTerritorio, String descripcion) {
 
         static TotalesRespuesta de(Totales t) {
             return new TotalesRespuesta(
-                    t.entregados(), parte(t, t.cuentan()), parte(t, t.sinValidar()), parte(t, t.repetidosPrimero()),
+                    t.entregados(), parte(t, t.cuentan()), parte(t, t.validados()), parte(t, t.sinValidar()), parte(t, t.repetidosPrimero()),
                     parte(t, t.repetidosDespues()), parte(t, t.duplicados()), parte(t, t.porRevisar()), parte(t, t.descartados()),
-                    parte(t, t.malEscritos()),
+                    parte(t, t.malEscritos()), parte(t, t.fueraDelCenso()),
+                    parte(t, t.fueraDelTerritorio()),
                     t.descripcion());
         }
 
@@ -184,6 +203,13 @@ class ApoyosController {
     ApoyoRespuesta confirmar(
             @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos) {
         return ApoyoRespuesta.de(apoyos.confirmar(campanaId, apoyoId, datos.datos()));
+    }
+
+    @PostMapping("/apoyos/{apoyoId}/correccion")
+    @Operation(summary = "Corregir uno ya confirmado que se leyó mal. Con otra cédula, hay que consultarla de nuevo")
+    ApoyoRespuesta corregir(
+            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos) {
+        return ApoyoRespuesta.de(apoyos.corregir(campanaId, apoyoId, datos.datos()));
     }
 
     @PostMapping("/apoyos/{apoyoId}/descarte")

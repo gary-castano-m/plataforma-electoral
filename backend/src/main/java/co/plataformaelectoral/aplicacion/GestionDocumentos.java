@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import co.plataformaelectoral.aplicacion.puertos.Almacen;
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
+import co.plataformaelectoral.aplicacion.puertos.Consultas;
 import co.plataformaelectoral.aplicacion.puertos.Documentos;
 import co.plataformaelectoral.dominio.Documento;
 import co.plataformaelectoral.dominio.Lider;
@@ -23,16 +24,18 @@ public class GestionDocumentos {
     private final GestionLideres lideres;
     private final Documentos documentos;
     private final Apoyos apoyos;
+    private final Consultas consultas;
     private final Almacen almacen;
     private final Clock reloj;
 
     public GestionDocumentos(
-            GestionCampanas campanas, GestionLideres lideres, Documentos documentos, Apoyos apoyos, Almacen almacen,
-            Clock reloj) {
+            GestionCampanas campanas, GestionLideres lideres, Documentos documentos, Apoyos apoyos, Consultas consultas,
+            Almacen almacen, Clock reloj) {
         this.campanas = campanas;
         this.lideres = lideres;
         this.documentos = documentos;
         this.apoyos = apoyos;
+        this.consultas = consultas;
         this.almacen = almacen;
         this.reloj = reloj;
     }
@@ -55,6 +58,7 @@ public class GestionDocumentos {
         documentos.guardarRetiro(retirado);
         apoyos.descartarLosDelDocumento(
                 campanaId, id, "se retiró el documento (" + retirado.motivoRetiro() + ")", retirado.retiradoEn());
+        consultas.borrarSinApoyo(campanaId);
         return consultar(campanaId, id);
     }
 

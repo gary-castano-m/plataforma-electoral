@@ -39,6 +39,7 @@ void main() {
     await abrir(tester, BackendFalso(), '/campanas/c1/resultados?lider=marta&vista=individual');
     expect(find.textContaining('martes.pdf, hoja 4'), findsOne);
     expect(find.text('1: Venía suelto en otra hoja.'), findsOne);
+    expect(find.text('Marta: el archivo copia.pdf es idéntico al del 21/12/2026.'), findsOne);
     expect(find.text('21 dic 2026 (lunes.pdf, hoja 2, renglón 5)'), findsOne);
   });
 

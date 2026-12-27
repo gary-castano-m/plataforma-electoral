@@ -12,6 +12,7 @@ import co.plataformaelectoral.aplicacion.FiltroApoyos;
 import co.plataformaelectoral.aplicacion.HojaRepetida;
 import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.dominio.Apoyo;
+import co.plataformaelectoral.dominio.Cedula;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 
 /** Puerto de salida. Toda búsqueda pide la campaña, para que una no pueda ver los apoyos de otra. */
@@ -34,6 +35,9 @@ public interface Apoyos {
     /** El apoyo ya comparado con los demás de la campaña. */
     ApoyoConsultado consultar(UUID campanaId, UUID id);
 
+    /** Todos los confirmados de esa persona, de cualquier líder y en orden de llegada. */
+    List<ApoyoConsultado> consultarConfirmados(UUID campanaId, Cedula cedula);
+
     List<ApoyoConsultado> listar(UUID campanaId, FiltroApoyos filtro);
 
     /** Lo que entregó cada líder directamente. Quien no ha entregado nada no aparece. */
@@ -47,6 +51,9 @@ public interface Apoyos {
 
     /** De los repetidos que no les cuentan a estos líderes: a quién le cuentan, y cuántos. */
     Map<String, Long> aQuienLeCuentanLosRepetidos(UUID campanaId, Set<UUID> lideres);
+
+    /** De los que votan fuera del territorio: en qué lugar, y cuántos. */
+    Map<String, Long> dondeVotanLosDeAfuera(UUID campanaId, Set<UUID> lideres);
 
     Map<String, Long> motivosDeDescarte(UUID campanaId, Set<UUID> lideres);
 }

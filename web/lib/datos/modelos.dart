@@ -21,12 +21,15 @@ class Campana {
 
 /// Cómo quedó un registro después de compararlo con los demás. El backend la calcula; aquí solo se muestra.
 enum Situacion {
+  validado('VALIDADO'),
   sinValidar('SIN_VALIDAR'),
   repetidoPrimero('REPETIDO_PRIMERO'),
   repetidoDespues('REPETIDO_DESPUES'),
   duplicadoPropio('DUPLICADO_PROPIO'),
   porRevisar('POR_REVISAR'),
   malEscrita('MAL_ESCRITA'),
+  fueraDelCenso('FUERA_DEL_CENSO'),
+  fueraDelTerritorio('FUERA_DEL_TERRITORIO'),
   descartado('DESCARTADO'),
 
   /// Una que el backend agregó y esta versión de la web todavía no conoce.
@@ -41,6 +44,21 @@ enum Situacion {
       values.where((s) => s != desconocida && s.codigo == codigo).firstOrNull;
 
   final String codigo;
+}
+
+/// Por qué no cuenta todo lo que se entregó.
+class Explicacion {
+  const Explicacion({required this.restas, required this.archivosRepetidos});
+
+  factory Explicacion.deJson(Map<String, dynamic> json) => Explicacion(
+    restas: [for (final resta in json['restas'] as List) Resta.deJson(resta as Map<String, dynamic>)],
+    archivosRepetidos: (json['archivosRepetidos'] as List).cast<String>(),
+  );
+
+  final List<Resta> restas;
+
+  /// Una frase por cada archivo que no se leyó por ser idéntico a otro. Lo que traía no está en lo entregado.
+  final List<String> archivosRepetidos;
 }
 
 /// Por qué se restaron algunos registros. La cuenta y las frases vienen escritas del backend.
@@ -68,6 +86,8 @@ class Resta {
     'OTRO_LIDER_LO_ENTREGO_ANTES' => Situacion.repetidoDespues,
     'POR_REVISAR' => Situacion.porRevisar,
     'CEDULA_MAL_ESCRITA' => Situacion.malEscrita,
+    'FUERA_DEL_CENSO' => Situacion.fueraDelCenso,
+    'FUERA_DEL_TERRITORIO' => Situacion.fueraDelTerritorio,
     'DESCARTADO' => Situacion.descartado,
     _ => Situacion.desconocida,
   };
@@ -76,12 +96,15 @@ class Resta {
 /// Cuántos registros hay en cada situación.
 class Totales {
   const Totales({
+    this.validados = 0,
     this.sinValidar = 0,
     this.repetidosPrimero = 0,
     this.repetidosDespues = 0,
     this.duplicados = 0,
     this.porRevisar = 0,
     this.malEscritos = 0,
+    this.fueraDelCenso = 0,
+    this.fueraDelTerritorio = 0,
     this.descartados = 0,
   });
 
@@ -89,16 +112,21 @@ class Totales {
     // Si el backend es anterior a alguna situación, ese dato no viene y vale cero.
     int cantidad(String nombre) => (json[nombre] as Map<String, dynamic>?)?['cantidad'] as int? ?? 0;
     return Totales(
+      validados: cantidad('validados'),
       sinValidar: cantidad('sinValidar'),
       repetidosPrimero: cantidad('repetidosPrimero'),
       repetidosDespues: cantidad('repetidosDespues'),
       duplicados: cantidad('duplicados'),
       porRevisar: cantidad('porRevisar'),
       malEscritos: cantidad('malEscritos'),
+      fueraDelCenso: cantidad('fueraDelCenso'),
+      fueraDelTerritorio: cantidad('fueraDelTerritorio'),
       descartados: cantidad('descartados'),
     );
   }
 
+  /// Los que no se repiten y votan en el territorio de la campaña.
+  final int validados;
   final int sinValidar;
   final int repetidosPrimero;
   final int repetidosDespues;
@@ -107,21 +135,37 @@ class Totales {
 
   /// Los que en la hoja tienen un número que no puede ser una cédula.
   final int malEscritos;
+
+  /// Los que la Registraduría no encontró.
+  final int fueraDelCenso;
+
+  /// Los que votan donde el candidato no aspira.
+  final int fueraDelTerritorio;
   final int descartados;
 
   int get entregados =>
-      sinValidar + repetidosPrimero + repetidosDespues + duplicados + porRevisar + malEscritos + descartados;
+      cuentan +
+      repetidosDespues +
+      duplicados +
+      porRevisar +
+      malEscritos +
+      fueraDelCenso +
+      fueraDelTerritorio +
+      descartados;
 
   /// Una persona repetida solo cuenta en el listado de quien la entregó primero.
-  int get cuentan => sinValidar + repetidosPrimero;
+  int get cuentan => validados + sinValidar + repetidosPrimero;
 
   int de(Situacion situacion) => switch (situacion) {
+    Situacion.validado => validados,
     Situacion.sinValidar => sinValidar,
     Situacion.repetidoPrimero => repetidosPrimero,
     Situacion.repetidoDespues => repetidosDespues,
     Situacion.duplicadoPropio => duplicados,
     Situacion.porRevisar => porRevisar,
     Situacion.malEscrita => malEscritos,
+    Situacion.fueraDelCenso => fueraDelCenso,
+    Situacion.fueraDelTerritorio => fueraDelTerritorio,
     Situacion.descartado => descartados,
     Situacion.desconocida => 0,
   };
@@ -130,12 +174,15 @@ class Totales {
   double porcentaje(int cantidad) => entregados == 0 ? 0 : cantidad * 100 / entregados;
 
   Totales operator +(Totales otros) => Totales(
+    validados: validados + otros.validados,
     sinValidar: sinValidar + otros.sinValidar,
     repetidosPrimero: repetidosPrimero + otros.repetidosPrimero,
     repetidosDespues: repetidosDespues + otros.repetidosDespues,
     duplicados: duplicados + otros.duplicados,
     porRevisar: porRevisar + otros.porRevisar,
     malEscritos: malEscritos + otros.malEscritos,
+    fueraDelCenso: fueraDelCenso + otros.fueraDelCenso,
+    fueraDelTerritorio: fueraDelTerritorio + otros.fueraDelTerritorio,
     descartados: descartados + otros.descartados,
   );
 }

@@ -26,3 +26,7 @@ plataforma:
   documentos:
     # Solo para desarrollo, dentro de backend/ y fuera de Git. En la nube van a Cloud Storage.
     carpeta: ${DOCUMENTOS_CARPETA:documentos-locales}
+  validacion:
+    # El dia en que los cambios de puesto entran al censo, segun el calendario electoral de 2027.
+    # Lo consultado antes es provisional y ese dia vuelve a quedar pendiente.
+    censo-definitivo-desde: ${CENSO_DEFINITIVO_DESDE:2027-09-30}

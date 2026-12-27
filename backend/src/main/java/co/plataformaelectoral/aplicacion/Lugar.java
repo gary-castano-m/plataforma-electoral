@@ -1,5 +1,7 @@
 package co.plataformaelectoral.aplicacion;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
 import co.plataformaelectoral.dominio.Procedencia;
@@ -10,6 +12,15 @@ final class Lugar {
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private Lugar() {
+    }
+
+    /** "21/12/2026" */
+    static String dia(Instant cuando) {
+        return dia(LocalDate.ofInstant(cuando, Procedencia.COLOMBIA));
+    }
+
+    static String dia(LocalDate dia) {
+        return dia.format(DIA);
     }
 
     /** "21/12/2026 (lunes.pdf, hoja 2, renglón 5)" */

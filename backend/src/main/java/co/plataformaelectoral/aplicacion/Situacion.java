@@ -2,11 +2,14 @@ package co.plataformaelectoral.aplicacion;
 
 /** Cómo queda un apoyo al compararlo con los listados de toda la campaña. La web le pone el color. */
 public enum Situacion {
-    /**
-     * Gris: no aparece en ningún otro listado, pero falta consultarla en la Registraduría. Cuenta.
-     * El verde llega con el módulo de validación: solo para lo que no se repite y además está validado.
-     */
+    /** Verde: no aparece en ningún otro listado y vota en el territorio de la campaña. Cuenta. */
+    VALIDADO,
+    /** Gris: no aparece en ningún otro listado, pero falta consultarla en la Registraduría. Cuenta. */
     SIN_VALIDAR,
+    /** La Registraduría no la encontró: el número está equivocado o esa persona no puede votar. No cuenta. */
+    FUERA_DEL_CENSO,
+    /** Está en el censo, pero vota donde el candidato no aspira. No cuenta. */
+    FUERA_DEL_TERRITORIO,
     /** Amarillo: otro líder también la entregó, pero este fue el primero. Cuenta. */
     REPETIDO_PRIMERO,
     /** Rojo: otro líder la entregó antes. No cuenta. */
