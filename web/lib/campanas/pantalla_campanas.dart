@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../comun/estados.dart';
+import '../comun/pedir_nombre.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
@@ -23,6 +24,17 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
     _campanas = widget.api.campanas();
   });
 
+  Future<void> _crear() async {
+    final creada = await pedirNombre(
+      context,
+      titulo: 'Nueva campaña',
+      detalle: 'El cargo y el candidato, por ejemplo "Edil - Eva Gil". Así se distingue de las demás.',
+      accion: 'Crear',
+      guardar: widget.api.crearCampana,
+    );
+    if (creada != null && mounted) context.go('/campanas/${creada.id}/resultados');
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Esperar(
@@ -30,10 +42,11 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
       alReintentar: _recargar,
       construir: (context, campanas) {
         if (campanas.isEmpty) {
-          return const Aviso(
+          return Aviso(
             icono: Icons.how_to_vote_outlined,
             titulo: 'Todavía no hay campañas',
-            detalle: 'Crea la primera desde la página del backend, en http://localhost:8090.',
+            detalle: 'Cada candidato tiene la suya, y sus datos no se mezclan con los de otra.',
+            accion: FilledButton(onPressed: _crear, child: const Text('Crear la primera')),
           );
         }
         return ListView(
@@ -45,7 +58,19 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Elige una campaña', style: Theme.of(context).textTheme.headlineSmall),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 16,
+                      runSpacing: 8,
+                      children: [
+                        Text('Elige una campaña', style: Theme.of(context).textTheme.headlineSmall),
+                        OutlinedButton.icon(
+                          onPressed: _crear,
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Nueva campaña'),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 16),
                     Material(
                       color: Colores.papel,

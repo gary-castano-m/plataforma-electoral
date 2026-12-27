@@ -9,6 +9,7 @@ import '../comun/situaciones.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
+import 'acciones.dart';
 import 'arbol.dart';
 import 'listado.dart';
 import 'resumen.dart';
@@ -40,21 +41,31 @@ class PantallaResultados extends StatelessWidget {
 
       final Widget cuerpo;
       if (estructura.porId.isEmpty) {
-        cuerpo = const Aviso(
+        cuerpo = Aviso(
           icono: Icons.group_outlined,
           titulo: 'Esta campaña todavía no tiene líderes',
-          detalle: 'Cuando se registre el primero, aquí se verán sus resultados.',
+          detalle: 'Agrega el primero para poder subir lo que entregue.',
+          accion: campana.recibeCambios
+              ? Acciones(
+                  api: api,
+                  campanaId: campanaId,
+                  estructura: estructura,
+                  seleccion: const Seleccion.campana(),
+                  alCambiar: actualizar,
+                )
+              : null,
         );
       } else {
         final detalle = _Detalle(
           // Al cambiar de líder o actualizar empieza de cero: arriba y en la primera página.
           key: ValueKey((seleccion, version)),
           api: api,
-          campanaId: campanaId,
+          campana: campana,
           estructura: estructura,
           seleccion: seleccion,
           situacion: situacion,
           alElegir: elegir,
+          alCambiar: actualizar,
         );
         cuerpo = LayoutBuilder(
           builder: (context, medidas) {
@@ -91,20 +102,24 @@ class PantallaResultados extends StatelessWidget {
 class _Detalle extends StatefulWidget {
   const _Detalle({
     required this.api,
-    required this.campanaId,
+    required this.campana,
     required this.estructura,
     required this.seleccion,
     required this.situacion,
     required this.alElegir,
+    required this.alCambiar,
     super.key,
   });
 
   final Api api;
-  final String campanaId;
+  final Campana campana;
   final Estructura estructura;
   final Seleccion seleccion;
   final Situacion? situacion;
   final ValueChanged<Seleccion> alElegir;
+  final VoidCallback alCambiar;
+
+  String get campanaId => campana.id;
 
   @override
   State<_Detalle> createState() => _DetalleState();
@@ -114,13 +129,13 @@ class _DetalleState extends State<_Detalle> {
   final _tituloDelListado = GlobalKey();
 
   /// Se pide una vez por selección: filtrar el listado no cambia los motivos.
-  late Future<List<Resta>> _restas = _pedirRestas();
+  late Future<Explicacion> _explicacion = _pedirExplicacion();
 
-  Future<List<Resta>> _pedirRestas() async {
-    final totales = widget.seleccion.totales(widget.estructura);
-    // Si todo cuenta no hay nada que explicar.
-    if (totales == null || totales.entregados == totales.cuentan) return const [];
-    return widget.api.restas(widget.campanaId, widget.seleccion.filtro());
+  Future<Explicacion> _pedirExplicacion() async {
+    if (widget.seleccion.totales(widget.estructura) == null) {
+      return const Explicacion(restas: [], archivosRepetidos: []);
+    }
+    return widget.api.explicacion(widget.campanaId, widget.seleccion.filtro());
   }
 
   void _filtrar(Situacion? situacion) {
@@ -193,14 +208,24 @@ class _DetalleState extends State<_Detalle> {
                 const SizedBox(height: 16),
                 _CambioDeVista(lider: lider, vista: seleccion.vista, alElegir: alElegir),
               ],
+              if (widget.campana.recibeCambios) ...[
+                const SizedBox(height: 16),
+                Acciones(
+                  api: api,
+                  campanaId: campanaId,
+                  estructura: estructura,
+                  seleccion: seleccion,
+                  alCambiar: widget.alCambiar,
+                ),
+              ],
               const SizedBox(height: 20),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
                 child: Resumen(
                   totales: totales,
-                  restas: _restas,
+                  explicacion: _explicacion,
                   alReintentar: () => setState(() {
-                    _restas = _pedirRestas();
+                    _explicacion = _pedirExplicacion();
                   }),
                   elegida: situacion,
                   // Tocar otra vez la misma quita el filtro.
