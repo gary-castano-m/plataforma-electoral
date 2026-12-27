@@ -12,6 +12,7 @@ import co.plataformaelectoral.dominio.Territorio;
  *
  * <p>Es solo para quien administra la plataforma. Mostrársela a una campaña le revelaría datos de su rival.
  *
+ * @param motivo          por qué parece el mismo líder; {@code null} en {@code PERSONAS_EN_COMUN}
  * @param eleccion        {@code null} si a alguna le falta decir a qué cargo aspira: entonces puede que no compitan
  * @param faltaCargo      los nombres de las campañas que no lo han dicho
  * @param personasEnComun cuántas cédulas entregaron los dos
@@ -19,14 +20,14 @@ import co.plataformaelectoral.dominio.Territorio;
  * @param nota            lo que se anotó al atenderla, aunque después haya vuelto a salir
  */
 public record AlertaEntreRivales(
-        Tipo tipo, Territorio eleccion, List<String> faltaCargo, Aparicion una, Aparicion otra, long personasEnComun, boolean atendida,
-        String nota, Instant atendidaEn) {
+        Tipo tipo, Parecido motivo, Territorio eleccion, List<String> faltaCargo, Aparicion una, Aparicion otra,
+        long personasEnComun, boolean atendida, String nota, Instant atendidaEn) {
 
     /** Del más grave al menos grave: en ese orden se muestran. */
     public enum Tipo {
-        /** Tiene la misma cédula en las dos campañas. */
+        /** Tiene el mismo código o la misma cédula en las dos campañas. */
         MISMO_LIDER,
-        /** Solo coincide el nombre: a alguno le falta la cédula. */
+        /** Se parecen, y nadie ha dicho si son la misma persona. */
         POSIBLE_MISMO_LIDER,
         /** Son dos líderes distintos, pero entregaron a la misma gente. */
         PERSONAS_EN_COMUN
@@ -51,7 +52,7 @@ public record AlertaEntreRivales(
         return switch (tipo) {
             case MISMO_LIDER -> enLasDos + repetidas;
             case POSIBLE_MISMO_LIDER -> "Posible: " + enLasDos + repetidas
-                    + " Solo coincide el nombre; para confirmarlo, anota la cédula del líder en las dos.";
+                    + " " + motivo.explicacion(una.nombre(), otra.nombre()) + " Di si es la misma persona.";
             case PERSONAS_EN_COMUN -> una.conCampana() + " y " + otra.conCampana() + " entregaron " + personas()
                     + " a dos campañas" + paraQue() + ".";
         } + sinCargo();

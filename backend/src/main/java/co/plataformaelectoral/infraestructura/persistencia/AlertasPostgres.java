@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 
 import co.plataformaelectoral.aplicacion.AlertaEntreRivales;
 import co.plataformaelectoral.aplicacion.AlertaEntreRivales.Aparicion;
+import co.plataformaelectoral.aplicacion.Parecido;
 import co.plataformaelectoral.aplicacion.PersonaEnComun;
 import co.plataformaelectoral.aplicacion.puertos.Alertas;
 
@@ -92,6 +93,7 @@ class AlertasPostgres implements Alertas {
         }
         return new AlertaEntreRivales(
                 AlertaEntreRivales.Tipo.valueOf(fila.getString("tipo")),
+                fila.getString("motivo") == null ? null : Parecido.valueOf(fila.getString("motivo")),
                 faltaCargo.isEmpty() ? CampanasPostgres.leerTerritorio(fila) : null,
                 faltaCargo,
                 new Aparicion(

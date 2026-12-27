@@ -41,10 +41,10 @@ public class GestionDocumentos {
     }
 
     public DocumentoConsultado recibir(
-            UUID campanaId, UUID liderId, String nombre, byte[] contenido, LocalDate entregadoEl) {
+            UUID campanaId, UUID liderId, String nombre, byte[] contenido, LocalDate entregadoEl, String recibidoPor) {
         campanas.exigirActiva(campanaId);
         Lider lider = lideres.buscar(campanaId, liderId);
-        Documento documento = Documento.nuevo(lider, nombre, contenido, entregadoEl, reloj.instant());
+        Documento documento = Documento.nuevo(lider, nombre, contenido, entregadoEl, recibidoPor, reloj.instant());
         documentos.guardar(documento);
         // Va de último: si falla, la ficha tampoco queda, y no hay documentos anotados sin su archivo.
         almacen.guardar(campanaId, documento.huella(), contenido);

@@ -105,6 +105,12 @@ public class GestionLecturas {
             if (!encontrados.isEmpty()) {
                 porNombre.put(nombre, encontrados.getFirst());
             } else if (crear) {
+                List<LiderEncontrado> parecidos = lideres.parecidos(documento.campanaId(), null, null, renglon.sublider());
+                if (!parecidos.isEmpty()) {
+                    throw ReglaIncumplida.conflicto("Puede que " + renglon.sublider().strip() + " ya esté inscrito: "
+                            + GestionLideres.quienes(parecidos) + ". Si es la misma persona, usa el que ya está; si es "
+                            + "otra, créala primero como sublíder de " + dueno.nombre() + " y vuelve a enviar la lectura.");
+                }
                 Lider nuevo = lideres.crear(documento.campanaId(), renglon.sublider(), dueno.id());
                 porNombre.put(nombre, nuevo);
                 creados.add(nuevo.nombre());

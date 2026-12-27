@@ -11,6 +11,7 @@ import java.util.UUID;
  * La ficha de un archivo que entregó un líder. El contenido se guarda aparte, en el almacén.
  *
  * @param entregadoEl  el día en que el líder lo entregó, que puede ser anterior al día en que se sube
+ * @param recibidoPor quién lo recibió de manos del líder; {@code null} si no se sabe
  * @param huella       SHA-256 del contenido: si dos archivos tienen la misma, son idénticos
  * @param leidoEn      cuándo se guardaron sus registros; {@code null} si falta leerlo
  * @param retiradoEn   {@code null} si sigue vigente
@@ -21,6 +22,7 @@ public record Documento(
         UUID campanaId,
         UUID liderId,
         LocalDate entregadoEl,
+        String recibidoPor,
         String nombre,
         TipoDocumento tipo,
         long tamano,
@@ -34,7 +36,8 @@ public record Documento(
     public static final int TAMANO_MAXIMO = 30 * 1024 * 1024;
 
     /** @param entregadoEl {@code null} si se entregó hoy */
-    public static Documento nuevo(Lider lider, String nombre, byte[] contenido, LocalDate entregadoEl, Instant ahora) {
+    public static Documento nuevo(
+            Lider lider, String nombre, byte[] contenido, LocalDate entregadoEl, String recibidoPor, Instant ahora) {
         LocalDate hoy = LocalDate.ofInstant(ahora, Procedencia.COLOMBIA);
         String limpio = Textos.nombreObligatorio(nombre, "del archivo");
         if (contenido.length == 0) {
@@ -45,8 +48,8 @@ public record Documento(
         }
         LocalDate fecha = Procedencia.de(entregadoEl, limpio, null, null, hoy).entregadoEl();
         return new Documento(
-                UUID.randomUUID(), lider.campanaId(), lider.id(), fecha, limpio, TipoDocumento.de(limpio, contenido),
-                contenido.length, huella(contenido), ahora, null, null, null);
+                UUID.randomUUID(), lider.campanaId(), lider.id(), fecha, Textos.opcional(recibidoPor), limpio,
+                TipoDocumento.de(limpio, contenido), contenido.length, huella(contenido), ahora, null, null, null);
     }
 
     /** Solo se lee una vez: si no, sus registros quedarían dobles. */
@@ -58,7 +61,7 @@ public record Documento(
             throw ReglaIncumplida.conflicto("Este documento ya se leyó.");
         }
         return new Documento(
-                id, campanaId, liderId, entregadoEl, nombre, tipo, tamano, huella, creadoEn, ahora, null, null);
+                id, campanaId, liderId, entregadoEl, recibidoPor, nombre, tipo, tamano, huella, creadoEn, ahora, null, null);
     }
 
     /** Se subió por error. La ficha queda, con el motivo: nada desaparece sin explicación. */
@@ -71,7 +74,7 @@ public record Documento(
             throw ReglaIncumplida.datoInvalido("Escribe por qué se retira el documento.");
         }
         return new Documento(
-                id, campanaId, liderId, entregadoEl, nombre, tipo, tamano, huella, creadoEn, leidoEn, ahora, limpio);
+                id, campanaId, liderId, entregadoEl, recibidoPor, nombre, tipo, tamano, huella, creadoEn, leidoEn, ahora, limpio);
     }
 
     private static String huella(byte[] contenido) {

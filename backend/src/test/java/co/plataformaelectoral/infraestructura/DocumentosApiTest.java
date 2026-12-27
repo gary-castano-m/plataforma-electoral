@@ -279,6 +279,31 @@ class DocumentosApiTest {
                 .hasStatus(404);
     }
 
+    @Test
+    void siElSubliderDeLaHojaSePareceAUnoInscritoNoLoCreaYPregunta() throws Exception {
+        crearLider("Sara Milena Prueba");
+        String documento = leer(subir(marta, "a.pdf", "%PDF-l8", null), "$.id");
+        String renglon = renglon("LISTO", "1900000101", "Ana Prueba", "Sara Prueba", 1);
+
+        MvcTestResult lectura = registrarLectura(documento, true, renglon);
+        assertThat(lectura).hasStatus(409);
+        assertThat(cuerpo(lectura)).contains("Sara Milena Prueba (L-");
+
+        // Era otra: se crea a propósito, y la misma lectura ya entra.
+        enviar("/lideres", "{\"nombre\":\"Sara Prueba\",\"liderPadreId\":\"" + marta + "\",\"esOtraPersona\":true}");
+        assertThat(registrarLectura(documento, true, renglon)).hasStatus(201);
+    }
+
+    @Test
+    void guardaQuienRecibioElListado() throws Exception {
+        MvcTestResult subido = http.post().uri(ruta("/lideres/" + marta + "/documentos"), campana)
+                .queryParam("nombre", "a.pdf").queryParam("recibidoPor", " Asistente  de Prueba ")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM).content("%PDF-r1").exchange();
+
+        assertThat(leer(subido, "$.recibidoPor")).isEqualTo("Asistente de Prueba");
+        assertThat(cuerpo(ver("/lideres/directorio?nombre=marta"))).contains("Ha entregado 1 documento; el último, el ");
+    }
+
     private static String renglon(String resultado, String cedula, String nombre, String sublider, int renglon) {
         return """
                 {"resultado":"%s","cedula":"%s","nombre":"%s","sublider":%s,"hoja":1,"renglon":%d,\

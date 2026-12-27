@@ -17,7 +17,7 @@ class ApoyoTest {
     private static final Instant AHORA = Instant.parse("2027-01-15T15:00:00Z");
     private static final Procedencia HOY = Procedencia.de(null, null, null, null, LocalDate.of(2027, 1, 15));
     private static final Instant DESPUES = AHORA.plusSeconds(60);
-    private final Lider lider = Lider.nuevo(UUID.randomUUID(), "Marta Prueba", AHORA);
+    private final Lider lider = Lider.nuevo(UUID.randomUUID(), "Marta Prueba", new CodigoLider(1), AHORA);
 
     @ParameterizedTest
     @EnumSource(names = {"DIGITACION", "ARCHIVO"})

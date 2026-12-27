@@ -45,14 +45,14 @@ import jakarta.validation.constraints.Size;
 class DocumentosController {
 
     record DocumentoRespuesta(
-            UUID id, UUID liderId, String entregadoPor, LocalDate entregadoEl, String nombre, long tamano,
-            Instant subidoEn, DocumentoConsultado.Estado estado, String explicacion) {
+            UUID id, UUID liderId, String entregadoPor, LocalDate entregadoEl, String recibidoPor, String nombre,
+            long tamano, Instant subidoEn, DocumentoConsultado.Estado estado, String explicacion) {
 
         static DocumentoRespuesta de(DocumentoConsultado consultado) {
             Documento d = consultado.documento();
             return new DocumentoRespuesta(
-                    d.id(), d.liderId(), consultado.entregadoPor(), d.entregadoEl(), d.nombre(), d.tamano(),
-                    d.creadoEn(), consultado.estado(), consultado.explicacion());
+                    d.id(), d.liderId(), consultado.entregadoPor(), d.entregadoEl(), d.recibidoPor(), d.nombre(),
+                    d.tamano(), d.creadoEn(), consultado.estado(), consultado.explicacion());
         }
     }
 
@@ -107,10 +107,12 @@ class DocumentosController {
             @Parameter(example = "hoja-1.pdf") @RequestParam String nombre,
             @Parameter(description = "El día en que lo entregó el líder. Si falta, hoy")
             @RequestParam(required = false) LocalDate entregadoEl,
+            @Parameter(description = "Quién recibió el listado de manos del líder")
+            @RequestParam(required = false) @Size(max = 200) String recibidoPor,
             InputStream cuerpo) throws IOException {
         // Se lee un byte más del máximo: alcanza para saber que se pasó, sin cargar en memoria un archivo enorme.
         byte[] contenido = cuerpo.readNBytes(Documento.TAMANO_MAXIMO + 1);
-        return DocumentoRespuesta.de(documentos.recibir(campanaId, liderId, nombre, contenido, entregadoEl));
+        return DocumentoRespuesta.de(documentos.recibir(campanaId, liderId, nombre, contenido, entregadoEl, recibidoPor));
     }
 
     @GetMapping("/documentos")
