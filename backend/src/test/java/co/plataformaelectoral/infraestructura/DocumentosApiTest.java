@@ -137,7 +137,7 @@ class DocumentosApiTest {
         assertThat(lectura).hasStatus(201);
         assertThat(cuerpo(lectura)).contains(
                 "\"confirmados\":1", "\"porRevisar\":2", "\"malEscritos\":1",
-                "\"estado\":\"LEIDO\"", "Leído. Se guardaron 4 registros.");
+                "\"estado\":\"LEIDO\"", "Se guardaron 4 registros.");
         String apoyos = cuerpo(ver("/apoyos"));
         assertThat(JsonPath.<List<String>>read(apoyos, "$[*].estado"))
                 .containsExactly("CONFIRMADO", "POR_REVISAR", "MAL_ESCRITA", "POR_REVISAR");

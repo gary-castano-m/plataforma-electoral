@@ -35,6 +35,7 @@ GoRouter crearRutas(Api api, String inicial) => GoRouter(
         api: api,
         campanaId: estado.pathParameters['campanaId']!,
         seleccion: Seleccion.deParametros(estado.uri.queryParameters),
+        malEscritas: Situacion.deParametro(estado.uri.queryParameters['situacion']) == Situacion.malEscrita,
       ),
     ),
     GoRoute(

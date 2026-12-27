@@ -5,6 +5,7 @@ import '../comun/pedir_motivo.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
+import 'hoja.dart';
 
 /// Un registro dudoso: arriba lo que se leyó, abajo lo que es correcto según la persona que revisa.
 class FormularioRevision extends StatefulWidget {
@@ -12,6 +13,7 @@ class FormularioRevision extends StatefulWidget {
     required this.api,
     required this.campana,
     required this.apoyo,
+    required this.hoja,
     required this.alResolver,
     super.key,
   });
@@ -19,6 +21,9 @@ class FormularioRevision extends StatefulWidget {
   final Api api;
   final Campana campana;
   final Apoyo apoyo;
+
+  /// Para abrirla aparte. `null` si no hay documento o si ya se ve al lado.
+  final Hoja? hoja;
   final VoidCallback alResolver;
 
   @override
@@ -26,7 +31,9 @@ class FormularioRevision extends StatefulWidget {
 }
 
 class _FormularioRevisionState extends State<FormularioRevision> {
-  late final _cedula = TextEditingController(text: widget.apoyo.cedula ?? widget.apoyo.cedulaLeida);
+  late final _cedula = TextEditingController(
+    text: widget.apoyo.cedulaMalEscrita ?? widget.apoyo.cedula ?? widget.apoyo.cedulaLeida,
+  );
   late final _nombre = TextEditingController(text: widget.apoyo.nombre ?? widget.apoyo.nombreLeido);
   late final _celular = TextEditingController(text: widget.apoyo.celular);
   late final _puesto = TextEditingController(text: widget.apoyo.puestoReportado);
@@ -80,6 +87,11 @@ class _FormularioRevisionState extends State<FormularioRevision> {
     return 'Confirmado: ${confirmado.nombre}. ${confirmado.advertencia ?? ''}';
   });
 
+  void _marcarMalEscrita() => _enviar(() async {
+    final marcado = await widget.api.marcarMalEscrita(widget.campana.id, widget.apoyo.id, cedula: _cedula.text);
+    return marcado.advertencia ?? 'Guardada como mal escrita.';
+  });
+
   Future<void> _descartar() async {
     final motivo = await pedirMotivo(
       context,
@@ -101,6 +113,7 @@ class _FormularioRevisionState extends State<FormularioRevision> {
     final apoyo = widget.apoyo;
     final recibeCambios = widget.campana.recibeCambios;
     final puede = recibeCambios && !_enviando;
+    final malEscrita = apoyo.situacion == Situacion.malEscrita;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Align(
@@ -116,6 +129,18 @@ class _FormularioRevisionState extends State<FormularioRevision> {
                 'Entregado por ${apoyo.entregadoPor} el ${lugar(apoyo.procedencia)}. Llegó por ${apoyo.origen.nombre.toLowerCase()}.',
                 style: textos.bodySmall,
               ),
+              if (widget.hoja case final hoja?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: hoja.abrirAparte,
+                      icon: Icon(hoja.seVeEnElNavegador ? Icons.open_in_new : Icons.download_outlined, size: 18),
+                      label: Text(hoja.seVeEnElNavegador ? 'Ver la hoja' : 'Descargar el documento'),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 20),
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -140,7 +165,10 @@ class _FormularioRevisionState extends State<FormularioRevision> {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Lo correcto, según la hoja', style: textos.titleSmall),
+              Text(
+                malEscrita ? 'El número correcto, según el líder' : 'Lo correcto, según la hoja',
+                style: textos.titleSmall,
+              ),
               const SizedBox(height: 12),
               ListenableBuilder(
                 listenable: _cedula,
@@ -179,9 +207,23 @@ class _FormularioRevisionState extends State<FormularioRevision> {
                 runSpacing: 12,
                 children: [
                   FilledButton(onPressed: puede ? _confirmar : null, child: const Text('Confirmar')),
+                  if (!malEscrita)
+                    OutlinedButton(
+                      onPressed: puede ? _marcarMalEscrita : null,
+                      child: const Text('Así está escrita en la hoja'),
+                    ),
                   OutlinedButton(onPressed: puede ? _descartar : null, child: const Text('Descartar')),
                 ],
               ),
+              if (!malEscrita)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Si el líder escribió mal el número, no lo adivines: escríbelo tal como está y toca '
+                    '"Así está escrita en la hoja". No cuenta hasta que él dé el correcto.',
+                    style: textos.bodySmall,
+                  ),
+                ),
             ],
           ),
         ),
@@ -198,10 +240,14 @@ class _FormularioRevisionState extends State<FormularioRevision> {
 
   static int _digitos(String texto) => RegExp(r'\d').allMatches(texto).length;
 
-  static String _motivo(Apoyo apoyo) => switch ((apoyo.cedula, apoyo.nombre)) {
-    (null, null) => 'No se pudo leer ni la cédula ni el nombre',
-    (null, _) => 'Lo que se leyó no tiene forma de cédula',
-    (_, null) => 'No se pudo leer el nombre',
-    _ => 'Compara cada dígito con la hoja',
-  };
+  static String _motivo(Apoyo apoyo) {
+    if (apoyo.cedulaMalEscrita != null) return 'La cédula está mal escrita en la hoja';
+    if (apoyo.motivoRevision case final motivo?) return motivo[0].toUpperCase() + motivo.substring(1);
+    return switch ((apoyo.cedula, apoyo.nombre)) {
+      (null, null) => 'No se pudo leer ni la cédula ni el nombre',
+      (null, _) => 'Lo que se leyó no tiene forma de cédula',
+      (_, null) => 'No se pudo leer el nombre',
+      _ => 'Compara cada dígito con la hoja',
+    };
+  }
 }

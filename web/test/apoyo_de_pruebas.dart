@@ -30,6 +30,11 @@ class BackendFalso {
     apoyo('p2', 'Sara', cedula: '1900000602', nombre: 'Nora Prueba', situacion: 'POR_REVISAR'),
   ];
 
+  final malEscritos = [
+    apoyo('m1', 'Sara', cedulaLeida: '190000050', nombre: 'Eva Prueba', situacion: 'MAL_ESCRITA')
+      ..['cedulaMalEscrita'] = '190000050',
+  ];
+
   Api get api => Api(cliente: MockClient(_responder), base: Uri.parse('http://prueba/'));
 
   Iterable<http.Request> pedidosA(String final_) => pedidos.where((p) => p.url.path.endsWith(final_));
@@ -74,7 +79,7 @@ class BackendFalso {
         'resumen': '',
       });
     }
-    final deSara = totales(sinValidar: 12, porRevisar: pendientes.length);
+    final deSara = totales(sinValidar: 12, porRevisar: pendientes.length, malEscritos: malEscritos.length);
     if (ruta.endsWith('/grupos/resumen')) {
       return _json([
         {
@@ -107,6 +112,7 @@ class BackendFalso {
     }
     if (ruta.endsWith('/apoyos')) {
       if (pedido.url.queryParameters['estado'] == 'POR_REVISAR') return _json(pendientes);
+      if (pedido.url.queryParameters['estado'] == 'MAL_ESCRITA') return _json(malEscritos);
       return _json([
         apoyo(
           'a1',
@@ -143,8 +149,12 @@ class BackendFalso {
     }
     if (rechazo case final motivo?) return _json({'status': 400, 'detail': motivo}, 400);
     final id = pedido.url.pathSegments[4];
-    final resuelto = pendientes.firstWhere((p) => p['id'] == id);
+    final resuelto = [...pendientes, ...malEscritos].firstWhere((p) => p['id'] == id);
     pendientes.remove(resuelto);
+    malEscritos.remove(resuelto);
+    if (ruta.endsWith('/mal-escrita')) {
+      return _json({...resuelto, 'situacion': 'MAL_ESCRITA', 'advertencia': 'No cuenta: la cédula está mal escrita.'});
+    }
     return _json({...resuelto, 'situacion': 'SIN_VALIDAR', 'advertencia': 'No se repite.'});
   }
 
@@ -158,6 +168,7 @@ Map<String, dynamic> totales({
   int repetidosDespues = 0,
   int duplicados = 0,
   int porRevisar = 0,
+  int malEscritos = 0,
 }) => {
   for (final (nombre, cantidad) in [
     ('sinValidar', sinValidar),
@@ -165,6 +176,7 @@ Map<String, dynamic> totales({
     ('repetidosDespues', repetidosDespues),
     ('duplicados', duplicados),
     ('porRevisar', porRevisar),
+    ('malEscritos', malEscritos),
     ('descartados', 0),
   ])
     nombre: {'cantidad': cantidad, 'porcentaje': 0},
@@ -178,6 +190,9 @@ Map<String, dynamic> apoyo(
   String? cedula,
   String? cedulaLeida,
   String? advertencia,
+  String? documentoId,
+  String? motivoRevision,
+  String archivo = 'lunes.pdf',
 }) => {
   'id': id,
   'entregadoPor': entregadoPor,
@@ -188,7 +203,10 @@ Map<String, dynamic> apoyo(
   'cedulaLeida': cedulaLeida ?? cedula ?? '',
   'nombreLeido': nombre,
   'origen': 'FOTO',
-  'procedencia': {'entregadoEl': '2026-12-21', 'archivo': 'lunes.pdf', 'hoja': 2, 'renglon': 5},
+  'documentoId': documentoId,
+  'motivoRevision': motivoRevision,
+  'cedulaMalEscrita': null,
+  'procedencia': {'entregadoEl': '2026-12-21', 'archivo': archivo, 'hoja': 2, 'renglon': 5},
   'situacion': situacion,
   'advertencia': advertencia,
 };

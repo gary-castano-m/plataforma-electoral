@@ -10,8 +10,8 @@ void main() {
     await abrir(tester, BackendFalso(), '/');
     await tester.tap(find.text('Campaña A'));
     await tester.pumpAndSettle();
-    // 20 + 2 del grupo y 5 de Julio, de 34 entregados.
-    expect(find.text('cuentan de 34 entregados (79,4 %)'), findsOne);
+    // 20 + 2 del grupo y 5 de Julio, de 35 entregados.
+    expect(find.text('cuentan de 35 entregados (77,1 %)'), findsOne);
   });
 
   testWidgets('en Individual solo se ve lo propio y en Grupal también su gente', (tester) async {

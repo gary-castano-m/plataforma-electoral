@@ -207,14 +207,26 @@ class _DetalleState extends State<_Detalle> {
                   alElegir: (tocada) => _filtrar(tocada == situacion ? null : tocada),
                 ),
               ),
-              if (totales.porRevisar > 0) ...[
+              if (totales.porRevisar + totales.malEscritos > 0) ...[
                 const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton(
-                    onPressed: () => context.go(seleccion.ruta(campanaId, 'revision')),
-                    child: Text('Revisar ${contar(totales.porRevisar, 'pendiente', 'pendientes')}'),
-                  ),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    if (totales.porRevisar > 0)
+                      FilledButton(
+                        onPressed: () => context.go(seleccion.ruta(campanaId, 'revision')),
+                        child: Text('Revisar ${contar(totales.porRevisar, 'pendiente', 'pendientes')}'),
+                      ),
+                    if (totales.malEscritos > 0)
+                      OutlinedButton(
+                        onPressed: () =>
+                            context.go(seleccion.ruta(campanaId, 'revision', situacion: Situacion.malEscrita)),
+                        child: Text(
+                          'Corregir ${contar(totales.malEscritos, 'cédula mal escrita', 'cédulas mal escritas')}',
+                        ),
+                      ),
+                  ],
                 ),
               ],
               if (totales.entregados > 0) ...[

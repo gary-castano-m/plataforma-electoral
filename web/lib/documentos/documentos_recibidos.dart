@@ -57,7 +57,10 @@ class _DocumentosRecibidosState extends State<DocumentosRecibidos> {
     final motivo = await pedirMotivo(
       context,
       titulo: '¿Retirar ${documento.nombre}?',
-      consecuencia: 'No se leerán sus registros. En la lista queda como retirado, con el motivo.',
+      consecuencia: documento.estado == EstadoDocumento.leido
+          ? 'Todos los registros que salieron de este documento dejarán de contar, y cada uno dirá por qué. '
+                'No se puede deshacer.'
+          : 'No se leerán sus registros. En la lista queda como retirado, con el motivo.',
       ejemplo: 'Era de otro líder',
       accion: 'Retirar',
     );
@@ -117,6 +120,7 @@ class _DocumentosRecibidosState extends State<DocumentosRecibidos> {
     final textos = Theme.of(context).textTheme;
     final (icono, estado) = switch (documento.estado) {
       EstadoDocumento.porLeer => (Icons.schedule, 'Por leer'),
+      EstadoDocumento.leido => (Icons.task_alt, 'Leído'),
       EstadoDocumento.repetido => (Icons.copy_all_outlined, 'Repetido'),
       EstadoDocumento.retirado => (Icons.delete_outline, 'Retirado'),
       EstadoDocumento.desconocido => (Icons.help_outline, 'Otro estado'),

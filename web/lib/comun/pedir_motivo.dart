@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 /// Nada se quita sin explicación: hay que decir por qué. Devuelve `null` si la persona cancela.
 Future<String?> pedirMotivo(
@@ -9,7 +10,12 @@ Future<String?> pedirMotivo(
   required String accion,
 }) => showDialog<String>(
   context: context,
-  builder: (_) => _PedirMotivo(titulo: titulo, consecuencia: consecuencia, ejemplo: ejemplo, accion: accion),
+  // En la revisión el cuadro puede quedar encima de la hoja, que se quedaría con los clics.
+  builder: (_) => Center(
+    child: PointerInterceptor(
+      child: _PedirMotivo(titulo: titulo, consecuencia: consecuencia, ejemplo: ejemplo, accion: accion),
+    ),
+  ),
 );
 
 class _PedirMotivo extends StatefulWidget {
