@@ -23,7 +23,7 @@ class Listado extends StatefulWidget {
   final FiltroApoyos filtro;
   final int total;
 
-  /// En la vista individual sobra: todos los entregó la misma persona.
+  /// En la vista individual sobra el nombre: todos los entregó la misma persona.
   final bool mostrarQuienEntrego;
 
   @override
@@ -75,14 +75,14 @@ class _Columnas extends StatelessWidget {
   const _Columnas({
     required this.cedula,
     required this.persona,
-    required this.quien,
+    required this.entrega,
     required this.situacion,
     required this.vertical,
   });
 
   final Widget cedula;
   final Widget persona;
-  final Widget? quien;
+  final Widget entrega;
   final Widget situacion;
   final double vertical;
 
@@ -95,7 +95,7 @@ class _Columnas extends StatelessWidget {
       children: [
         SizedBox(width: 128, child: cedula),
         Expanded(flex: 4, child: persona),
-        if (quien != null) Expanded(flex: 3, child: quien!),
+        Expanded(flex: 4, child: entrega),
         Expanded(flex: 6, child: situacion),
       ],
     ),
@@ -114,7 +114,7 @@ class _Encabezado extends StatelessWidget {
       vertical: 8,
       cedula: Text('Cédula', style: estilo),
       persona: Text('Persona', style: estilo),
-      quien: mostrarQuienEntrego ? Text('Entregado por', style: estilo) : null,
+      entrega: Text(mostrarQuienEntrego ? 'Entregado por' : 'Entregado el', style: estilo),
       situacion: Text('Situación', style: estilo),
     );
   }
@@ -131,7 +131,7 @@ class _Fila extends StatelessWidget {
     vertical: 10,
     cedula: _Cedula(apoyo),
     persona: _Persona(apoyo),
-    quien: mostrarQuienEntrego ? Text(apoyo.entregadoPor) : null,
+    entrega: _Entrega(apoyo, mostrarQuien: mostrarQuienEntrego),
     situacion: _Explicacion(apoyo),
   );
 }
@@ -151,7 +151,10 @@ class _Tarjeta extends StatelessWidget {
       children: [
         _Persona(apoyo),
         _Cedula(apoyo),
-        if (mostrarQuienEntrego) Text('Lo entregó ${apoyo.entregadoPor}', style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          'Entregado ${mostrarQuienEntrego ? 'por ${apoyo.entregadoPor} ' : ''}el ${lugar(apoyo.procedencia)}',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         _Explicacion(apoyo),
       ],
     ),
@@ -191,6 +194,22 @@ class _Persona extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Entrega extends StatelessWidget {
+  const _Entrega(this.apoyo, {required this.mostrarQuien});
+
+  final Apoyo apoyo;
+  final bool mostrarQuien;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (mostrarQuien) Text(apoyo.entregadoPor),
+      Text(lugar(apoyo.procedencia), style: Theme.of(context).textTheme.bodySmall),
+    ],
+  );
 }
 
 class _Explicacion extends StatelessWidget {

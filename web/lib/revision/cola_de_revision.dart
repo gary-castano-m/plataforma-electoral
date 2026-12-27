@@ -35,7 +35,8 @@ class _ColaDeRevisionState extends State<ColaDeRevision> {
   final _resueltos = <String>{};
   String? _elegido;
 
-  Future<List<Apoyo>> _pedir() => widget.api.apoyos(widget.campana.id, widget.seleccion.filtro(soloPorRevisar: true));
+  Future<List<Apoyo>> _pedir() =>
+      widget.api.apoyos(widget.campana.id, widget.seleccion.filtro(situacion: Situacion.porRevisar));
 
   void _alResolver(Apoyo resuelto, List<Apoyo> quedaban) {
     final posicion = quedaban.indexWhere((a) => a.id == resuelto.id);

@@ -17,18 +17,24 @@ class ErrorDeApi implements Exception {
 
 /// De quién se quieren ver los registros. Sin líder ni grupo, son los de toda la campaña.
 class FiltroApoyos {
-  const FiltroApoyos({this.liderId, this.conSublideres = false, this.grupoId, this.soloPorRevisar = false});
+  const FiltroApoyos({this.liderId, this.conSublideres = false, this.grupoId, this.situacion});
 
   final String? liderId;
   final bool conSublideres;
   final String? grupoId;
-  final bool soloPorRevisar;
+
+  /// `null` para todas.
+  final Situacion? situacion;
 
   Map<String, String> get parametros => {
     'liderId': ?liderId,
     if (conSublideres) 'conSublideres': 'true',
     'grupoId': ?grupoId,
-    if (soloPorRevisar) 'estado': 'POR_REVISAR',
+    // Estas dos no dependen de comparar con los demás registros. Pedirlas por estado es mucho más rápido.
+    if (situacion case Situacion.porRevisar || Situacion.descartado)
+      'estado': situacion!.codigo
+    else
+      'situacion': ?situacion?.codigo,
   };
 }
 
@@ -65,6 +71,12 @@ class Api {
       parametros: {...filtro.parametros, 'pagina': '$pagina', 'tamano': '$registrosPorPagina'},
     );
     return _lista(respuesta).map(Apoyo.deJson).toList();
+  }
+
+  /// Por qué no cuenta todo lo entregado. Con cientos de miles de registros puede tardar unos segundos.
+  Future<List<Resta>> restas(String campanaId, FiltroApoyos filtro) async {
+    final respuesta = await _pedir('GET', '/api/campanas/$campanaId/explicacion', parametros: filtro.parametros);
+    return _lista((respuesta as Map<String, dynamic>)['restas']).map(Resta.deJson).toList();
   }
 
   Future<Apoyo> confirmar(

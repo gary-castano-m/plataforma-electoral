@@ -113,7 +113,7 @@ class _FormularioRevisionState extends State<FormularioRevision> {
               Text(_motivo(apoyo), style: textos.titleMedium),
               const SizedBox(height: 4),
               Text(
-                'Entregado por ${apoyo.entregadoPor}. Llegó por ${apoyo.origen.nombre.toLowerCase()} el ${diaYHora(apoyo.creadoEn)}',
+                'Entregado por ${apoyo.entregadoPor} el ${lugar(apoyo.procedencia)}. Llegó por ${apoyo.origen.nombre.toLowerCase()}.',
                 style: textos.bodySmall,
               ),
               const SizedBox(height: 20),

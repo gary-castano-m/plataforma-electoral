@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'campanas/pantalla_campanas.dart';
 import 'datos/api.dart';
+import 'datos/modelos.dart';
 import 'documentos/pantalla_documentos.dart';
 import 'resultados/pantalla_resultados.dart';
 import 'resultados/seleccion.dart';
@@ -24,6 +25,7 @@ GoRouter crearRutas(Api api, String inicial) => GoRouter(
         api: api,
         campanaId: estado.pathParameters['campanaId']!,
         seleccion: Seleccion.deParametros(estado.uri.queryParameters),
+        situacion: Situacion.deParametro(estado.uri.queryParameters['situacion']),
       ),
     ),
     GoRoute(

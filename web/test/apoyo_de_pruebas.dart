@@ -15,6 +15,7 @@ class BackendFalso {
   final pedidos = <http.Request>[];
   String estadoCampana = 'ACTIVA';
   bool apagado = false;
+  bool sinExplicacion = false;
 
   /// Si no es `null`, la confirmación se rechaza con este texto.
   String? rechazo;
@@ -48,6 +49,30 @@ class BackendFalso {
         {'id': 'sara', 'nombre': 'Sara', 'liderPadreId': 'marta', 'grupoId': null},
         {'id': 'julio', 'nombre': 'Julio', 'liderPadreId': null, 'grupoId': null},
       ]);
+    }
+    if (ruta.endsWith('/explicacion')) {
+      if (sinExplicacion) return _json({'status': 500}, 500);
+      return _json({
+        'entregados': 13,
+        'restas': [
+          {
+            'motivo': 'HOJA_REPETIDA',
+            'cantidad': 2,
+            'explicacion': 'Están en 1 hoja que ya se había entregado.',
+            'detalle': [
+              'Marta: la hoja del 22/12/2026 (martes.pdf, hoja 4) es la misma del 21/12/2026. No se sumaron 2.',
+            ],
+          },
+          {
+            'motivo': 'REGISTRO_REPETIDO',
+            'cantidad': 1,
+            'explicacion': 'Venía suelto en otra hoja.',
+            'detalle': <String>[],
+          },
+        ],
+        'cuentan': 10,
+        'resumen': '',
+      });
     }
     final deSara = totales(sinValidar: 12, porRevisar: pendientes.length);
     if (ruta.endsWith('/grupos/resumen')) {
@@ -163,7 +188,7 @@ Map<String, dynamic> apoyo(
   'cedulaLeida': cedulaLeida ?? cedula ?? '',
   'nombreLeido': nombre,
   'origen': 'FOTO',
-  'creadoEn': '2026-12-24T15:00:00Z',
+  'procedencia': {'entregadoEl': '2026-12-21', 'archivo': 'lunes.pdf', 'hoja': 2, 'renglon': 5},
   'situacion': situacion,
   'advertencia': advertencia,
 };

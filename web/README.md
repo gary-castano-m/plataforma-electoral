@@ -15,8 +15,9 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 **Resultados.** A la izquierda está la campaña como árbol: grupos, líderes y, debajo de cada uno, sus sublíderes. A la derecha, lo que elegiste:
 
 - **Individual** muestra solo lo que esa persona entregó. **Grupal** suma a todos los que tiene por debajo. Ejemplo: si Marta entregó 10, Sara 12 y Luis 5, y los dos están debajo de Marta, la vista individual de Marta dice 10 y la grupal 27.
-- **La cuenta completa**, de lo entregado a lo que cuenta. Si Juan entregó 225 y cuentan 195, ahí dice que los 30 que faltan ya venían en otra entrega suya. Ningún registro desaparece sin explicación.
-- **El listado**, con el color y la explicación de cada registro.
+- **La cuenta completa**, de lo entregado a lo que cuenta. Si Juan entregó 225 y cuentan 195, ahí dice que los 30 que faltan venían en 2 hojas repetidas, cuáles son y de qué fecha. Ningún registro desaparece sin explicación.
+- **Un color a la vez.** Al tocar un renglón de la cuenta, o su tramo en la barra, el listado muestra solo esos registros. Se quita con **Ver todos**.
+- **El listado**, con el color y la explicación de cada registro, y de dónde salió: fecha, archivo, hoja y renglón, para buscarlo en el papel.
 
 **Por revisar.** Lo que llegó de una foto o de un audio y todavía no cuenta. Se ve lo que se leyó, se escribe lo correcto y se confirma. Al confirmar uno se abre el siguiente. Para descartar hay que decir el motivo.
 
@@ -73,9 +74,9 @@ La primera línea crea una campaña inventada, y hace falta una sola vez: si la 
 
 ### Qué probar
 
-1. Entra a la campaña de prueba y elige a **Juan Prueba**. Entregó 225 y cuentan 195. Busca en la cuenta dónde están los 30 que faltan.
+1. Entra a la campaña de prueba y elige a **Juan Prueba**. Entregó 225 y cuentan 195. La cuenta dice cuáles 2 hojas venían repetidas. Toca **Duplicado del mismo líder**: quedan solo esos 30.
 2. Elige a **Marta Prueba** y cambia entre **Individual** y **Grupal**.
-3. Elige a **Julio Prueba**: al final de su listado hay 6 en rojo. Son las mismas 6 que Juan tiene en amarillo.
+3. Elige a **Julio Prueba**: toca **Repetido, llegó después** y quedan 6 en rojo. Son las mismas 6 que Juan tiene en amarillo.
 4. Entra a **Por revisar** y busca la cédula `7900000601`. Intenta confirmarla así: el backend dice por qué no. Cámbiala por `1900000601` y confirma.
 5. Vuelve a **Resultados**: hay uno menos por revisar y uno más que cuenta.
 
@@ -97,5 +98,4 @@ Usan un backend de mentira, así que no hace falta encender el de verdad.
 - **No lee los documentos que se suben.** Quedan guardados, por leer. Pasar lo que saca el extractor a la base de datos es la entrega que sigue.
 - **No muestra la foto de la hoja en la revisión.** Llega con esa misma entrega, que es la que une cada registro con su documento.
 - **No crea campañas, líderes ni grupos.** Por ahora se crean en la página del backend.
-- **No filtra el listado por color** ni nombra las hojas repetidas. El backend ya lo entrega; falta pintarlo.
 - **No tiene inicio de sesión**, igual que el backend: solo se usa en tu PC.

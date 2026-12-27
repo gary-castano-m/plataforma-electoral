@@ -5,6 +5,7 @@ import '../comun/datos_campana.dart';
 import '../comun/estados.dart';
 import '../comun/formatos.dart';
 import '../comun/marco.dart';
+import '../comun/situaciones.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
@@ -15,11 +16,20 @@ import 'seleccion.dart';
 
 /// Los resultados de la campaña: a la izquierda se elige de quién, a la derecha se ve.
 class PantallaResultados extends StatelessWidget {
-  const PantallaResultados({required this.api, required this.campanaId, required this.seleccion, super.key});
+  const PantallaResultados({
+    required this.api,
+    required this.campanaId,
+    required this.seleccion,
+    this.situacion,
+    super.key,
+  });
 
   final Api api;
   final String campanaId;
   final Seleccion seleccion;
+
+  /// Si no es `null`, el listado muestra solo los registros que quedaron así.
+  final Situacion? situacion;
 
   @override
   Widget build(BuildContext context) => DatosCampana(
@@ -43,6 +53,7 @@ class PantallaResultados extends StatelessWidget {
           campanaId: campanaId,
           estructura: estructura,
           seleccion: seleccion,
+          situacion: situacion,
           alElegir: elegir,
         );
         cuerpo = LayoutBuilder(
@@ -77,12 +88,13 @@ class PantallaResultados extends StatelessWidget {
   );
 }
 
-class _Detalle extends StatelessWidget {
+class _Detalle extends StatefulWidget {
   const _Detalle({
     required this.api,
     required this.campanaId,
     required this.estructura,
     required this.seleccion,
+    required this.situacion,
     required this.alElegir,
     super.key,
   });
@@ -91,7 +103,35 @@ class _Detalle extends StatelessWidget {
   final String campanaId;
   final Estructura estructura;
   final Seleccion seleccion;
+  final Situacion? situacion;
   final ValueChanged<Seleccion> alElegir;
+
+  @override
+  State<_Detalle> createState() => _DetalleState();
+}
+
+class _DetalleState extends State<_Detalle> {
+  final _tituloDelListado = GlobalKey();
+
+  /// Se pide una vez por selección: filtrar el listado no cambia los motivos.
+  late Future<List<Resta>> _restas = _pedirRestas();
+
+  Future<List<Resta>> _pedirRestas() async {
+    final totales = widget.seleccion.totales(widget.estructura);
+    // Si todo cuenta no hay nada que explicar.
+    if (totales == null || totales.entregados == totales.cuentan) return const [];
+    return widget.api.restas(widget.campanaId, widget.seleccion.filtro());
+  }
+
+  void _filtrar(Situacion? situacion) {
+    context.go(widget.seleccion.ruta(widget.campanaId, 'resultados', situacion: situacion));
+    if (situacion == null) return;
+    // El listado puede quedar fuera de la vista: sin esto, al tocar un color parecería que no pasó nada.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final titulo = _tituloDelListado.currentContext;
+      if (titulo != null) Scrollable.ensureVisible(titulo, duration: const Duration(milliseconds: 250));
+    });
+  }
 
   Future<void> _elegirEnHoja(BuildContext context) async {
     final elegida = await showModalBottomSheet<Seleccion>(
@@ -100,14 +140,19 @@ class _Detalle extends StatelessWidget {
       showDragHandle: true,
       builder: (hoja) => SizedBox(
         height: MediaQuery.sizeOf(hoja).height * .8,
-        child: Arbol(estructura: estructura, seleccion: seleccion, alElegir: (nueva) => Navigator.pop(hoja, nueva)),
+        child: Arbol(
+          estructura: widget.estructura,
+          seleccion: widget.seleccion,
+          alElegir: (nueva) => Navigator.pop(hoja, nueva),
+        ),
       ),
     );
-    if (elegida != null) alElegir(elegida);
+    if (elegida != null) widget.alElegir(elegida);
   }
 
   @override
   Widget build(BuildContext context) {
+    final _Detalle(:api, :campanaId, :estructura, :seleccion, :situacion, :alElegir) = widget;
     final totales = seleccion.totales(estructura);
     if (totales == null) {
       return Aviso(
@@ -151,7 +196,16 @@ class _Detalle extends StatelessWidget {
               const SizedBox(height: 20),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
-                child: Resumen(totales: totales),
+                child: Resumen(
+                  totales: totales,
+                  restas: _restas,
+                  alReintentar: () => setState(() {
+                    _restas = _pedirRestas();
+                  }),
+                  elegida: situacion,
+                  // Tocar otra vez la misma quita el filtro.
+                  alElegir: (tocada) => _filtrar(tocada == situacion ? null : tocada),
+                ),
               ),
               if (totales.porRevisar > 0) ...[
                 const SizedBox(height: 16),
@@ -165,14 +219,35 @@ class _Detalle extends StatelessWidget {
               ],
               if (totales.entregados > 0) ...[
                 const SizedBox(height: 32),
-                Text('Registros entregados', style: Theme.of(context).textTheme.titleMedium),
+                Wrap(
+                  key: _tituloDelListado,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    Text('Registros entregados', style: Theme.of(context).textTheme.titleMedium),
+                    if (situacion == null)
+                      Text(
+                        'Toca un color de la cuenta para ver solo esos.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      )
+                    else ...[
+                      EtiquetaSituacion(situacion),
+                      TextButton(onPressed: () => _filtrar(null), child: const Text('Ver todos')),
+                    ],
+                  ],
+                ),
                 const SizedBox(height: 8),
               ],
+              if (situacion != null && totales.entregados > 0 && totales.de(situacion) == 0)
+                const Text('No hay registros en esta situación.'),
               Listado(
+                // Con otro filtro se empieza en la primera página.
+                key: ValueKey(situacion),
                 api: api,
                 campanaId: campanaId,
-                filtro: seleccion.filtro(),
-                total: totales.entregados,
+                filtro: seleccion.filtro(situacion: situacion),
+                total: situacion == null ? totales.entregados : totales.de(situacion),
                 mostrarQuienEntrego: lider == null || (lider.tieneSublideres && seleccion.vista == Vista.grupal),
               ),
             ],
