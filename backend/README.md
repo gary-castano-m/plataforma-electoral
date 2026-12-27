@@ -2,6 +2,14 @@
 
 La API de la plataforma: guarda campañas, líderes y apoyos, y aplica las reglas del negocio. Java 21, Spring Boot 4.2, PostgreSQL 18, arquitectura hexagonal.
 
+## Los puestos de votación
+
+`GET /api/puestos` trae los 622 puestos de los 46 municipios de Bolívar, de la lista de las elecciones territoriales de 2023. Se puede filtrar por `municipio` y por una parte del `nombre`. Son datos públicos, así que la lista es una sola para todas las campañas.
+
+- **Los puestos cambian en cada elección.** Cada una trae su lista y solo una está vigente. La nueva entra en otra migración, que le quita la vigencia a la anterior sin borrarla.
+- **El mismo municipio se escribe de varias formas.** La Registraduría dice `MOMPOS` y el DANE, `SANTA CRUZ DE MOMPOX`. La plataforma sabe que son el mismo; si no, un voto válido saldría fuera del territorio.
+- **Para edil, la lista sugiere la localidad del puesto** (`localidadSugerida`), pero no la decide: una persona la confirma, porque las localidades de Cartagena pueden cambiar antes de 2027.
+
 ## Reconocer a un líder, aunque no dé su cédula
 
 Marta trajo un listado hoy y vuelve en un mes. Ese día la recibe un asistente que no la conoce. Antes de inscribirla la busca en el **directorio**, `GET /lideres/directorio`, que compara la cédula, luego el celular y luego el nombre o el apodo, y dice cuántos documentos ha entregado y cuándo fue el último.

@@ -579,6 +579,53 @@ class ApiTest {
     }
 
     @Test
+    void unMunicipioQueLaRegistraduriaEscribeDistintoEsElMismo() {
+        apoyo(marta, CEDULA, "DIGITACION");
+        territorio("ALCALDIA", "Santa Cruz de Mompox", null);
+        for (String[] lugar : new String[][] {{"Mompós", "MOMPOS"}, {"Río Viejo", "RIOVIEJO"},
+                {"Arroyohondo", "ARROYO HONDO"}, {"Tiquisio", "TIQUISIO (PTO. RICO)"}}) {
+            territorio("ALCALDIA", lugar[0], null);
+            assertThat(votaEn(CEDULA, "BOLIVAR", lugar[1]).<String>leer("$[0].situacion")).as(lugar[0]).isEqualTo("VALIDADO");
+        }
+        assertThat(votaEn(CEDULA, "BOLIVAR", "MOMPOS").<String>leer("$[0].situacion")).isEqualTo("FUERA_DEL_TERRITORIO");
+    }
+
+    @Test
+    void laListaDePuestosSugiereLaLocalidadPeroNoLaDecide() {
+        apoyo(marta, CEDULA, "DIGITACION");
+        territorio("EDIL", "Cartagena", "De la Virgen y Turística");
+        Map<String, Object> respuesta = new java.util.HashMap<>(Map.of("cedula", CEDULA, "resultado", "EN_CENSO",
+                "departamento", "BOLIVAR", "municipio", "CARTAGENA", "puesto", "Arroyo de Piedra", "consultadoPor", "Gary"));
+
+        Respuesta sugerida = post("/validacion", respuesta);
+        assertThat(sugerida.<String>leer("$[0].censo.localidadSugerida")).isEqualTo("LOC. 2 LA VIRGEN Y TURISTICA");
+        assertThat(sugerida.<String>leer("$[0].situacion")).isEqualTo("SIN_VALIDAR");
+
+        assertThat(put("/validacion/puestos", Map.of("municipio", "CARTAGENA", "puesto", "Arroyo de Piedra",
+                "localidad", "LOC. 2 LA VIRGEN Y TURISTICA")).codigo()).isEqualTo(204);
+        assertThat(get("/apoyos").<String>leer("$[0].situacion")).isEqualTo("VALIDADO");
+
+        // La fuente trae el nombre cortado.
+        respuesta.put("puesto", "IE FRANCISCO DE PAULA SANTANDER");
+        assertThat(post("/validacion", respuesta).<String>leer("$[0].censo.localidadSugerida")).startsWith("LOC");
+    }
+
+    @Test
+    void estanLosPuestosDeTodosLosMunicipiosDeBolivar() {
+        Respuesta todos = pedir(HttpMethod.GET, "/api/puestos", null);
+        assertThat(todos.<String>leer("$.eleccion")).isEqualTo("Territoriales 2023");
+        assertThat(todos.<java.util.List<String>>leer("$.puestos[*].codigoDane")).hasSize(622)
+                .satisfies(codigos -> assertThat(new java.util.HashSet<>(codigos)).hasSize(46));
+        assertThat(jdbc.sql("""
+                select distinct municipio from puesto_votacion
+                where clave_lugar(municipio) <> clave_lugar(municipio_registraduria)""").query(String.class).list()).isEmpty();
+        assertThat(new java.util.HashSet<>(pedir(HttpMethod.GET, "/api/puestos?municipio=Mompós", null)
+                .<java.util.List<String>>leer("$.puestos[*].municipioRegistraduria"))).containsExactly("MOMPOS");
+        assertThat(pedir(HttpMethod.GET, "/api/puestos?municipio=cartagena&nombre=arroyo de piedra", null)
+                .<java.util.List<String>>leer("$.puestos[*].nombre")).containsExactly("ARROYO DE PIEDRA");
+    }
+
+    @Test
     void corregirUnaMalLeidaBorraLoConsultadoDeLaOtraPersona() {
         territorio("ALCALDIA", "Cartagena", null);
         String id = apoyo(marta, CEDULA, "DIGITACION").leer("$.id");
