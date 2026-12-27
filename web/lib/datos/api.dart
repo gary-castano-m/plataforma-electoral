@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -85,16 +86,54 @@ class Api {
   Future<void> descartar(String campanaId, String apoyoId, {required String motivo}) =>
       _pedir('POST', '/api/campanas/$campanaId/apoyos/$apoyoId/descarte', cuerpo: {'motivo': motivo});
 
+  /// Del más reciente al más antiguo. Sin líder, los de toda la campaña.
+  Future<List<Documento>> documentos(String campanaId, {String? liderId, int pagina = 0}) async {
+    final respuesta = await _pedir(
+      'GET',
+      '/api/campanas/$campanaId/documentos',
+      parametros: {'liderId': ?liderId, 'pagina': '$pagina', 'tamano': '$registrosPorPagina'},
+    );
+    return _lista(respuesta).map(Documento.deJson).toList();
+  }
+
+  Future<Documento> subirDocumento(
+    String campanaId,
+    String liderId, {
+    required String nombre,
+    required DateTime entregadoEl,
+    required Uint8List contenido,
+  }) async {
+    final respuesta = await _pedir(
+      'POST',
+      '/api/campanas/$campanaId/lideres/$liderId/documentos',
+      parametros: {'nombre': nombre, 'entregadoEl': entregadoEl.toIso8601String().substring(0, 10)},
+      archivo: contenido,
+    );
+    return Documento.deJson(respuesta as Map<String, dynamic>);
+  }
+
+  Future<void> retirarDocumento(String campanaId, String documentoId, {required String motivo}) =>
+      _pedir('POST', '/api/campanas/$campanaId/documentos/$documentoId/retiro', cuerpo: {'motivo': motivo});
+
+  /// La dirección para abrir el archivo en otra pestaña.
+  Uri archivo(String campanaId, String documentoId) =>
+      _base.resolveUri(Uri(path: '/api/campanas/$campanaId/documentos/$documentoId/archivo'));
+
   Future<Object?> _pedir(
     String metodo,
     String ruta, {
     Map<String, String>? parametros,
     Map<String, String>? cuerpo,
+    Uint8List? archivo,
   }) async {
     final pedido = http.Request(metodo, _base.resolveUri(Uri(path: ruta, queryParameters: parametros)));
     if (cuerpo != null) {
       pedido.headers['Content-Type'] = 'application/json';
       pedido.body = jsonEncode(cuerpo);
+    }
+    if (archivo != null) {
+      pedido.headers['Content-Type'] = 'application/octet-stream';
+      pedido.bodyBytes = archivo;
     }
     final http.Response respuesta;
     try {

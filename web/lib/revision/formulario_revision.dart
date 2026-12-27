@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../comun/formatos.dart';
+import '../comun/pedir_motivo.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
@@ -80,7 +81,13 @@ class _FormularioRevisionState extends State<FormularioRevision> {
   });
 
   Future<void> _descartar() async {
-    final motivo = await showDialog<String>(context: context, builder: (_) => const _PedirMotivo());
+    final motivo = await pedirMotivo(
+      context,
+      titulo: '¿Descartar este registro?',
+      consecuencia: 'No contará para el líder y no se puede deshacer. En el listado queda como descartado.',
+      ejemplo: 'El renglón está tachado en la hoja',
+      accion: 'Descartar',
+    );
     if (motivo == null || !mounted) return;
     await _enviar(() async {
       await widget.api.descartar(widget.campana.id, widget.apoyo.id, motivo: motivo);
@@ -197,58 +204,4 @@ class _FormularioRevisionState extends State<FormularioRevision> {
     (_, null) => 'No se pudo leer el nombre',
     _ => 'Compara cada dígito con la hoja',
   };
-}
-
-/// Nada se quita sin explicación: para descartar hay que decir por qué.
-class _PedirMotivo extends StatefulWidget {
-  const _PedirMotivo();
-
-  @override
-  State<_PedirMotivo> createState() => _PedirMotivoState();
-}
-
-class _PedirMotivoState extends State<_PedirMotivo> {
-  final _motivo = TextEditingController();
-
-  @override
-  void dispose() {
-    _motivo.dispose();
-    super.dispose();
-  }
-
-  void _aceptar() {
-    final motivo = _motivo.text.trim();
-    if (motivo.isNotEmpty) Navigator.pop(context, motivo);
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('¿Descartar este registro?'),
-    content: SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
-        children: [
-          const Text('No contará para el líder y no se puede deshacer. En el listado queda como descartado.'),
-          TextField(
-            controller: _motivo,
-            autofocus: true,
-            maxLength: 200,
-            onSubmitted: (_) => _aceptar(),
-            decoration: const InputDecoration(labelText: 'Motivo', hintText: 'El renglón está tachado en la hoja'),
-          ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-      ListenableBuilder(
-        listenable: _motivo,
-        builder: (context, _) =>
-            FilledButton(onPressed: _motivo.text.trim().isEmpty ? null : _aceptar, child: const Text('Descartar')),
-      ),
-    ],
-  );
 }
