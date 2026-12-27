@@ -21,9 +21,17 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 
 **Por revisar.** Lo que llegó de una foto o de un audio y todavía no cuenta. Se ve lo que se leyó, se escribe lo correcto y se confirma. Al confirmar uno se abre el siguiente. Para descartar hay que decir el motivo.
 
+Si el registro salió de un documento, la hoja se ve al lado, con el número de renglón que hay que buscar. En una pantalla angosta se abre en otra pestaña, y un Word o un Excel se descarga, porque el navegador no los muestra.
+
+Hay dos casos que se parecen y no son lo mismo:
+
+- **La duda es nuestra.** En la hoja dice `45.000.503` y la máquina leyó `45.000.583`. Se corrige mirando la hoja y se confirma.
+- **El error es del líder.** En la hoja dice `190.000.050`, que tiene 9 dígitos y no puede ser una cédula. No se adivina: se toca **Así está escrita en la hoja**. Queda guardada, no cuenta y se explica. Cuando el líder averigüe el número, se corrige desde **Corregir cédulas mal escritas**, en Resultados.
+
 **Documentos.** Se elige de quién son, qué día los entregó y cuáles archivos, con el botón o arrastrándolos. Nada se envía hasta tocar **Subir**, por si el líder no era el correcto. Debajo queda la lista de lo recibido:
 
 - **Por leer:** está guardado, pero sus registros todavía no se han sacado.
+- **Leído:** sus registros ya están en la campaña. Si se retira, dejan de contar y cada uno dice por qué.
 - **Repetido:** es exactamente el mismo archivo que ese líder ya había entregado, aunque tenga otro nombre. Queda en la lista y no se lee otra vez.
 - **Retirado:** se subió por error. No se borra: queda con el motivo.
 
@@ -40,6 +48,7 @@ Dos fotos distintas de la misma hoja son archivos distintos, así que aquí no s
 | Repetido, llegó después | Rojo | No |
 | Duplicado del mismo líder | Azul | No |
 | Por revisar | Gris claro | Todavía no |
+| Cédula mal escrita | Morado | No, hasta que se corrija |
 | Descartado | Gris oscuro | No |
 
 El verde aparece con el módulo de validación en la Registraduría. Cada color va siempre con un ícono y un texto, para quien no los distingue bien. Todos están en un solo archivo: `lib/comun/situaciones.dart`.
@@ -77,10 +86,9 @@ La primera línea crea una campaña inventada, y hace falta una sola vez: si la 
 1. Entra a la campaña de prueba y elige a **Juan Prueba**. Entregó 225 y cuentan 195. La cuenta dice cuáles 2 hojas venían repetidas. Toca **Duplicado del mismo líder**: quedan solo esos 30.
 2. Elige a **Marta Prueba** y cambia entre **Individual** y **Grupal**.
 3. Elige a **Julio Prueba**: toca **Repetido, llegó después** y quedan 6 en rojo. Son las mismas 6 que Juan tiene en amarillo.
-4. Entra a **Por revisar** y busca la cédula `7900000601`. Intenta confirmarla así: el backend dice por qué no. Cámbiala por `1900000601` y confirma.
-5. Vuelve a **Resultados**: hay uno menos por revisar y uno más que cuenta.
-
-6. Entra a **Documentos**, elige a **Marta Prueba** y sube `listado-pdf.pdf` y `foto-planilla.jpg`, que están en `extractor/samples/listados/`. Son inventados.
+4. Entra a **Por revisar** con la ventana ancha y elige **Persona Azul Ficticia**. Se leyó `45.000.583`; mira el renglón 3 de la foto y corrígela. Después elige **Persona Negro Ficticia**: el número está escrito así, con 9 dígitos. Toca **Así está escrita en la hoja**.
+5. Vuelve a **Resultados**: hay dos menos por revisar, uno más que cuenta y una cédula mal escrita más.
+6. Entra a **Documentos**, elige a **Juan Prueba** y sube `listado-pdf.pdf` y `foto-planilla.jpg`, que están en `extractor/samples/listados/`. Son inventados.
 7. Copia `listado-pdf.pdf` con otro nombre y súbelo también: queda como **Repetido**.
 8. Sube `listado-viejo.doc`: no se guarda y dice por qué.
 9. Retira uno con el ícono de la caneca. Pide el motivo y lo deja en la lista.
@@ -95,7 +103,6 @@ Usan un backend de mentira, así que no hace falta encender el de verdad.
 
 ## Lo que todavía no hace
 
-- **No lee los documentos que se suben.** Quedan guardados, por leer. Pasar lo que saca el extractor a la base de datos es la entrega que sigue.
-- **No muestra la foto de la hoja en la revisión.** Llega con esa misma entrega, que es la que une cada registro con su documento.
+- **No lee los documentos que se suben.** Quedan por leer hasta que el extractor los lee y manda sus registros.
 - **No crea campañas, líderes ni grupos.** Por ahora se crean en la página del backend.
 - **No tiene inicio de sesión**, igual que el backend: solo se usa en tu PC.

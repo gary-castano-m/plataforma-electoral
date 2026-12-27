@@ -78,6 +78,55 @@ void main() {
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Confirmar')).onPressed, isNull);
   });
 
+  testWidgets('con pantalla ancha la hoja se ve al lado, abierta donde está el registro', (tester) async {
+    final backend = BackendFalso();
+    backend.pendientes[0].addAll({'documentoId': 'd1', 'motivoRevision': 'las lecturas no coinciden'});
+    await abrir(tester, backend, '/campanas/c1/revision', pantalla: const Size(1400, 900));
+    expect(find.text('http://prueba/api/campanas/c1/documentos/d1/archivo#page=2&view=FitH&navpanes=0'), findsOne);
+    expect(find.text('Búscalo en: hoja 2, renglón 5'), findsOne);
+    expect(find.text('Las lecturas no coinciden'), findsOne);
+
+    // El siguiente no salió de un documento: no hay hoja que mostrar.
+    await tester.tap(find.text('Nora Prueba'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('/archivo'), findsNothing);
+  });
+
+  testWidgets('si no cabe, o el navegador no la muestra, la hoja se abre aparte', (tester) async {
+    final backend = BackendFalso();
+    backend.pendientes[0]['documentoId'] = 'd1';
+    await abrir(tester, backend, '/campanas/c1/revision', pantalla: const Size(360, 740));
+    expect(find.text('Ver la hoja'), findsOne);
+
+    (backend.pendientes[0]['procedencia'] as Map)['archivo'] = 'lista.xlsx';
+    await abrir(tester, backend, '/campanas/c1/revision', pantalla: const Size(1400, 900));
+    expect(find.text('Descargar el documento'), findsOne);
+  });
+
+  testWidgets('se puede decir que el número está escrito así en la hoja', (tester) async {
+    final backend = BackendFalso();
+    await abrir(tester, backend, '/campanas/c1/revision');
+    await tester.enterText(find.widgetWithText(TextField, 'Cédula'), '190000060');
+    await tester.tap(find.text('Así está escrita en la hoja'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(backend.pedidosA('/p1/mal-escrita').single.body), {'cedula': '190000060'});
+    expect(find.text('Faltan 1'), findsOne);
+  });
+
+  testWidgets('una mal escrita se corrige cuando el líder da el número', (tester) async {
+    final backend = BackendFalso();
+    await abrir(tester, backend, '/campanas/c1/resultados?lider=sara');
+    await tester.tap(find.text('Corregir 1 cédula mal escrita'));
+    await tester.pumpAndSettle();
+    expect(find.text('La cédula está mal escrita en la hoja'), findsOne);
+    expect(find.text('Así está escrita en la hoja'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'Cédula'), '1900000505');
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+    expect(backend.pedidosA('/m1/confirmacion'), hasLength(1));
+    expect(find.text('No hay cédulas mal escritas aquí'), findsOne);
+  });
+
   testWidgets('cabe en un celular', (tester) async {
     await abrir(tester, BackendFalso(), '/campanas/c1/revision?lider=sara', pantalla: const Size(360, 740));
     await tester.tap(find.byTooltip('Siguiente'));

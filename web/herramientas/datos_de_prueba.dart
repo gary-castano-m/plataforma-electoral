@@ -58,16 +58,35 @@ Future<void> _llenar() async {
   await entregar(juan, _rango(0, 150), haceDias: 5, archivo: 'primera entrega.pdf');
   await entregar(juan, [..._rango(150, 45), ..._rango(0, 30)], haceDias: 4, archivo: 'segunda entrega.pdf');
 
-  await entregar(marta, _rango(300, 24), haceDias: 4, archivo: 'marta.xlsx');
+  await entregar(marta, _rango(700, 24), haceDias: 4, archivo: 'marta.xlsx');
   await entregar(sara, _rango(330, 18), haceDias: 3, archivo: 'sara.pdf');
   await entregar(luis, _rango(350, 9), haceDias: 3, archivo: 'luis.pdf');
 
   // Julio trae gente propia y 6 personas que Juan ya había entregado.
   await entregar(julio, [..._rango(400, 20), ..._rango(10, 6)], haceDias: 2, archivo: 'julio.docx');
 
-  // Lo que se lee de una foto siempre queda por revisar.
-  await entregar(marta, _rango(500, 3), haceDias: 1, archivo: 'foto de marta.jpg', origen: 'FOTO');
-  await _apoyo(campana, sara, '7900000601', _nombre(601), 'FOTO', 1, 'foto de sara.jpg', 0);
+  // Documentos subidos y ya leídos. Lo seguro entra de una vez, lo dudoso va a revisión con la hoja al lado y lo
+  // que está mal escrito en la hoja no cuenta.
+  await _leer(campana, marta, 'foto-planilla.jpg', [
+    ('LISTO', '1.900.000.501', 'Persona Rojo Ficticia', null),
+    ('DUDOSO', '1.900.000.50?', 'Persona Verde Ficticia', 'un dígito no se distingue'),
+    ('DUDOSO', '45.000.583', 'Persona Azul Ficticia', 'las lecturas no coinciden'),
+    ('LISTO', '1.900.000.504', 'Persona Blanco Ficticia', null),
+    ('DUDOSO', '190.000.050', 'Persona Negro Ficticia', 'las lecturas no coinciden'),
+  ]);
+  await _leer(campana, sara, 'listado-pdf.pdf', [
+    ('LISTO', '1900000301', 'Persona Ficticia Alfa', null),
+    ('LISTO', '1900000302', 'Persona Ficticia Beta', null),
+    ('LISTO', '1900000303', 'Persona Ficticia Gama', null),
+    ('DUDOSO', '7900000304', 'Persona Ficticia Delta', 'las lecturas no coinciden'),
+  ]);
+  await _leer(campana, julio, 'Julio Castro Prueba/listado-parrafos.docx', [
+    ('LISTO', '1.900.000.201', 'Rosa Elena Vega Ficticia', null),
+    ('LISTO', '80000202', 'Iván Mora Inventado', null),
+    ('MAL_ESCRITO', '190000020', 'Pedro Rojas Modelo', null),
+  ]);
+
+  // Lo que se registra a mano desde una foto, sin un documento, también queda por revisar.
   await _apoyo(campana, luis, '190000?602', _nombre(602), 'FOTO', 1, 'foto de luis.jpg', 0);
   await _apoyo(campana, luis, '1900000603', '', 'FOTO', 1, 'foto de luis.jpg', 1);
 
@@ -94,20 +113,50 @@ Future<void> _apoyo(
   'nombre': nombre,
   'puestoReportado': 'Colegio de Prueba',
   'origen': origen,
-  'entregadoEl': DateTime.now().subtract(Duration(days: haceDias)).toIso8601String().substring(0, 10),
+  'entregadoEl': _dia(haceDias),
   'archivo': archivo,
   'hoja': posicion ~/ 15 + 1,
   'renglon': posicion % 15 + 1,
 });
 
+/// Sube uno de los listados inventados del extractor y guarda lo que se leyó de él.
+Future<void> _leer(
+  String campana,
+  String lider,
+  String archivo,
+  List<(String resultado, String cedula, String nombre, String? motivo)> renglones,
+) async {
+  final contenido = File.fromUri(Platform.script.resolve('../../extractor/samples/listados/$archivo'));
+  final subida = Uri.parse('$_api/$campana/lideres/$lider/documentos')
+      .replace(queryParameters: {'nombre': archivo.split('/').last, 'entregadoEl': _dia(1)});
+  final documento = await _responder(
+    http.Request('POST', subida)
+      ..headers['Content-Type'] = 'application/octet-stream'
+      ..bodyBytes = await contenido.readAsBytes(),
+  );
+  await _crear('/$campana/documentos/${documento['id']}/lectura', {
+    'renglones': [
+      for (final (i, (resultado, cedula, nombre, motivo)) in renglones.indexed)
+        {'resultado': resultado, 'cedula': cedula, 'nombre': nombre, 'motivo': motivo, 'hoja': 1, 'renglon': i + 1},
+    ],
+  });
+}
+
+String _dia(int haceDias) => DateTime.now().subtract(Duration(days: haceDias)).toIso8601String().substring(0, 10);
+
 Future<Map<String, dynamic>> _crear(String ruta, Map<String, Object?> datos) => _pedir('POST', ruta, datos);
 
-Future<Map<String, dynamic>> _pedir(String metodo, String ruta, Map<String, Object?> datos) async {
-  final pedido = http.Request(metodo, Uri.parse('$_api$ruta'))
-    ..headers['Content-Type'] = 'application/json'
-    ..body = jsonEncode(datos);
+Future<Map<String, dynamic>> _pedir(String metodo, String ruta, Map<String, Object?> datos) {
+  return _responder(
+    http.Request(metodo, Uri.parse('$_api$ruta'))
+      ..headers['Content-Type'] = 'application/json'
+      ..body = jsonEncode(datos),
+  );
+}
+
+Future<Map<String, dynamic>> _responder(http.Request pedido) async {
   final respuesta = await http.Response.fromStream(await _cliente.send(pedido));
   final cuerpo = utf8.decode(respuesta.bodyBytes);
-  if (respuesta.statusCode >= 400) throw HttpException('$metodo $ruta: $cuerpo');
+  if (respuesta.statusCode >= 400) throw HttpException('${pedido.method} ${pedido.url.path}: $cuerpo');
   return jsonDecode(cuerpo) as Map<String, dynamic>;
 }

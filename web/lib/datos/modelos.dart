@@ -26,6 +26,7 @@ enum Situacion {
   repetidoDespues('REPETIDO_DESPUES'),
   duplicadoPropio('DUPLICADO_PROPIO'),
   porRevisar('POR_REVISAR'),
+  malEscrita('MAL_ESCRITA'),
   descartado('DESCARTADO'),
 
   /// Una que el backend agregó y esta versión de la web todavía no conoce.
@@ -66,6 +67,7 @@ class Resta {
     'HOJA_REPETIDA' || 'REGISTRO_REPETIDO' => Situacion.duplicadoPropio,
     'OTRO_LIDER_LO_ENTREGO_ANTES' => Situacion.repetidoDespues,
     'POR_REVISAR' => Situacion.porRevisar,
+    'CEDULA_MAL_ESCRITA' => Situacion.malEscrita,
     'DESCARTADO' => Situacion.descartado,
     _ => Situacion.desconocida,
   };
@@ -79,11 +81,12 @@ class Totales {
     this.repetidosDespues = 0,
     this.duplicados = 0,
     this.porRevisar = 0,
+    this.malEscritos = 0,
     this.descartados = 0,
   });
 
   factory Totales.deJson(Map<String, dynamic> json) {
-    // Si el backend es anterior a los duplicados propios, ese dato no viene y vale cero.
+    // Si el backend es anterior a alguna situación, ese dato no viene y vale cero.
     int cantidad(String nombre) => (json[nombre] as Map<String, dynamic>?)?['cantidad'] as int? ?? 0;
     return Totales(
       sinValidar: cantidad('sinValidar'),
@@ -91,6 +94,7 @@ class Totales {
       repetidosDespues: cantidad('repetidosDespues'),
       duplicados: cantidad('duplicados'),
       porRevisar: cantidad('porRevisar'),
+      malEscritos: cantidad('malEscritos'),
       descartados: cantidad('descartados'),
     );
   }
@@ -100,9 +104,13 @@ class Totales {
   final int repetidosDespues;
   final int duplicados;
   final int porRevisar;
+
+  /// Los que en la hoja tienen un número que no puede ser una cédula.
+  final int malEscritos;
   final int descartados;
 
-  int get entregados => sinValidar + repetidosPrimero + repetidosDespues + duplicados + porRevisar + descartados;
+  int get entregados =>
+      sinValidar + repetidosPrimero + repetidosDespues + duplicados + porRevisar + malEscritos + descartados;
 
   /// Una persona repetida solo cuenta en el listado de quien la entregó primero.
   int get cuentan => sinValidar + repetidosPrimero;
@@ -113,6 +121,7 @@ class Totales {
     Situacion.repetidoDespues => repetidosDespues,
     Situacion.duplicadoPropio => duplicados,
     Situacion.porRevisar => porRevisar,
+    Situacion.malEscrita => malEscritos,
     Situacion.descartado => descartados,
     Situacion.desconocida => 0,
   };
@@ -126,6 +135,7 @@ class Totales {
     repetidosDespues: repetidosDespues + otros.repetidosDespues,
     duplicados: duplicados + otros.duplicados,
     porRevisar: porRevisar + otros.porRevisar,
+    malEscritos: malEscritos + otros.malEscritos,
     descartados: descartados + otros.descartados,
   );
 }
@@ -284,6 +294,9 @@ class Apoyo {
     required this.nombreLeido,
     required this.origen,
     required this.procedencia,
+    required this.documentoId,
+    required this.motivoRevision,
+    required this.cedulaMalEscrita,
     required this.situacion,
     required this.advertencia,
   });
@@ -299,6 +312,9 @@ class Apoyo {
     nombreLeido: json['nombreLeido'] as String,
     origen: Origen.values.byName((json['origen'] as String).toLowerCase()),
     procedencia: Procedencia.deJson(json['procedencia'] as Map<String, dynamic>),
+    documentoId: json['documentoId'] as String?,
+    motivoRevision: json['motivoRevision'] as String?,
+    cedulaMalEscrita: json['cedulaMalEscrita'] as String?,
     situacion: Situacion.deCodigo(json['situacion'] as String),
     advertencia: json['advertencia'] as String?,
   );
@@ -319,13 +335,22 @@ class Apoyo {
   final String nombreLeido;
   final Origen origen;
   final Procedencia procedencia;
+
+  /// El documento subido del que se leyó. `null` si no salió de uno.
+  final String? documentoId;
+
+  /// Qué duda dejó la lectura, si quien leyó la explicó.
+  final String? motivoRevision;
+
+  /// El número imposible que está en la hoja.
+  final String? cedulaMalEscrita;
   final Situacion situacion;
 
   /// La explicación que escribe el backend, por ejemplo con quién se repite.
   final String? advertencia;
 }
 
-enum EstadoDocumento { porLeer, repetido, retirado, desconocido }
+enum EstadoDocumento { porLeer, leido, repetido, retirado, desconocido }
 
 /// Un archivo que entregó un líder.
 class Documento {
@@ -349,6 +374,7 @@ class Documento {
     tamano: json['tamano'] as int,
     estado: switch (json['estado']) {
       'POR_LEER' => EstadoDocumento.porLeer,
+      'LEIDO' => EstadoDocumento.leido,
       'REPETIDO' => EstadoDocumento.repetido,
       'RETIRADO' => EstadoDocumento.retirado,
       _ => EstadoDocumento.desconocido,

@@ -8,6 +8,7 @@ import '../datos/modelos.dart';
 import '../resultados/seleccion.dart';
 import '../tema.dart';
 import 'formulario_revision.dart';
+import 'hoja.dart';
 
 /// Los pendientes en fila. Al resolver uno se abre el siguiente, sin volver a la lista.
 class ColaDeRevision extends StatefulWidget {
@@ -15,6 +16,7 @@ class ColaDeRevision extends StatefulWidget {
     required this.api,
     required this.campana,
     required this.seleccion,
+    required this.situacion,
     required this.total,
     required this.alActualizar,
     super.key,
@@ -23,6 +25,7 @@ class ColaDeRevision extends StatefulWidget {
   final Api api;
   final Campana campana;
   final Seleccion seleccion;
+  final Situacion situacion;
   final int total;
   final VoidCallback alActualizar;
 
@@ -31,12 +34,15 @@ class ColaDeRevision extends StatefulWidget {
 }
 
 class _ColaDeRevisionState extends State<ColaDeRevision> {
+  /// Desde aquí caben la lista, el formulario y la hoja.
+  static const _anchoConHoja = 1200.0;
+
   late Future<List<Apoyo>> _pendientes = _pedir();
   final _resueltos = <String>{};
   String? _elegido;
 
   Future<List<Apoyo>> _pedir() =>
-      widget.api.apoyos(widget.campana.id, widget.seleccion.filtro(situacion: Situacion.porRevisar));
+      widget.api.apoyos(widget.campana.id, widget.seleccion.filtro(situacion: widget.situacion));
 
   void _alResolver(Apoyo resuelto, List<Apoyo> quedaban) {
     final posicion = quedaban.indexWhere((a) => a.id == resuelto.id);
@@ -69,15 +75,18 @@ class _ColaDeRevisionState extends State<ColaDeRevision> {
         );
       }
       final actual = quedan.firstWhere((a) => a.id == _elegido, orElse: () => quedan.first);
-      final formulario = FormularioRevision(
-        key: ValueKey(actual.id),
-        api: widget.api,
-        campana: widget.campana,
-        apoyo: actual,
-        alResolver: () => _alResolver(actual, quedan),
-      );
+      final hoja = Hoja.de(widget.api, widget.campana.id, actual);
       return LayoutBuilder(
         builder: (context, medidas) {
+          final hojaAlLado = medidas.maxWidth >= _anchoConHoja && (hoja?.seVeEnElNavegador ?? false);
+          final formulario = FormularioRevision(
+            key: ValueKey(actual.id),
+            api: widget.api,
+            campana: widget.campana,
+            apoyo: actual,
+            hoja: hojaAlLado ? null : hoja,
+            alResolver: () => _alResolver(actual, quedan),
+          );
           final titulo = Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Text(
@@ -145,7 +154,12 @@ class _ColaDeRevisionState extends State<ColaDeRevision> {
                 ),
               ),
               const VerticalDivider(width: 1),
-              Expanded(child: formulario),
+              if (hojaAlLado) ...[
+                SizedBox(width: 440, child: formulario),
+                const VerticalDivider(width: 1),
+                Expanded(child: PanelDeLaHoja(hoja: hoja!)),
+              ] else
+                Expanded(child: formulario),
             ],
           );
         },

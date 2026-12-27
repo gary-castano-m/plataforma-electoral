@@ -30,8 +30,8 @@ class FiltroApoyos {
     'liderId': ?liderId,
     if (conSublideres) 'conSublideres': 'true',
     'grupoId': ?grupoId,
-    // Estas dos no dependen de comparar con los demás registros. Pedirlas por estado es mucho más rápido.
-    if (situacion case Situacion.porRevisar || Situacion.descartado)
+    // Estas tres no dependen de comparar con los demás registros. Pedirlas por estado es mucho más rápido.
+    if (situacion case Situacion.porRevisar || Situacion.malEscrita || Situacion.descartado)
       'estado': situacion!.codigo
     else
       'situacion': ?situacion?.codigo,
@@ -97,6 +97,16 @@ class Api {
 
   Future<void> descartar(String campanaId, String apoyoId, {required String motivo}) =>
       _pedir('POST', '/api/campanas/$campanaId/apoyos/$apoyoId/descarte', cuerpo: {'motivo': motivo});
+
+  /// La hoja dice [cedula], aunque ese número no pueda ser una cédula. Queda guardado así, y no cuenta.
+  Future<Apoyo> marcarMalEscrita(String campanaId, String apoyoId, {required String cedula}) async {
+    final respuesta = await _pedir(
+      'POST',
+      '/api/campanas/$campanaId/apoyos/$apoyoId/mal-escrita',
+      cuerpo: {'cedula': cedula},
+    );
+    return Apoyo.deJson(respuesta as Map<String, dynamic>);
+  }
 
   /// Del más reciente al más antiguo. Sin líder, los de toda la campaña.
   Future<List<Documento>> documentos(String campanaId, {String? liderId, int pagina = 0}) async {

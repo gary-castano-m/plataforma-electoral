@@ -40,8 +40,8 @@ public record DocumentoConsultado(Documento documento, String entregadoPor, Loca
         return switch (estado()) {
             case POR_LEER -> "Guardado. Falta leer sus registros.";
             case LEIDO -> registros == 0
-                    ? "Leído. No tenía registros."
-                    : "Leído. Se guardaron " + registros + (registros == 1 ? " registro." : " registros.");
+                    ? "No tenía registros."
+                    : "Se guardaron " + registros + (registros == 1 ? " registro." : " registros.");
             case REPETIDO -> "Es idéntico a uno que " + entregadoPor + " ya había entregado, con fecha "
                     + DIA.format(yaEntregadoEl) + ". No se lee otra vez, para no contar dos veces a las mismas personas.";
             case RETIRADO -> "Motivo: " + documento.motivoRetiro();

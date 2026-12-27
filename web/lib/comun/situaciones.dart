@@ -49,6 +49,13 @@ class Apariencia {
       icono: Icons.visibility_outlined,
       explicacion: 'Una persona tiene que confirmar lo que se leyó.',
     ),
+    Situacion.malEscrita => const Apariencia(
+      nombre: 'Cédula mal escrita',
+      color: Color(0xFFA0499A),
+      fondo: Color(0xFFF5E6F4),
+      icono: Icons.edit_off_outlined,
+      explicacion: 'El número que está en la hoja no puede ser una cédula. Cuentan si se corrigen.',
+    ),
     Situacion.descartado => const Apariencia(
       nombre: 'Descartado',
       color: Color(0xFF3E4651),
@@ -80,6 +87,7 @@ const situacionesQueNoCuentan = [
   Situacion.repetidoDespues,
   Situacion.duplicadoPropio,
   Situacion.porRevisar,
+  Situacion.malEscrita,
   Situacion.descartado,
 ];
 
