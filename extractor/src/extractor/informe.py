@@ -34,7 +34,9 @@ class Resta:
     razones: list[str]
 
 
-def escribir_informe(entrega: Path, persona: str, archivos: list[dict[str, str]]) -> Path:
+def escribir_informe(
+    entrega: Path, campana: str, persona: str, archivos: list[dict[str, str]]
+) -> Path:
     """`archivos` es el registro de lo que ha llegado (entregas.csv) de esa persona."""
     nuevas = leer_csv(entrega / "cedulas.csv")
     repetidas = leer_csv(entrega / "repetidas.csv")
@@ -59,7 +61,7 @@ def escribir_informe(entrega: Path, persona: str, archivos: list[dict[str, str]]
     hasta_hoy, cuantas = _presentado_en_total(entrega, archivos)
     dia = fecha_larga(entrega.name)
     partes = [
-        f"<h1>Entrega de {escape(persona)}</h1><p>{dia}</p>",
+        f"<h1>Entrega de {escape(persona)}</h1><p>Campaña: {escape(campana)}. {dia}</p>",
         f'<p class="resumen">Presentó <b>{_registros(presentados)}</b> y '
         f"{'cuenta' if len(nuevas) == 1 else 'cuentan'} <b>{len(nuevas)}</b>.</p>",
         _tabla_de_restas(presentados, restas, len(nuevas)),
@@ -77,7 +79,7 @@ def escribir_informe(entrega: Path, persona: str, archivos: list[dict[str, str]]
         partes.append("<h2>Qué pasó con cada registro</h2>" + _tabla_de_detalle(detalle))
     plantilla = Path(__file__).with_name("informe_plantilla.html").read_text("utf-8")
     ruta = entrega / ARCHIVO
-    pagina = plantilla.replace("{{TITULO}}", escape(f"Entrega de {persona}, {dia}"))
+    pagina = plantilla.replace("{{TITULO}}", escape(f"{campana}: entrega de {persona}, {dia}"))
     ruta.write_text(pagina.replace("{{CONTENIDO}}", "\n".join(partes)), "utf-8")
     return ruta
 

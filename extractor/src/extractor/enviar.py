@@ -1,7 +1,8 @@
 """Lleva una entrega ya cerrada a la plataforma: cada archivo y los registros que se leyeron de él.
 
-    python -m extractor.enviar Listados "Listados/Marta Gómez/2026-12-24" --campana "Mi campaña"
+    python -m extractor.enviar Listados "Listados/Edil - Ana Ruiz/Marta Gómez/2026-12-24"
 
+La campaña sale de la carpeta, así que en la plataforma debe llamarse igual: "Edil - Ana Ruiz".
 Se puede repetir sin miedo. Antes de subir un archivo se mira si la plataforma ya lo tiene, así que
 si algo se corta a la mitad, la segunda vez sigue donde quedó.
 """
@@ -17,6 +18,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .campanas import carpeta_de_campana
 from .entregas import CARPETA_DE_ENTREGA
 from .proceso import leer_csv
 from .reglas import normalizar
@@ -126,9 +128,8 @@ class Plataforma:
             ) from error
 
 
-def enviar(
-    raiz: Path, entrega: Path, campana: str, plataforma: Plataforma, crear: bool = False
-) -> Enviado:
+def enviar(raiz: Path, entrega: Path, plataforma: Plataforma, crear: bool = False) -> Enviado:
+    base = carpeta_de_campana(raiz, entrega)
     if not (entrega / "cedulas.csv").exists():
         raise ErrorDeEnvio(f"{entrega.name} no se ha terminado de leer: primero hay que cerrarla")
     dia = CARPETA_DE_ENTREGA.fullmatch(entrega.name)[1]
@@ -138,8 +139,8 @@ def enviar(
         raise ErrorDeEnvio(f"hay registros de un archivo que no está: {min(perdidos)}")
 
     enviado = Enviado()
-    campana = plataforma.campana(campana)
-    cadena = entrega.parent.relative_to(raiz).parts
+    campana = plataforma.campana(base.name)
+    cadena = entrega.parent.relative_to(base).parts
     lider, enviado.creados = plataforma.lider(campana, cadena, crear)
     # Los del líder y también los de sus sublíderes: solo sirven los suyos.
     ya_estan = [d for d in plataforma.documentos(campana, lider) if d["liderId"] == lider]
@@ -250,7 +251,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="extractor.enviar", description=__doc__)
     parser.add_argument("raiz", type=Path, help="la carpeta Listados")
     parser.add_argument("entrega", type=Path, help="la carpeta de una entrega ya cerrada")
-    parser.add_argument("--campana", required=True, help="el nombre de la campaña")
     parser.add_argument(
         "--crear", action="store_true", help="crea los líderes y sublíderes que no existan"
     )
@@ -260,7 +260,6 @@ def main() -> None:
         enviado = enviar(
             args.raiz.resolve(),
             args.entrega.resolve(),
-            args.campana,
             Plataforma(args.api),
             args.crear,
         )

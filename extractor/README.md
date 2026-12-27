@@ -77,20 +77,35 @@ Una cédula sale lista solo si dos lecturas seguras escribieron lo mismo, la úl
 
 ### Las entregas de los líderes
 
-Un líder entrega hoy unos registros, mañana otros y en un mes muchos más. Es como una ventanilla: los papeles se dejan en `Por leer` y adentro se archivan por persona y fecha ([decisión 0008](../docs/decisiones/0008-archivo-de-entregas.md)).
+Un líder entrega hoy unos registros, mañana otros y en un mes muchos más. Es como una ventanilla: los papeles se dejan en `Por leer` y adentro se archivan por campaña, persona y fecha (decisiones [0008](../docs/decisiones/0008-archivo-de-entregas.md) y [0017](../docs/decisiones/0017-listados-por-campana.md)).
+
+La campaña va primero porque un mismo líder puede traer un listado para un edil y otro para un gobernador. Si Marta entrega a Ana Ruiz en los dos, Ana cuenta en los dos: son elecciones distintas. Dentro de cada uno sí se buscan repetidas.
 
 ```
 Listados/
   Por leer/                  aquí se ponen los archivos
-    Marta Gómez/             los de la líder
-      Pedro Ruiz/            los de su sublíder
-  Marta Gómez/
-    2026-12-24/              una entrega: originales/, cedulas.csv, mal_escritas.csv, revision.csv, informe.html
-    2027-01-25/
-    acumulado.csv            sus cédulas sin repetir, con la fecha de la primera vez
-    Pedro Ruiz/2026-12-24/
-  entregas.csv               qué archivo llegó, cuándo y de quién
+    Edil - Eva Gil/          la campaña: cargo y candidato
+      Marta Gómez/           los de la líder
+        Pedro Ruiz/          los de su sublíder
+    Gobernación - Leo Paz/
+      Marta Gómez/           la misma líder, otro listado
+  Edil - Eva Gil/
+    entregas.csv             qué archivo llegó, cuándo y de quién
+    Marta Gómez/
+      2026-12-24/            una entrega: originales/, cedulas.csv, mal_escritas.csv, revision.csv, informe.html
+      2027-01-25/
+      acumulado.csv          sus cédulas sin repetir, con la fecha de la primera vez
+      Pedro Ruiz/2026-12-24/
+  Gobernación - Leo Paz/     lo mismo, aparte
 ```
+
+Cada campaña se crea una vez, con el cargo (Edil, Concejo, Alcaldía, Asamblea o Gobernación) y el candidato:
+
+```powershell
+python -m extractor.entregas campana "C:\ruta\Listados" "Edil - Eva Gil"
+```
+
+Lo que llegue sin una campaña creada se queda en `Por leer` y el programa lo dice. No adivina para quién es.
 
 A veces llega de nuevo una hoja ya entregada. Si es el mismo archivo, ni se lee. Si es otra foto de la misma hoja, el archivo cambia pero las personas no: cuando casi todas sus cédulas ya estaban juntas en otra hoja, es la misma ([decisión 0009](../docs/decisiones/0009-hojas-y-registros-repetidos.md)). Ejemplo, con 15 personas por hoja:
 
@@ -115,9 +130,10 @@ Se le pide a Claude Code, dentro del proyecto: *"lee lo nuevo"*. Los pasos está
 Los CSV se quedan en la carpeta. Para ver esos registros en la web hay que enviarlos al backend, que debe estar encendido en este mismo computador:
 
 ```powershell
-python -m extractor.enviar "C:\ruta\Listados" "C:\ruta\Listados\Marta Gómez\2026-12-24" --campana "Mi campaña"
+python -m extractor.enviar "C:\ruta\Listados" "C:\ruta\Listados\Edil - Eva Gil\Marta Gómez\2026-12-24"
 ```
 
+- La campaña sale de la carpeta, y en la plataforma debe llamarse igual. Así un listado no termina en otra por escribir mal un nombre.
 - Sube cada archivo original y, amarrados a él, los registros que se leyeron ([decisión 0015](../docs/decisiones/0015-de-la-lectura-a-la-campana.md)).
 - Si el líder o un sublíder no existe, se detiene y dice cuál falta. Un nombre mal leído no debe volverse un líder nuevo sin que nadie lo note. Con `--crear` los crea.
 - Se puede repetir: antes de subir pregunta qué hay, así que no duplica y sigue donde quedó si algo se cortó.
