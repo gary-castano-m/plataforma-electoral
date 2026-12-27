@@ -39,6 +39,8 @@ public record Apoyo(
         Instant creadoEn,
         Instant revisadoEn) {
 
+    private static final String YA_VENIA = "el mismo renglón ya venía en una hoja anterior";
+
     /**
      * Decide si el apoyo entra confirmado o por revisar. Lo dudoso no se cuela, y tampoco se pierde.
      *
@@ -77,8 +79,12 @@ public record Apoyo(
         String nombre = nombreLegible(datos.nombre());
         String malEscrita = Textos.opcional(datos.cedula());
         EstadoApoyo estado = EstadoApoyo.POR_REVISAR;
-        if (renglon.resultado() == RenglonLeido.Resultado.LISTO && cedula != null && nombre != null) {
+        boolean repetido = renglon.resultado() == RenglonLeido.Resultado.REPETIDO;
+        boolean completo = cedula != null && nombre != null;
+        if (completo && (repetido || renglon.resultado() == RenglonLeido.Resultado.LISTO)) {
             estado = EstadoApoyo.CONFIRMADO;
+        } else if (repetido) {
+            estado = EstadoApoyo.DESCARTADO;
         } else if (renglon.resultado() == RenglonLeido.Resultado.MAL_ESCRITO && cedula == null && malEscrita != null) {
             estado = EstadoApoyo.MAL_ESCRITA;
         }
@@ -89,9 +95,10 @@ public record Apoyo(
                 documento.tipo().origen(),
                 new Procedencia(documento.entregadoEl(), documento.nombre(), renglon.hoja(), renglon.renglon()),
                 documento.id(),
-                estado == EstadoApoyo.POR_REVISAR ? Textos.opcional(renglon.motivo()) : null,
+                estado == EstadoApoyo.POR_REVISAR || estado == EstadoApoyo.DESCARTADO
+                        ? Textos.opcional(renglon.motivo()) : null,
                 estado == EstadoApoyo.MAL_ESCRITA ? malEscrita : null,
-                estado, null, ahora, null);
+                estado, estado == EstadoApoyo.DESCARTADO ? YA_VENIA : null, ahora, null);
     }
 
     /**

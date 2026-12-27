@@ -129,10 +129,10 @@ class ApoyosPostgres implements Apoyos {
         jdbc.sql("""
                 insert into apoyo (id, campana_id, lider_id, cedula, nombre, celular, puesto_reportado,
                                    cedula_leida, nombre_leido, origen, entregado_el, archivo, hoja, renglon,
-                                   documento_id, motivo_revision, cedula_mal_escrita, estado, creado_en, revisado_en)
+                                   documento_id, motivo_revision, cedula_mal_escrita, estado, motivo_descarte, creado_en, revisado_en)
                 values (:id, :campanaId, :liderId, :cedula, :nombre, :celular, :puestoReportado,
                         :cedulaLeida, :nombreLeido, :origen, :entregadoEl, :archivo, :hoja, :renglon,
-                        :documentoId, :motivoRevision, :cedulaMalEscrita, :estado, :creadoEn, :revisadoEn)
+                        :documentoId, :motivoRevision, :cedulaMalEscrita, :estado, :motivoDescarte, :creadoEn, :revisadoEn)
                 """)
                 .param("id", apoyo.id())
                 .param("campanaId", apoyo.campanaId())
@@ -152,6 +152,7 @@ class ApoyosPostgres implements Apoyos {
                 .param("motivoRevision", apoyo.motivoRevision())
                 .param("cedulaMalEscrita", apoyo.cedulaMalEscrita())
                 .param("estado", apoyo.estado().name())
+                .param("motivoDescarte", apoyo.motivoDescarte())
                 .param("creadoEn", Fechas.aBaseDeDatos(apoyo.creadoEn()))
                 .param("revisadoEn", Fechas.aBaseDeDatos(apoyo.revisadoEn()))
                 .update();

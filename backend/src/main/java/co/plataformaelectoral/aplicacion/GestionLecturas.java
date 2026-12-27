@@ -79,6 +79,7 @@ public class GestionLecturas {
                 cuantos.getOrDefault(EstadoApoyo.CONFIRMADO, 0L),
                 cuantos.getOrDefault(EstadoApoyo.POR_REVISAR, 0L),
                 cuantos.getOrDefault(EstadoApoyo.MAL_ESCRITA, 0L),
+                cuantos.getOrDefault(EstadoApoyo.DESCARTADO, 0L),
                 creados);
     }
 

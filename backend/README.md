@@ -89,6 +89,7 @@ Un documento es el archivo que entregó un líder: un PDF, una foto, un Word, un
 | `LISTO` | Entra `CONFIRMADO`: dos lecturas coincidieron y tiene forma de cédula |
 | `DUDOSO` | Entra `POR_REVISAR`, con el motivo de la duda |
 | `MAL_ESCRITO` | Entra `MAL_ESCRITA` |
+| `REPETIDO` | Con cédula entra `CONFIRMADO` y el backend calcula la repetición. Sin cédula, porque hubo dudas las dos veces, entra `DESCARTADO` con el motivo: se revisa solo el primero |
 
 El backend le vuelve a mirar la forma a cada número. Si uno viene como `LISTO` y no la cumple, va a revisión. Un documento se lee una sola vez, y sus renglones se guardan todos o ninguno.
 

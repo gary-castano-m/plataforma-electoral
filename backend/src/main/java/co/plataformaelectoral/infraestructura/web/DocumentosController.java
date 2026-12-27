@@ -57,7 +57,8 @@ class DocumentosController {
     }
 
     record Renglon(
-            @NotNull @Schema(description = "LISTO cuenta de una vez, DUDOSO va a revisión y MAL_ESCRITO no cuenta")
+            @NotNull @Schema(description = "LISTO cuenta de una vez, DUDOSO va a revisión, MAL_ESCRITO no cuenta y "
+                    + "REPETIDO ya venía en una hoja anterior del mismo líder")
             RenglonLeido.Resultado resultado,
             @Size(max = 200) @Schema(example = "1900000101") String cedula,
             @Size(max = 500) @Schema(example = "Ana Prueba Uno") String nombre,
@@ -66,7 +67,7 @@ class DocumentosController {
             @Size(max = 200) @Schema(nullable = true, description = "Quién lo recogió, si la hoja lo dice") String sublider,
             @Min(1) @Schema(nullable = true, example = "1") Integer hoja,
             @Min(1) @Schema(nullable = true, example = "5") Integer renglon,
-            @Size(max = 500) @Schema(nullable = true, description = "Si es dudoso, por qué") String motivo) {
+            @Size(max = 500) @Schema(nullable = true, description = "Por qué es dudoso, o dónde estaba antes si es repetido") String motivo) {
 
         RenglonLeido leido() {
             return new RenglonLeido(
@@ -78,7 +79,7 @@ class DocumentosController {
     }
 
     record LecturaRespuesta(
-            DocumentoRespuesta documento, long confirmados, long porRevisar, long malEscritos,
+            DocumentoRespuesta documento, long confirmados, long porRevisar, long malEscritos, long descartados,
             List<String> sublideresCreados) {
     }
 
@@ -152,7 +153,7 @@ class DocumentosController {
                 campanaId, documentoId, datos.renglones().stream().map(Renglon::leido).toList(), crearSublideres);
         return new LecturaRespuesta(
                 DocumentoRespuesta.de(r.documento()), r.confirmados(), r.porRevisar(), r.malEscritos(),
-                r.sublideresCreados());
+                r.descartados(), r.sublideresCreados());
     }
 
     @PostMapping("/documentos/{documentoId}/retiro")

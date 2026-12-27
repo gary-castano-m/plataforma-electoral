@@ -235,6 +235,23 @@ class DocumentosApiTest {
     }
 
     @Test
+    void unRepetidoSinCedulaNoSeRevisaDosVeces() throws Exception {
+        String lunes = leer(subir(marta, "lunes.pdf", "%PDF-l8", "2026-12-20"), "$.id");
+        String martes = leer(subir(marta, "martes.pdf", "%PDF-l9", "2026-12-21"), "$.id");
+        registrarLectura(lunes, false,
+                renglon("LISTO", "1900000101", "Ana Prueba", null, 1), renglon("DUDOSO", "", "Beto Prueba", null, 2));
+
+        MvcTestResult lectura = registrarLectura(martes, false,
+                renglon("REPETIDO", "1900000101", "Ana Prueba", null, 1),
+                renglon("REPETIDO", "", "Beto Prueba", null, 2));
+
+        assertThat(cuerpo(lectura)).contains("\"confirmados\":1", "\"porRevisar\":0", "\"descartados\":1");
+        assertThat(situaciones()).containsExactly("SIN_VALIDAR", "POR_REVISAR", "DUPLICADO_PROPIO", "DESCARTADO");
+        assertThat(JsonPath.<String>read(cuerpo(ver("/apoyos")), "$[3].advertencia"))
+                .contains("el mismo renglón ya venía en una hoja anterior");
+    }
+
+    @Test
     void unaCampanaNoRegistraLecturasEnDocumentosDeOtra() throws Exception {
         String ajeno = leer(subir(marta, "a.pdf", "%PDF-l7", null), "$.id");
         campana = crearCampana();

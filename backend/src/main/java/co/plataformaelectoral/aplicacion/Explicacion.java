@@ -39,7 +39,7 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Str
         agregar(restas, MotivoResta.CEDULA_MAL_ESCRITA, totales.malEscritos(),
                 "En la hoja está escrito un número que no puede ser una cédula. Cuentan si se corrigen.", List.of());
         agregar(restas, MotivoResta.DESCARTADO, totales.descartados(),
-                "Una persona los revisó y los descartó.", conteos(descartes));
+                "Se descartaron, cada uno con su motivo.", conteos(descartes));
         return new Explicacion(totales.entregados(), restas, totales.cuentan(), resumen(totales, restas));
     }
 
