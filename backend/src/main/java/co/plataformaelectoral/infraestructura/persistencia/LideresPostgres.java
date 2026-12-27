@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import co.plataformaelectoral.aplicacion.puertos.Lideres;
+import co.plataformaelectoral.dominio.Cedula;
 import co.plataformaelectoral.dominio.Lider;
 
 @Repository
@@ -24,12 +25,13 @@ class LideresPostgres implements Lideres {
     @Override
     public void guardar(Lider lider) {
         jdbc.sql("""
-                insert into lider (id, campana_id, nombre, lider_padre_id, grupo_id, creado_en)
-                values (:id, :campanaId, :nombre, :liderPadreId, :grupoId, :creadoEn)
+                insert into lider (id, campana_id, nombre, cedula, lider_padre_id, grupo_id, creado_en)
+                values (:id, :campanaId, :nombre, :cedula, :liderPadreId, :grupoId, :creadoEn)
                 """)
                 .param("id", lider.id())
                 .param("campanaId", lider.campanaId())
                 .param("nombre", lider.nombre())
+                .param("cedula", numero(lider))
                 .param("liderPadreId", lider.liderPadreId())
                 .param("grupoId", lider.grupoId())
                 .param("creadoEn", Fechas.aBaseDeDatos(lider.creadoEn()))
@@ -43,6 +45,19 @@ class LideresPostgres implements Lideres {
                 .param("campanaId", lider.campanaId())
                 .param("id", lider.id())
                 .update();
+    }
+
+    @Override
+    public void actualizarCedula(Lider lider) {
+        jdbc.sql("update lider set cedula = :cedula where campana_id = :campanaId and id = :id")
+                .param("cedula", numero(lider))
+                .param("campanaId", lider.campanaId())
+                .param("id", lider.id())
+                .update();
+    }
+
+    private static String numero(Lider lider) {
+        return lider.cedula() == null ? null : lider.cedula().numero();
     }
 
     @Override
@@ -63,10 +78,12 @@ class LideresPostgres implements Lideres {
     }
 
     private Lider leer(ResultSet fila, int numero) throws SQLException {
+        String cedula = fila.getString("cedula");
         return new Lider(
                 fila.getObject("id", UUID.class),
                 fila.getObject("campana_id", UUID.class),
                 fila.getString("nombre"),
+                cedula == null ? null : new Cedula(cedula),
                 fila.getObject("lider_padre_id", UUID.class),
                 fila.getObject("grupo_id", UUID.class),
                 Fechas.leer(fila, "creado_en"));
