@@ -56,3 +56,13 @@ def test_otro_cargo_no_es_la_misma_eleccion(tmp_path):
     cerrar_todo(tmp_path)
     assert revisar(tmp_path) == ""
     assert not (tmp_path / "alertas.html").exists()
+
+
+def test_la_alerta_ve_todos_los_niveles_y_muestra_la_cadena(tmp_path):
+    poner(tmp_path, UNA, "Marta Gómez/Pedro Ruiz/Sara León/Iván Toro", "Ana Ruiz;45000501")
+    poner(tmp_path, OTRA, "Julio Castro/Eva Mora/Sara León", "Ana Ruiz;45000501")
+    assert "1 líder o sublíder" in cerrar_todo(tmp_path).alerta
+    revisar(tmp_path)
+    pagina = (tmp_path / "alertas.html").read_text("utf-8")
+    assert "MARTA GÓMEZ / PEDRO RUIZ / SARA LEÓN / IVÁN TORO" in pagina
+    assert "JULIO CASTRO / EVA MORA / SARA LEÓN" in pagina

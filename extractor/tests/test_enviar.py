@@ -134,3 +134,36 @@ def test_los_datos_no_salen_de_este_computador(url):
 )
 def test_partir_ubicacion(ubicacion, partes):
     assert partir_ubicacion(ubicacion) == partes
+
+
+def test_se_envia_al_ultimo_de_la_cadena_con_los_niveles_que_haya(tmp_path):
+    cadena = ("Juan Mora", "Pedro Ruiz", "Sara León", "Iván Toro")
+    entregar(tmp_path, LUNES, h0=HOJA)
+    archivo = tmp_path.joinpath(POR_LEER, EDIL, *cadena, "lista.csv")
+    archivo.parent.mkdir(parents=True)
+    archivo.write_text("Nombre;Cédula\nLuz Díaz;45000502", "utf-8")
+    entrega = recibir(tmp_path, LUNES).entregas[0]
+    cerrar(tmp_path, entrega)
+    p = PlataformaFalsa()
+    enviar(tmp_path, entrega, p)
+    assert p.docs[0]["liderId"] == "/".join(cadena)
+
+
+def test_crea_cada_nivel_debajo_del_anterior():
+    creados = []
+
+    def json(metodo, ruta, datos=None):
+        if metodo == "GET":
+            return [{"id": 1, "nombre": "JUAN MORA", "liderPadreId": None}]
+        creados.append(datos)
+        return {"id": len(creados) + 1, **datos}
+
+    p = Plataforma()
+    p._json = json
+    ultimo, nuevos = p.lider("c", ("Juan Mora", "Pedro Ruiz", "Sara León"), crear=True)
+    assert (ultimo, nuevos) == (3, ["Pedro Ruiz", "Sara León"])
+    # Debajo de quién va cada uno, y sin grupo: el grupo es opcional y se pone en la plataforma.
+    assert creados == [
+        {"nombre": "Pedro Ruiz", "liderPadreId": 1},
+        {"nombre": "Sara León", "liderPadreId": 2},
+    ]

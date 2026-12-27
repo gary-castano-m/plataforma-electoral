@@ -147,13 +147,17 @@ def _ya_entregado(persona: Path) -> Iterator[Previo]:
 
 
 def _asignar(registro: Registro, cadena: tuple[str, ...]) -> None:
-    """La carpeta manda. Si la hoja trae otro nombre arriba, es alguien que trabaja con él."""
+    """La carpeta manda: Marta / Pedro / Sara, con los niveles que haya.
+
+    Si la hoja trae arriba un nombre que no está en esa cadena, es alguien que trabaja con el
+    último.
+    """
     en_la_hoja = registro.sublider or registro.lider
     registro.lider = cadena[0].upper()
-    if len(cadena) > 1:
-        registro.sublider = cadena[-1].upper()
+    if any(_misma_persona(en_la_hoja, nombre) for nombre in cadena):
+        registro.sublider = cadena[-1].upper() if len(cadena) > 1 else ""
     else:
-        registro.sublider = "" if _misma_persona(en_la_hoja, cadena[0]) else en_la_hoja
+        registro.sublider = en_la_hoja
 
 
 def _misma_persona(a: str, b: str) -> bool:

@@ -99,6 +99,8 @@ Listados/
   Gobernación - Leo Paz/     lo mismo, aparte
 ```
 
+Un sublíder puede tener sus propios sublíderes, con los niveles que hagan falta: `Marta Gómez/Pedro Ruiz/Sara León/`. Los grupos no son carpetas: son opcionales y se asignan en la plataforma. Una carpeta con el nombre de un grupo se tomaría como un líder.
+
 Cada campaña se crea una vez, con el cargo (Edil, Concejo, Alcaldía, Asamblea o Gobernación) y el candidato:
 
 ```powershell

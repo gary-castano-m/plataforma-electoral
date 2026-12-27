@@ -122,8 +122,10 @@ def _cedulas(base: Path) -> dict[str, dict]:
     """Cada cédula que cuenta, con quién la entregó primero."""
     cedulas = {}
     for entrega in sorted(_entregas(base), key=lambda r: r.name):
+        cadena = [n.upper() for n in entrega.parent.relative_to(base).parts]
         for f in leer_csv(entrega / "cedulas.csv"):
-            quien = " / ".join(p for p in (f["lider"], f["sublider"]) if p)
+            de_la_hoja = [f["sublider"]] if f["sublider"] not in ("", *cadena) else []
+            quien = " / ".join(cadena + de_la_hoja)
             dato = {"nombre": f["nombre"], "quien": quien, "entrega": entrega.name}
             cedulas.setdefault(f["cedula"], dato)
     return cedulas

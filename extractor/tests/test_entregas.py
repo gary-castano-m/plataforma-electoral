@@ -104,7 +104,27 @@ def test_lo_que_no_dice_de_quien_es_se_queda(tmp_path):
     ],
 )
 def test_otro_nombre_escrito_en_la_hoja_queda_como_sublider(tmp_path, en_la_hoja, sublider):
-    foto = tmp_path / POR_LEER / EDIL / "Marta Gómez" / "hoja.jpg"
+    assert sublider_de_la_hoja(tmp_path, "Marta Gómez", en_la_hoja) == ("MARTA GÓMEZ", sublider)
+
+
+@pytest.mark.parametrize(
+    ("en_la_hoja", "sublider"),
+    [
+        ("Sara León", "SARA LEÓN"),  # trabaja con Iván, no se pierde
+        ("Iván Toro", "IVÁN TORO"),
+        ("Marta Gómez", "IVÁN TORO"),  # la hoja nombra a quien dirige: sigue siendo de Iván
+        ("", "IVÁN TORO"),
+    ],
+)
+def test_sublideres_dentro_de_sublideres(tmp_path, en_la_hoja, sublider):
+    carpeta = "Marta Gómez/Pedro Ruiz/Hugo Cano/Iván Toro"
+    assert sublider_de_la_hoja(tmp_path, carpeta, en_la_hoja) == ("MARTA GÓMEZ", sublider)
+    informe = tmp_path / EDIL / carpeta / "2026-12-24" / "informe.html"
+    assert "Marta Gómez / Pedro Ruiz / Hugo Cano / Iván Toro" in informe.read_text("utf-8")
+
+
+def sublider_de_la_hoja(tmp_path, carpeta, en_la_hoja):
+    foto = tmp_path / POR_LEER / EDIL / carpeta / "hoja.jpg"
     crear_campana(tmp_path, EDIL, POR_LEER)
     foto.parent.mkdir(parents=True)
     Image.new("RGB", (900, 1200), "white").save(foto)
@@ -114,7 +134,7 @@ def test_otro_nombre_escrito_en_la_hoja_queda_como_sublider(tmp_path, en_la_hoja
             filas = [[1, 0, en_la_hoja, "", "", ""], [1, 1, *ANA, "", ""]]
             csv.writer(f, delimiter=";").writerows([COLUMNAS_LECTURA, *filas])
     registro = cerrar(tmp_path, entrega)[0]
-    assert (registro.lider, registro.sublider) == ("MARTA GÓMEZ", sublider)
+    return registro.lider, registro.sublider
 
 
 def test_una_entrega_cerrada_no_se_pisa(tmp_path):

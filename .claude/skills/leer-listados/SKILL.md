@@ -10,7 +10,7 @@ Los listados traen datos personales sensibles. No pongas nombres ni cédulas en 
 Desde `extractor/`, con el entorno de Python activo:
 
 1. **Archiva lo nuevo.** `python -m extractor.entregas recibir <Listados>` mueve lo que haya en `Por leer` y lista las entregas por leer. Si entregaron otro día, agrega `--fecha 2026-12-24`: la fecha decide a quién le cuenta una cédula repetida.
-   - Si llegó por el chat o quedó un archivo suelto, ponlo antes en `Por leer/<campaña>/<líder>/` (o `Por leer/<campaña>/<líder>/<sublíder>/`). La campaña es el cargo y el candidato: `Edil - Eva Gil`. Si no sabes para qué campaña o de quién es, pregunta; no lo adivines.
+   - Si llegó por el chat o quedó un archivo suelto, ponlo antes en `Por leer/<campaña>/<líder>/` (o `Por leer/<campaña>/<líder>/<sublíder>/`, con un nivel más por cada sublíder de otro sublíder; los grupos no llevan carpeta). La campaña es el cargo y el candidato: `Edil - Eva Gil`. Si no sabes para qué campaña o de quién es, pregunta; no lo adivines.
    - Lo que diga "sin una campaña ya creada" no se leyó. Si es una campaña nueva y confirman el nombre, créala con `python -m extractor.entregas campana <Listados> "<cargo> - <candidato>"`.
    - Si avisa que el mismo archivo está en dos campañas, pregunta si fue un error.
    - Repite los pasos 2 a 5 con cada entrega. Lo que sigue pasa en su carpeta `trabajo/`. Si `lote.json` no tiene hojas, ve directo al paso 5.
