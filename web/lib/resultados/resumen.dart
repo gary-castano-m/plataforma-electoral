@@ -74,7 +74,7 @@ class Resumen extends StatelessWidget {
     _Barra(totales: totales, alElegir: alElegir),
     const SizedBox(height: 16),
     _Total(nombre: 'Entregados', cantidad: totales.entregados, totales: totales),
-    for (final situacion in situacionesQueNoCuentan)
+    for (final situacion in situacionesQueNoCuentan.where(_seMuestra))
       _Parte(
         situacion: situacion,
         totales: totales,
@@ -99,11 +99,18 @@ class Resumen extends StatelessWidget {
       ),
     const Divider(height: 13),
     _Total(nombre: 'Cuentan', cantidad: totales.cuentan, totales: totales),
-    for (final situacion in situacionesQueCuentan)
+    for (final situacion in situacionesQueCuentan.where(_seMuestra))
       _Parte(situacion: situacion, totales: totales, elegida: situacion == elegida, alElegir: alElegir),
-    const SizedBox(height: 8),
-    Text('Todavía no hay verdes: un registro pasa a verde cuando la Registraduría lo valide.', style: textos.bodySmall),
+    if (totales.validados == 0) ...[
+      const SizedBox(height: 8),
+      Text(
+        'Todavía no hay verdes: un registro pasa a verde cuando la Registraduría lo valide.',
+        style: textos.bodySmall,
+      ),
+    ],
   ];
+
+  bool _seMuestra(Situacion situacion) => !situacionesDeLaConsulta.contains(situacion) || totales.de(situacion) > 0;
 }
 
 /// Todo lo entregado partido por situación. El ancho de cada tramo es su parte del total.
