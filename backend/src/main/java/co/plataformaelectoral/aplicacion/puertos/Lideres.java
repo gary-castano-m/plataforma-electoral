@@ -13,6 +13,8 @@ public interface Lideres {
 
     void actualizarGrupo(Lider lider);
 
+    void actualizarCedula(Lider lider);
+
     Optional<Lider> buscar(UUID campanaId, UUID id);
 
     List<Lider> listar(UUID campanaId);

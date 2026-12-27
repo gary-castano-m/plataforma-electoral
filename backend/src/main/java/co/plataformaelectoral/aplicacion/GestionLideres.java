@@ -36,6 +36,13 @@ public class GestionLideres {
         return lider;
     }
 
+    public Lider anotarCedula(UUID campanaId, UUID id, String cedula) {
+        campanas.exigirActiva(campanaId);
+        Lider lider = buscar(campanaId, id).conCedula(cedula);
+        lideres.actualizarCedula(lider);
+        return lider;
+    }
+
     @Transactional(readOnly = true)
     public List<Lider> listar(UUID campanaId) {
         campanas.exigirQueExista(campanaId);
