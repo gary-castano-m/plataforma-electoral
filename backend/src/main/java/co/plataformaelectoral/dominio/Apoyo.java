@@ -12,6 +12,8 @@ import java.util.UUID;
  * @param puestoReportado dónde dice la persona que vota; opcional. El puesto oficial lo da la Registraduría
  * @param cedulaLeida lo que llegó, sin tocar: sirve para comparar después de una corrección
  * @param nombreLeido lo que llegó, sin tocar
+ * @param procedencia de qué entrega, archivo y hoja salió
+ * @param motivoDescarte por qué no servía; {@code null} si no se ha descartado
  * @param revisadoEn  cuándo lo confirmó o descartó una persona; {@code null} si nadie lo ha revisado
  */
 public record Apoyo(
@@ -25,7 +27,9 @@ public record Apoyo(
         String cedulaLeida,
         String nombreLeido,
         Origen origen,
+        Procedencia procedencia,
         EstadoApoyo estado,
+        String motivoDescarte,
         Instant creadoEn,
         Instant revisadoEn) {
 
@@ -35,7 +39,7 @@ public record Apoyo(
      * <p>Quien digita está frente a la pantalla y puede corregir, así que un dato malo se le devuelve.
      * Lo que viene de un documento no tiene a quién preguntarle en ese momento: se guarda por revisar.
      */
-    public static Apoyo nuevo(Lider lider, DatosApoyo datos, Origen origen, Instant ahora) {
+    public static Apoyo nuevo(Lider lider, DatosApoyo datos, Origen origen, Procedencia procedencia, Instant ahora) {
         Cedula cedula;
         String nombre;
         String celular;
@@ -57,7 +61,7 @@ public record Apoyo(
                 UUID.randomUUID(), lider.campanaId(), lider.id(), cedula, nombre,
                 celular, Textos.opcional(datos.puestoReportado()),
                 Textos.original(datos.cedula()), Textos.original(datos.nombre()),
-                origen, estado, ahora, null);
+                origen, procedencia, estado, null, ahora, null);
     }
 
     /**
@@ -70,12 +74,17 @@ public record Apoyo(
                 Cedula.de(correctos.cedula()), Textos.nombreObligatorio(correctos.nombre(), "de la persona"),
                 correctos.celular() == null ? celular : Celular.digitado(correctos.celular()),
                 correctos.puestoReportado() == null ? puestoReportado : Textos.opcional(correctos.puestoReportado()),
-                EstadoApoyo.CONFIRMADO, ahora);
+                EstadoApoyo.CONFIRMADO, null, ahora);
     }
 
-    public Apoyo descartar(Instant ahora) {
+    /** @param motivo obligatorio: de todo lo que no cuenta hay que poder decir por qué */
+    public Apoyo descartar(String motivo, Instant ahora) {
         exigirPorRevisar();
-        return revisado(cedula, nombre, celular, puestoReportado, EstadoApoyo.DESCARTADO, ahora);
+        String porQue = Textos.opcional(motivo);
+        if (porQue == null) {
+            throw ReglaIncumplida.datoInvalido("Escribe por qué se descarta.");
+        }
+        return revisado(cedula, nombre, celular, puestoReportado, EstadoApoyo.DESCARTADO, porQue, ahora);
     }
 
     private void exigirPorRevisar() {
@@ -85,9 +94,10 @@ public record Apoyo(
     }
 
     private Apoyo revisado(
-            Cedula cedula, String nombre, String celular, String puestoReportado, EstadoApoyo estado, Instant ahora) {
+            Cedula cedula, String nombre, String celular, String puestoReportado, EstadoApoyo estado,
+            String motivoDescarte, Instant ahora) {
         return new Apoyo(
                 id, campanaId, liderId, cedula, nombre, celular, puestoReportado, cedulaLeida, nombreLeido,
-                origen, estado, creadoEn, ahora);
+                origen, procedencia, estado, motivoDescarte, creadoEn, ahora);
     }
 }

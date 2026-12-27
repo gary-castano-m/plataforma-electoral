@@ -1,9 +1,11 @@
 package co.plataformaelectoral.aplicacion;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -17,6 +19,7 @@ import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.Lider;
 import co.plataformaelectoral.dominio.Origen;
+import co.plataformaelectoral.dominio.Procedencia;
 import co.plataformaelectoral.dominio.ReglaIncumplida;
 
 @Service
@@ -39,31 +42,31 @@ public class GestionApoyos {
         this.reloj = reloj;
     }
 
-    public ApoyoConsultado registrar(UUID campanaId, UUID liderId, DatosApoyo datos, Origen origen) {
+    public ApoyoConsultado registrar(UUID campanaId, UUID liderId, DatosApoyo datos, Origen origen, Procedencia procedencia) {
         campanas.exigirActiva(campanaId);
         Lider lider = lideres.buscar(campanaId, liderId);
-        Apoyo apoyo = Apoyo.nuevo(lider, datos, origen, reloj.instant());
+        Apoyo apoyo = Apoyo.nuevo(lider, datos, origen, procedencia, reloj.instant());
         apoyos.guardar(apoyo);
         return apoyos.consultar(campanaId, apoyo.id());
+    }
+
+    /** El día de hoy en Colombia. */
+    public LocalDate hoy() {
+        return LocalDate.ofInstant(reloj.instant(), Procedencia.COLOMBIA);
     }
 
     public ApoyoConsultado confirmar(UUID campanaId, UUID id, DatosApoyo correctos) {
         return revisar(campanaId, id, apoyo -> apoyo.confirmar(correctos, reloj.instant()));
     }
 
-    public ApoyoConsultado descartar(UUID campanaId, UUID id) {
-        return revisar(campanaId, id, apoyo -> apoyo.descartar(reloj.instant()));
+    public ApoyoConsultado descartar(UUID campanaId, UUID id, String motivo) {
+        return revisar(campanaId, id, apoyo -> apoyo.descartar(motivo, reloj.instant()));
     }
 
     @Transactional(readOnly = true)
     public List<ApoyoConsultado> listar(UUID campanaId, FiltroApoyos filtro) {
         campanas.exigirQueExista(campanaId);
-        if (filtro.liderId() != null) {
-            lideres.buscar(campanaId, filtro.liderId());
-        }
-        if (filtro.grupoId() != null) {
-            grupos.buscar(campanaId, filtro.grupoId());
-        }
+        exigirQueExistan(campanaId, filtro.liderId(), filtro.grupoId());
         return apoyos.listar(campanaId, filtro);
     }
 
@@ -95,6 +98,56 @@ public class GestionApoyos {
                     .reduce(SIN_REGISTROS, Totales::mas);
             return new ResumenGrupo(grupo.id(), grupo.nombre(), encabezados.size(), sublideres, totales);
         }).toList();
+    }
+
+    /**
+     * Por qué no cuenta todo lo que se entregó. Los filtros son los mismos del listado de apoyos.
+     *
+     * @param liderId       {@code null} para no filtrar por líder
+     * @param conSublideres si además del líder se quieren todos los que tiene por debajo
+     * @param grupoId       {@code null} para no filtrar por grupo
+     */
+    @Transactional(readOnly = true)
+    public Explicacion explicar(UUID campanaId, UUID liderId, boolean conSublideres, UUID grupoId) {
+        exigirQueExistan(campanaId, liderId, grupoId);
+        List<Lider> todos = lideres.listar(campanaId);
+        Map<UUID, Lider> porId = porId(todos);
+        Set<UUID> quienes = todos.stream()
+                .filter(lider -> liderId == null || lider.id().equals(liderId)
+                        || conSublideres && estaBajo(lider, liderId, porId))
+                .filter(lider -> grupoId == null || grupoId.equals(cabeza(lider, porId).grupoId()))
+                .map(Lider::id)
+                .collect(Collectors.toSet());
+        if (quienes.isEmpty()) {
+            return Explicacion.de(SIN_REGISTROS, List.of(), Map.of(), Map.of());
+        }
+        Map<UUID, Totales> porLider = apoyos.totalesPorLider(campanaId);
+        Totales totales = quienes.stream()
+                .map(id -> porLider.getOrDefault(id, SIN_REGISTROS)).reduce(SIN_REGISTROS, Totales::mas);
+        return Explicacion.de(
+                totales,
+                totales.duplicados() == 0 ? List.of() : apoyos.hojasRepetidas(campanaId, quienes),
+                totales.repetidosDespues() == 0 ? Map.of() : apoyos.aQuienLeCuentanLosRepetidos(campanaId, quienes),
+                totales.descartados() == 0 ? Map.of() : apoyos.motivosDeDescarte(campanaId, quienes));
+    }
+
+    private void exigirQueExistan(UUID campanaId, UUID liderId, UUID grupoId) {
+        if (liderId != null) {
+            lideres.buscar(campanaId, liderId);
+        }
+        if (grupoId != null) {
+            grupos.buscar(campanaId, grupoId);
+        }
+    }
+
+    /** Si es ese líder o trabaja para él, directamente o a través de otros. */
+    private static boolean estaBajo(Lider lider, UUID deQuien, Map<UUID, Lider> porId) {
+        for (Lider actual = lider; actual != null; actual = porId.get(actual.liderPadreId())) {
+            if (actual.id().equals(deQuien)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Lider cabeza(Lider lider, Map<UUID, Lider> porId) {
