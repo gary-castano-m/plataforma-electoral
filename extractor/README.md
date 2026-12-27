@@ -110,6 +110,20 @@ Se le pide a Claude Code, dentro del proyecto: *"lee lo nuevo"*. Los pasos está
 
 `Listados` tiene datos reales: va fuera del repositorio.
 
+### Llevar una entrega a la plataforma
+
+Los CSV se quedan en la carpeta. Para ver esos registros en la web hay que enviarlos al backend, que debe estar encendido en este mismo computador:
+
+```powershell
+python -m extractor.enviar "C:\ruta\Listados" "C:\ruta\Listados\Marta Gómez\2026-12-24" --campana "Mi campaña"
+```
+
+- Sube cada archivo original y, amarrados a él, los registros que se leyeron ([decisión 0015](../docs/decisiones/0015-de-la-lectura-a-la-campana.md)).
+- Si el líder o un sublíder no existe, se detiene y dice cuál falta. Un nombre mal leído no debe volverse un líder nuevo sin que nadie lo note. Con `--crear` los crea.
+- Se puede repetir: antes de subir pregunta qué hay, así que no duplica y sigue donde quedó si algo se cortó.
+- Las entregas de una persona se envían en orden de fecha.
+- Por ahora solo envía a `127.0.0.1`, porque la plataforma todavía no pide contraseña.
+
 **Las imágenes de las hojas sí llegan a Claude**, o sea a los servidores de Anthropic. Úsalo solo con listados que tengas autorización para tratar.
 
 ### El extractor local
@@ -172,6 +186,7 @@ El dato que más importa no es solo cuántas salen exactas, sino cuántas salen 
 | `entregas.py` | Archiva cada entrega por líder, sublíder y fecha, y arma el acumulado |
 | `repetidas.py` | Reconoce las hojas y los registros que esa persona ya había entregado |
 | `informe.py`, `informe_plantilla.html` | El informe que explica cada entrega |
+| `enviar.py` | Lleva una entrega cerrada a la plataforma |
 | `lote.py`, `instrucciones_lectura.md` | El lote de un líder: prepara las hojas y cruza las lecturas de Claude |
 | `lector_claude.py`, `clave.py` | El lector de Claude y dónde se guarda su clave |
 | `proceso.py` | Une todo y escribe los CSV |
