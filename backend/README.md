@@ -2,6 +2,16 @@
 
 La API de la plataforma: guarda campañas, líderes y apoyos, y aplica las reglas del negocio. Java 21, Spring Boot 4.2, PostgreSQL 18, arquitectura hexagonal.
 
+## Reconocer a un líder, aunque no dé su cédula
+
+Marta trajo un listado hoy y vuelve en un mes. Ese día la recibe un asistente que no la conoce. Antes de inscribirla la busca en el **directorio**, `GET /lideres/directorio`, que compara la cédula, luego el celular y luego el nombre o el apodo, y dice cuántos documentos ha entregado y cuándo fue el último.
+
+- Cada líder o sublíder recibe un **código**, como `L-0042`. La cédula, el celular y el apodo son opcionales. Para los apoyos la cédula sigue siendo obligatoria.
+- Si alguien de la campaña se parece, crear al líder responde `409` y dice quién es. Si de verdad es otra persona, se repite con `esOtraPersona: true`. Lo mismo pasa con los sublíderes que vienen en una hoja.
+- Entre campañas nadie se une solo. `GET /api/identidades/por-aclarar` pregunta "¿es el mismo?", y se responde con `/union` o `/distincion`. Al unirlos quedan con el código más antiguo. `/separacion` deshace una unión equivocada.
+- `/api/identidades` compara campañas: es solo para quien administra. El directorio de una campaña no muestra a los de otra.
+- Al subir un documento se puede anotar `recibidoPor`: quién lo recibió de manos del líder.
+
 ## El concepto
 
 ### Tres piezas

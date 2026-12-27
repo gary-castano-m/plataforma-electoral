@@ -16,7 +16,7 @@ class DocumentoTest {
     private static final byte[] PDF = "%PDF-1.7 inventado".getBytes(StandardCharsets.UTF_8);
     /** Las 8 de la noche del 26 en Colombia, que en UTC ya es el 27. */
     private static final Instant AHORA = Instant.parse("2026-12-27T01:00:00Z");
-    private static final Lider MARTA = Lider.nuevo(UUID.randomUUID(), "Marta Prueba", AHORA);
+    private static final Lider MARTA = Lider.nuevo(UUID.randomUUID(), "Marta Prueba", new CodigoLider(1), AHORA);
 
     @Test
     void sinFechaSeTomaElDiaDeHoyEnColombia() {
@@ -25,7 +25,7 @@ class DocumentoTest {
 
     @Test
     void noSePuedeEntregarEnElFuturo() {
-        assertThatThrownBy(() -> Documento.nuevo(MARTA, "lista.pdf", PDF, LocalDate.parse("2026-12-27"), AHORA))
+        assertThatThrownBy(() -> Documento.nuevo(MARTA, "lista.pdf", PDF, LocalDate.parse("2026-12-27"), null, AHORA))
                 .isInstanceOf(ReglaIncumplida.class).hasMessageContaining("posterior a hoy");
     }
 
@@ -53,7 +53,7 @@ class DocumentoTest {
     }
 
     private static Documento documento(String nombre, byte[] contenido) {
-        return Documento.nuevo(MARTA, nombre, contenido, null, AHORA);
+        return Documento.nuevo(MARTA, nombre, contenido, null, null, AHORA);
     }
 
     private static void rechaza(String nombre, byte[] contenido, String motivo) {

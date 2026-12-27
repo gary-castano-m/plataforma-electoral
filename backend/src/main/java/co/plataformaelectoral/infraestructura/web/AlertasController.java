@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import co.plataformaelectoral.aplicacion.AlertaEntreRivales;
 import co.plataformaelectoral.aplicacion.GestionAlertas;
+import co.plataformaelectoral.aplicacion.Parecido;
 import co.plataformaelectoral.aplicacion.PersonaEnComun;
 import co.plataformaelectoral.dominio.Territorio;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,14 +38,14 @@ class AlertasController {
     }
 
     record AlertaRespuesta(
-            AlertaEntreRivales.Tipo tipo, Territorio eleccion,
+            AlertaEntreRivales.Tipo tipo, Parecido motivo, Territorio eleccion,
             @Schema(description = "Campañas que no dicen a qué cargo aspiran: puede que no compitan") List<String> faltaCargo,
             AlertaEntreRivales.Aparicion una,
             AlertaEntreRivales.Aparicion otra, long personasEnComun, String explicacion, boolean atendida, String nota,
             Instant atendidaEn) {
 
         static AlertaRespuesta de(AlertaEntreRivales a) {
-            return new AlertaRespuesta(a.tipo(), a.eleccion(), a.faltaCargo(), a.una(), a.otra(), a.personasEnComun(),
+            return new AlertaRespuesta(a.tipo(), a.motivo(), a.eleccion(), a.faltaCargo(), a.una(), a.otra(), a.personasEnComun(),
                     a.explicacion(), a.atendida(), a.nota(), a.atendidaEn());
         }
     }

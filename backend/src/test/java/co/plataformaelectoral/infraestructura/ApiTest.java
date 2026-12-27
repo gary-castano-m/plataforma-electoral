@@ -604,7 +604,7 @@ class ApiTest {
         String enRival = enCampanaDe(nombre.replace("í", "i").replace("Ú", "U"), "ALCALDIA", "CARTAGENA DE INDIAS");
 
         assertThat(alerta(enPrimera).get("tipo")).isEqualTo("POSIBLE_MISMO_LIDER");
-        assertThat(alerta(enPrimera).get("explicacion").toString()).contains("a la alcaldía de", "Solo coincide el nombre");
+        assertThat(alerta(enPrimera).get("explicacion").toString()).contains("a la alcaldía de", "Solo coincide el nombre", "Di si es la misma persona");
 
         cedulaDelLider(primera, enPrimera, "1.900.000.591");
         cedulaDelLider(campana, enRival, "1900000591");
@@ -702,6 +702,142 @@ class ApiTest {
 
         assertThat(alerta(tercero).get("tipo")).isEqualTo("POSIBLE_MISMO_LIDER");
         assertThat(alerta(lider).get("explicacion").toString()).contains("1 registro en \"Campaña A\"", "1 registro en \"Rival\"");
+    }
+
+    @Test
+    void elCodigoReconoceAUnLiderSinCedulaEnTodasLasCampanas() {
+        String clave = UUID.randomUUID().toString().replace("-", "");
+        String enPrimera = enCampanaDe("Juan " + clave, "ALCALDIA", "Cartagena");
+        String codigo = codigoDe(enPrimera);
+        campana = crearCampana("Rival");
+        String enRival = enCampanaDe("Juan Carlos " + clave + " Gómez", "ALCALDIA", "Cartagena");
+        String codigoPropio = codigoDe(enRival);
+
+        assertThat(codigo).matches("L-[0-9]{4,}").isNotEqualTo(codigoPropio);
+        assertThat(preguntas(enRival)).hasSize(1);
+        assertThat(preguntas(enRival).getFirst().get("motivo")).isEqualTo("NOMBRE_PARECIDO");
+        assertThat(alerta(enRival).get("tipo")).isEqualTo("POSIBLE_MISMO_LIDER");
+
+        assertThat(identidad("union", enPrimera, enRival)).isEqualTo(200);
+        assertThat(codigoDe(enRival)).isEqualTo(codigo);
+        assertThat(preguntas(enRival)).isEmpty();
+        assertThat(alerta(enRival).get("tipo")).isEqualTo("MISMO_LIDER");
+        assertThat(pedir(HttpMethod.GET, "/api/identidades/" + codigo.toLowerCase(), null).<Object>leer("$[*].campana").toString())
+                .isEqualTo("[\"Campaña A\",\"Rival\"]");
+
+        // Era un error: se separan, recupera su código y no se vuelve a preguntar.
+        assertThat(pedir(HttpMethod.POST, "/api/identidades/separacion", Map.of("liderId", enRival)).codigo()).isEqualTo(200);
+        assertThat(codigoDe(enRival)).isEqualTo(codigoPropio);
+        assertThat(preguntas(enRival)).isEmpty();
+        assertThat(alertas(enRival, true)).isEmpty();
+    }
+
+    @Test
+    void separarAlQueDioElCodigoNoDejaALosDemasSinEl() {
+        String nombre = "Líder Único " + UUID.randomUUID();
+        String uno = crearLider(campana, nombre);
+        campana = crearCampana("Dos");
+        String dos = crearLider(campana, nombre);
+        campana = crearCampana("Tres");
+        String tres = crearLider(campana, nombre);
+        identidad("union", uno, dos);
+        identidad("union", dos, tres);
+        String codigo = codigoDe(tres);
+
+        String nuevo = pedir(HttpMethod.POST, "/api/identidades/separacion", Map.of("liderId", uno)).leer("$.codigo");
+
+        assertThat(codigoDe(tres)).isEqualTo(codigo).isNotEqualTo(nuevo);
+        assertThat(preguntas(uno)).isEmpty();
+    }
+
+    @Test
+    void noSeUnenDosDeLaMismaCampanaNiConCedulasDistintas() {
+        String nombre = "Líder Único " + UUID.randomUUID();
+        String primera = campana;
+        String uno = crearLider(campana, nombre);
+        String companero = crear("/lideres", Map.of("nombre", nombre, "esOtraPersona", true));
+        assertThat(identidad("union", uno, companero)).isEqualTo(409);
+        campana = crearCampana("Otra");
+        String otro = crearLider(campana, nombre);
+        cedulaDelLider(primera, uno, "1900000594");
+        cedulaDelLider(campana, otro, "1900000595");
+        assertThat(identidad("union", uno, otro)).isEqualTo(409);
+
+        // Con el compañero sí queda la duda, hasta que alguien diga que no es.
+        assertThat(preguntas(otro)).hasSize(1);
+        assertThat(identidad("distincion", companero, otro)).isEqualTo(204);
+        assertThat(preguntas(otro)).isEmpty();
+    }
+
+    @Test
+    void elCelularTambienAyudaAReconocerlo() {
+        String celular = "3" + String.format("%09d", new java.util.Random().nextInt(1_000_000_000));
+        String uno = crearLider(campana, "Marta " + UUID.randomUUID());
+        assertThat(put("/lideres/" + uno + "/contacto", Map.of("celular", celular, "apodo", "La Mona")).codigo()).isEqualTo(200);
+        campana = crearCampana("Otra");
+        String otro = crearLider(campana, "La Mona " + UUID.randomUUID());
+        assertThat(put("/lideres/" + otro + "/contacto", Map.of("celular", "+57 " + celular)).codigo()).isEqualTo(200);
+
+        assertThat(preguntas(uno).getFirst().get("motivo")).isEqualTo("CELULAR");
+    }
+
+    @Test
+    void elDirectorioBuscaPorCedulaLuegoCelularYLuegoNombre() {
+        String clave = UUID.randomUUID().toString().replace("-", "");
+        String conNombre = crear("/lideres", Map.of("nombre", "Rosa Elena " + clave, "apodo", "La Seño"));
+        String conCelular = crear("/lideres", Map.of("nombre", "Otra Prueba", "celular", "3000000951"));
+        String conCedula = crear("/lideres", Map.of("nombre", "Tercera Prueba", "cedula", "1900000596"));
+        pedir(HttpMethod.POST, "/api/campanas/" + crearCampana("Otra") + "/lideres", Map.of("nombre", "Rosa Elena " + clave));
+
+        Respuesta todos = get("/lideres/directorio?cedula=1900000596&celular=3000000951&nombre=rosa " + clave);
+        assertThat(todos.<java.util.List<String>>leer("$[*].lider.id")).containsExactly(conCedula, conCelular, conNombre);
+        assertThat(todos.<java.util.List<String>>leer("$[*].motivo")).containsExactly("CEDULA", "CELULAR", "NOMBRE_PARECIDO");
+        assertThat(get("/lideres/directorio?nombre=la seño").<java.util.List<String>>leer("$[*].lider.id"))
+                .containsExactly(conNombre);
+        assertThat(get("/lideres/directorio?nombre=...").<java.util.List<String>>leer("$[*].lider.id")).isEmpty();
+        assertThat(get("/lideres/directorio").codigo()).isEqualTo(400);
+        // Quien administra sí busca en todas.
+        assertThat(pedir(HttpMethod.GET, "/api/identidades/directorio?nombre=" + clave, null)
+                .<java.util.List<String>>leer("$[*].campana")).containsExactlyInAnyOrder("Campaña A", "Otra");
+    }
+
+    @Test
+    void noSeInscribeComoNuevoAQuienYaEstaba() {
+        crear("/lideres", Map.of("nombre", "Pedro Antonio Ensayo", "cedula", "1900000597"));
+
+        Respuesta parecido = post("/lideres", Map.of("nombre", "pedro ensayo"));
+        assertThat(parecido.codigo()).isEqualTo(409);
+        assertThat(parecido.<String>leer("$.detail")).contains("Pedro Antonio Ensayo (L-");
+        assertThat(post("/lideres", Map.of("nombre", "Pedro Ensayo", "esOtraPersona", true)).codigo()).isEqualTo(201);
+
+        // Con otra cédula es otra persona; con la misma, ni confirmándolo.
+        assertThat(post("/lideres", Map.of("nombre", "Pedro Antonio Ensayo", "cedula", "1900000598", "esOtraPersona", true))
+                .codigo()).isEqualTo(201);
+        assertThat(post("/lideres", Map.of("nombre", "Nadie Parecido", "cedula", "1900000597", "esOtraPersona", true))
+                .codigo()).isEqualTo(409);
+    }
+
+    @Test
+    void reconoceUnNombreEscritoConOtraLetra() {
+        crear("/lideres", Map.of("nombre", "Marta Ensayo Gómez"));
+
+        assertThat(post("/lideres", Map.of("nombre", "Martha Gomes")).codigo()).isEqualTo(409);
+        assertThat(get("/lideres/directorio?nombre=gomes").<java.util.List<String>>leer("$[*].lider.nombre"))
+                .containsExactly("Marta Ensayo Gómez");
+        assertThat(post("/lideres", Map.of("nombre", "Sara Gómez")).codigo()).isEqualTo(201);
+    }
+
+    private int identidad(String que, String uno, String otro) {
+        return pedir(HttpMethod.POST, "/api/identidades/" + que, Map.of("unLiderId", uno, "otroLiderId", otro)).codigo();
+    }
+
+    private String codigoDe(String lider) {
+        return jdbc.sql("select 'L-' || lpad(codigo::text, 4, '0') from lider where id = cast(? as uuid)")
+                .param(lider).query(String.class).single();
+    }
+
+    private java.util.List<Map<String, Object>> preguntas(String lider) {
+        return pedir(HttpMethod.GET, "/api/identidades/por-aclarar?liderId=" + lider, null).leer("$");
     }
 
     /** Le pone cargo y territorio a la campaña actual, y le crea un líder. */

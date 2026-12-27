@@ -48,13 +48,16 @@ class DocumentosPostgres implements Documentos {
     @Override
     public void guardar(Documento documento) {
         jdbc.sql("""
-                insert into documento (id, campana_id, lider_id, entregado_el, nombre, tipo, tamano, huella, creado_en)
-                values (:id, :campanaId, :liderId, :entregadoEl, :nombre, :tipo, :tamano, :huella, :creadoEn)
+                insert into documento (id, campana_id, lider_id, entregado_el, recibido_por, nombre, tipo, tamano, huella,
+                                       creado_en)
+                values (:id, :campanaId, :liderId, :entregadoEl, :recibidoPor, :nombre, :tipo, :tamano, :huella,
+                        :creadoEn)
                 """)
                 .param("id", documento.id())
                 .param("campanaId", documento.campanaId())
                 .param("liderId", documento.liderId())
                 .param("entregadoEl", documento.entregadoEl())
+                .param("recibidoPor", documento.recibidoPor())
                 .param("nombre", documento.nombre())
                 .param("tipo", documento.tipo().name())
                 .param("tamano", documento.tamano())
@@ -158,6 +161,7 @@ class DocumentosPostgres implements Documentos {
                 fila.getObject("campana_id", UUID.class),
                 fila.getObject("lider_id", UUID.class),
                 fila.getObject("entregado_el", LocalDate.class),
+                fila.getString("recibido_por"),
                 fila.getString("nombre"),
                 TipoDocumento.valueOf(fila.getString("tipo")),
                 fila.getLong("tamano"),
