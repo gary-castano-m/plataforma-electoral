@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
+import co.plataformaelectoral.aplicacion.puertos.Documentos;
 import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.Lider;
@@ -32,13 +33,16 @@ public class GestionApoyos {
     private final GestionLideres lideres;
     private final GestionGrupos grupos;
     private final Apoyos apoyos;
+    private final Documentos documentos;
     private final Clock reloj;
 
-    public GestionApoyos(GestionCampanas campanas, GestionLideres lideres, GestionGrupos grupos, Apoyos apoyos, Clock reloj) {
+    public GestionApoyos(GestionCampanas campanas, GestionLideres lideres, GestionGrupos grupos, Apoyos apoyos,
+            Documentos documentos, Clock reloj) {
         this.campanas = campanas;
         this.lideres = lideres;
         this.grupos = grupos;
         this.apoyos = apoyos;
+        this.documentos = documentos;
         this.reloj = reloj;
     }
 
@@ -123,7 +127,7 @@ public class GestionApoyos {
                 .map(Lider::id)
                 .collect(Collectors.toSet());
         if (quienes.isEmpty()) {
-            return Explicacion.de(SIN_REGISTROS, List.of(), Map.of(), Map.of());
+            return Explicacion.de(SIN_REGISTROS, List.of(), Map.of(), Map.of(), List.of());
         }
         Map<UUID, Totales> porLider = apoyos.totalesPorLider(campanaId);
         Totales totales = quienes.stream()
@@ -132,7 +136,8 @@ public class GestionApoyos {
                 totales,
                 totales.duplicados() == 0 ? List.of() : apoyos.hojasRepetidas(campanaId, quienes),
                 totales.repetidosDespues() == 0 ? Map.of() : apoyos.aQuienLeCuentanLosRepetidos(campanaId, quienes),
-                totales.descartados() == 0 ? Map.of() : apoyos.motivosDeDescarte(campanaId, quienes));
+                totales.descartados() == 0 ? Map.of() : apoyos.motivosDeDescarte(campanaId, quienes),
+                documentos.repetidos(campanaId, quienes));
     }
 
     private void exigirQueExistan(UUID campanaId, UUID liderId, UUID grupoId) {

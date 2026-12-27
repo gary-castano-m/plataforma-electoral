@@ -108,6 +108,8 @@ De cada registro que no cuenta se dice por qué. Hay dos niveles:
 - **Por registro:** el campo `advertencia`. Por ejemplo: "Duplicado: Juan ya la había entregado el 21/12/2026 (lunes.pdf, hoja 3, renglón 1). No suma otra vez."
 - **Por líder, grupo o campaña:** la consulta `explicacion`, que va de lo entregado a lo que cuenta. En el ejemplo de Juan: "Se entregaron 225 y cuentan 195. No cuentan 30: 30 de 2 hojas repetidas." Debajo dice cuáles hojas eran y de qué hoja anterior son copia.
 
+Si el líder entregó dos veces el mismo archivo, la copia no se lee y sus registros no están en "entregados". La explicación la nombra aparte, en `archivosRepetidos`, y dice cuántos registros traía.
+
 Entregado menos todas las restas da siempre lo que cuenta. Para que eso se pueda decir, cada apoyo guarda su fecha de entrega y, si viene de un documento, el archivo, la hoja y el renglón. Descartar un registro también pide el motivo.
 
 Una hoja es **repetida** si al menos 3 de sus personas, y el 80 % de las que trae, ya estaban juntas en otra hoja del mismo líder. Es el mismo criterio del extractor ([decisión 0009](../docs/decisiones/0009-hojas-y-registros-repetidos.md)).

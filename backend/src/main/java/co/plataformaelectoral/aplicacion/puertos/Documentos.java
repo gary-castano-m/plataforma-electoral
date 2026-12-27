@@ -2,8 +2,10 @@ package co.plataformaelectoral.aplicacion.puertos;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
+import co.plataformaelectoral.aplicacion.ArchivoRepetido;
 import co.plataformaelectoral.aplicacion.DocumentoConsultado;
 import co.plataformaelectoral.dominio.Documento;
 
@@ -22,4 +24,7 @@ public interface Documentos {
 
     /** @param liderId {@code null} para los de toda la campaña */
     List<DocumentoConsultado> listar(UUID campanaId, UUID liderId, int pagina, int tamano);
+
+    /** Los que no se leen porque el mismo líder ya había entregado ese archivo. Los retirados no salen. */
+    List<ArchivoRepetido> repetidos(UUID campanaId, Set<UUID> lideres);
 }

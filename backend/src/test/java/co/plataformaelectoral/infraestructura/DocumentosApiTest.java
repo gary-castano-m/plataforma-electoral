@@ -235,6 +235,25 @@ class DocumentosApiTest {
     }
 
     @Test
+    void laExplicacionNombraElArchivoQueNoSeLeyoPorSerIdentico() throws Exception {
+        String lunes = leer(subir(marta, "lunes.pdf", "%PDF-m1", "2026-12-20"), "$.id");
+        subir(marta, "martes.pdf", "%PDF-m1", "2026-12-21");
+        registrarLectura(lunes, false,
+                renglon("LISTO", "1900000101", "Ana Prueba", null, 1),
+                renglon("LISTO", "1900000102", "Beto Prueba", null, 2));
+
+        String deMarta = cuerpo(ver("/explicacion?liderId=" + marta));
+        assertThat(JsonPath.<List<String>>read(deMarta, "$.archivosRepetidos")).containsExactly(
+                "Marta Prueba: el archivo del 21/12/2026 (martes.pdf) es idéntico al del 20/12/2026 (lunes.pdf), "
+                        + "así que no se leyó otra vez. Traía los mismos 2 registros.");
+        assertThat(JsonPath.<String>read(deMarta, "$.resumen")).isEqualTo(
+                "Se entregaron 2 y cuentan 2. No hubo que restar ninguno. "
+                        + "Además, 1 archivo no se leyó porque es idéntico a uno que ya se había entregado.");
+        assertThat(JsonPath.<List<String>>read(cuerpo(ver("/explicacion?liderId=" + julio)), "$.archivosRepetidos"))
+                .isEmpty();
+    }
+
+    @Test
     void unRepetidoSinCedulaNoSeRevisaDosVeces() throws Exception {
         String lunes = leer(subir(marta, "lunes.pdf", "%PDF-l8", "2026-12-20"), "$.id");
         String martes = leer(subir(marta, "martes.pdf", "%PDF-l9", "2026-12-21"), "$.id");

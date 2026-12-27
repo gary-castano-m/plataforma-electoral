@@ -5,14 +5,17 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import co.plataformaelectoral.aplicacion.ArchivoRepetido;
 import co.plataformaelectoral.aplicacion.DocumentoConsultado;
 import co.plataformaelectoral.aplicacion.puertos.Documentos;
 import co.plataformaelectoral.dominio.Documento;
+import co.plataformaelectoral.dominio.Procedencia;
 import co.plataformaelectoral.dominio.ReglaIncumplida;
 import co.plataformaelectoral.dominio.TipoDocumento;
 
@@ -112,6 +115,40 @@ class DocumentosPostgres implements Documentos {
                 .param("tamano", tamano)
                 .param("saltar", (long) pagina * tamano)
                 .query(this::leer)
+                .list();
+    }
+
+    @Override
+    public List<ArchivoRepetido> repetidos(UUID campanaId, Set<UUID> lideres) {
+        // Uno que ya se leyó no es repetido, aunque tenga otro igual antes: sus registros sí están.
+        return jdbc.sql("""
+                select l.nombre as lider, d.entregado_el, d.nombre,
+                       original.entregado_el as original_el, original.nombre as original_nombre,
+                       (select count(*) from apoyo a
+                        where a.campana_id = d.campana_id and a.documento_id = original.id) as registros
+                from documento d
+                join lider l on l.id = d.lider_id
+                join lateral (
+                    select anterior.* from documento anterior
+                    where anterior.retirado_en is null
+                      and anterior.campana_id = d.campana_id and anterior.lider_id = d.lider_id
+                      and anterior.huella = d.huella
+                      and (anterior.creado_en, anterior.id) < (d.creado_en, d.id)
+                    order by anterior.creado_en, anterior.id
+                    limit 1
+                ) original on true
+                where d.campana_id = :campanaId and d.lider_id in (:lideres)
+                  and d.retirado_en is null and d.leido_en is null
+                order by d.entregado_el, l.nombre, d.creado_en, d.id
+                """)
+                .param("campanaId", campanaId)
+                .param("lideres", lideres)
+                .query((fila, numero) -> new ArchivoRepetido(
+                        fila.getString("lider"),
+                        new Procedencia(fila.getObject("entregado_el", LocalDate.class), fila.getString("nombre"), null, null),
+                        new Procedencia(fila.getObject("original_el", LocalDate.class),
+                                fila.getString("original_nombre"), null, null),
+                        fila.getLong("registros")))
                 .list();
     }
 
