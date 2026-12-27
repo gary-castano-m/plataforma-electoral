@@ -28,6 +28,7 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
     final creada = await pedirNombre(
       context,
       titulo: 'Nueva campaña',
+      detalle: 'El cargo y el candidato, por ejemplo "Edil - Eva Gil". Así se distingue de las demás.',
       accion: 'Crear',
       guardar: widget.api.crearCampana,
     );
