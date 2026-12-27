@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
+import co.plataformaelectoral.aplicacion.puertos.Consultas;
 import co.plataformaelectoral.aplicacion.puertos.Documentos;
 import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.DatosApoyo;
@@ -27,22 +28,24 @@ import co.plataformaelectoral.dominio.ReglaIncumplida;
 @Transactional
 public class GestionApoyos {
 
-    private static final Totales SIN_REGISTROS = new Totales(0, 0, 0, 0, 0, 0, 0);
+    private static final Totales SIN_REGISTROS = new Totales(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     private final GestionCampanas campanas;
     private final GestionLideres lideres;
     private final GestionGrupos grupos;
     private final Apoyos apoyos;
     private final Documentos documentos;
+    private final Consultas consultas;
     private final Clock reloj;
 
     public GestionApoyos(GestionCampanas campanas, GestionLideres lideres, GestionGrupos grupos, Apoyos apoyos,
-            Documentos documentos, Clock reloj) {
+            Documentos documentos, Consultas consultas, Clock reloj) {
         this.campanas = campanas;
         this.lideres = lideres;
         this.grupos = grupos;
         this.apoyos = apoyos;
         this.documentos = documentos;
+        this.consultas = consultas;
         this.reloj = reloj;
     }
 
@@ -61,6 +64,12 @@ public class GestionApoyos {
 
     public ApoyoConsultado confirmar(UUID campanaId, UUID id, DatosApoyo correctos) {
         return revisar(campanaId, id, apoyo -> apoyo.confirmar(correctos, reloj.instant()));
+    }
+
+    public ApoyoConsultado corregir(UUID campanaId, UUID id, DatosApoyo correctos) {
+        ApoyoConsultado corregido = revisar(campanaId, id, apoyo -> apoyo.corregir(correctos, reloj.instant()));
+        consultas.borrarSinApoyo(campanaId);
+        return corregido;
     }
 
     public ApoyoConsultado descartar(UUID campanaId, UUID id, String motivo) {
@@ -127,7 +136,7 @@ public class GestionApoyos {
                 .map(Lider::id)
                 .collect(Collectors.toSet());
         if (quienes.isEmpty()) {
-            return Explicacion.de(SIN_REGISTROS, List.of(), Map.of(), Map.of(), List.of());
+            return Explicacion.de(SIN_REGISTROS, List.of(), Map.of(), Map.of(), Map.of(), List.of());
         }
         Map<UUID, Totales> porLider = apoyos.totalesPorLider(campanaId);
         Totales totales = quienes.stream()
@@ -137,6 +146,7 @@ public class GestionApoyos {
                 totales.duplicados() == 0 ? List.of() : apoyos.hojasRepetidas(campanaId, quienes),
                 totales.repetidosDespues() == 0 ? Map.of() : apoyos.aQuienLeCuentanLosRepetidos(campanaId, quienes),
                 totales.descartados() == 0 ? Map.of() : apoyos.motivosDeDescarte(campanaId, quienes),
+                totales.fueraDelTerritorio() == 0 ? Map.of() : apoyos.dondeVotanLosDeAfuera(campanaId, quienes),
                 documentos.repetidos(campanaId, quienes));
     }
 

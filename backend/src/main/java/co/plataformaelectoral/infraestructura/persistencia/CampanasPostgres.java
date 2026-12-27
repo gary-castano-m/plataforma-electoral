@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import co.plataformaelectoral.aplicacion.puertos.Campanas;
 import co.plataformaelectoral.dominio.Campana;
 import co.plataformaelectoral.dominio.EstadoCampana;
+import co.plataformaelectoral.dominio.Territorio;
 
 @Repository
 class CampanasPostgres implements Campanas {
@@ -36,6 +37,22 @@ class CampanasPostgres implements Campanas {
     public void actualizarEstado(Campana campana) {
         jdbc.sql("update campana set estado = :estado where id = :id")
                 .param("estado", campana.estado().name())
+                .param("id", campana.id())
+                .update();
+    }
+
+    @Override
+    public void actualizarTerritorio(Campana campana) {
+        Territorio t = campana.territorio();
+        jdbc.sql("""
+                update campana set cargo = :cargo, departamento = :departamento, municipio = :municipio,
+                                   localidad = :localidad
+                where id = :id
+                """)
+                .param("cargo", t.cargo().name())
+                .param("departamento", t.departamento())
+                .param("municipio", t.municipio())
+                .param("localidad", t.localidad())
                 .param("id", campana.id())
                 .update();
     }
@@ -68,6 +85,15 @@ class CampanasPostgres implements Campanas {
                 fila.getObject("id", UUID.class),
                 fila.getString("nombre"),
                 EstadoCampana.valueOf(fila.getString("estado")),
+                leerTerritorio(fila),
                 Fechas.leer(fila, "creada_en"));
+    }
+
+    /** También sirve para cualquier consulta que traiga las columnas de la campaña. */
+    static Territorio leerTerritorio(ResultSet fila) throws SQLException {
+        String cargo = fila.getString("cargo");
+        return cargo == null ? null : new Territorio(
+                Territorio.Cargo.valueOf(cargo), fila.getString("departamento"), fila.getString("municipio"),
+                fila.getString("localidad"));
     }
 }

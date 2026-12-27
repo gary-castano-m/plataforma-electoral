@@ -13,6 +13,8 @@ public interface Campanas {
 
     void actualizarEstado(Campana campana);
 
+    void actualizarTerritorio(Campana campana);
+
     Optional<Campana> buscar(UUID id);
 
     /** Igual que buscar, pero nadie puede cambiarle el estado hasta que termine la operación en curso. */

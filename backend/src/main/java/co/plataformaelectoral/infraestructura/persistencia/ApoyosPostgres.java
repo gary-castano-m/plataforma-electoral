@@ -23,6 +23,8 @@ import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
 import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.Cedula;
+import co.plataformaelectoral.dominio.CensoDefinitivo;
+import co.plataformaelectoral.dominio.ConsultaCenso;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
 import co.plataformaelectoral.dominio.Procedencia;
@@ -43,19 +45,30 @@ class ApoyosPostgres implements Apoyos {
                    case
                        when a.estado <> 'CONFIRMADO' then a.estado
                        when propia.entregado_el is not null then 'DUPLICADO_PROPIO'
+                       when censo.veredicto like 'FUERA%' then censo.veredicto
+                       when otros.nombres is null and censo.veredicto = 'SIRVE' then 'VALIDADO'
                        when otros.nombres is null then 'SIN_VALIDAR'
                        when otros.alguno_antes then 'REPETIDO_DESPUES'
                        else 'REPETIDO_PRIMERO'
                    end as situacion,
                    propia.entregado_el as ya_entregado_el, propia.archivo as ya_archivo,
                    propia.hoja as ya_hoja, propia.renglon as ya_renglon,
-                   coalesce(otros.nombres, '{}') as otros_lideres
+                   coalesce(otros.nombres, '{}') as otros_lideres,
+                   censo.resultado as censo_resultado, censo.departamento as censo_departamento,
+                   censo.municipio as censo_municipio, censo.puesto as censo_puesto,
+                   censo.direccion as censo_direccion, censo.mesa as censo_mesa, censo.novedad as censo_novedad,
+                   censo.consultado_por as censo_consultado_por, censo.consultado_en as censo_consultado_en,
+                   coalesce(censo.veredicto = 'FALTA_LOCALIDAD', false) as falta_localidad,
+                   campana.cargo, campana.departamento, campana.municipio, campana.localidad
             from (
             """;
 
     private static final String COMPARADOS = """
             ) a
             join lider dueno on dueno.id = a.lider_id
+            join campana on campana.id = a.campana_id
+            left join consulta_en_territorio censo
+                on a.estado = 'CONFIRMADO' and censo.campana_id = a.campana_id and censo.cedula = a.cedula
             left join lateral (
                 select anterior.entregado_el, anterior.archivo, anterior.hoja, anterior.renglon
                 from apoyo anterior
@@ -91,7 +104,7 @@ class ApoyosPostgres implements Apoyos {
      */
     private static final String CLASIFICADOS = """
             with en_fila as (
-                select id, lider_id, estado,
+                select id, lider_id, estado, cedula,
                        row_number() over por_cedula as puesto,
                        first_value(lider_id) over por_cedula as primer_lider,
                        row_number() over (partition by estado, cedula, lider_id order by entregado_el, creado_en, id)
@@ -102,15 +115,19 @@ class ApoyosPostgres implements Apoyos {
                 where campana_id = :campanaId
                 window por_cedula as (partition by estado, cedula order by entregado_el, creado_en, id)
             ), clasificados as (
-                select en_fila.*,
+                select en_fila.*, censo.municipio || ' (' || censo.departamento || ')' as donde_vota,
                        case
                            when estado <> 'CONFIRMADO' then estado
                            when entrega > 1 then 'DUPLICADO_PROPIO'
+                           when censo.veredicto like 'FUERA%' then censo.veredicto
+                           when not varios and censo.veredicto = 'SIRVE' then 'VALIDADO'
                            when not varios then 'SIN_VALIDAR'
-                           when puesto = 1 then 'REPETIDO_PRIMERO'
+                           when en_fila.puesto = 1 then 'REPETIDO_PRIMERO'
                            else 'REPETIDO_DESPUES'
                        end as situacion
                 from en_fila
+                left join consulta_en_territorio censo
+                    on estado = 'CONFIRMADO' and censo.campana_id = :campanaId and censo.cedula = en_fila.cedula
             )
             """;
 
@@ -119,9 +136,11 @@ class ApoyosPostgres implements Apoyos {
     private static final double PARTE_IGUAL = 0.8;
 
     private final JdbcClient jdbc;
+    private final CensoDefinitivo censoDefinitivo;
 
-    ApoyosPostgres(JdbcClient jdbc) {
+    ApoyosPostgres(JdbcClient jdbc, CensoDefinitivo censoDefinitivo) {
         this.jdbc = jdbc;
+        this.censoDefinitivo = censoDefinitivo;
     }
 
     @Override
@@ -217,6 +236,17 @@ class ApoyosPostgres implements Apoyos {
     }
 
     @Override
+    public List<ApoyoConsultado> consultarConfirmados(UUID campanaId, Cedula cedula) {
+        return jdbc.sql(COMPARAR + """
+                select * from apoyo where campana_id = :campanaId and cedula = :cedula and estado = 'CONFIRMADO'
+                """ + COMPARADOS)
+                .param("campanaId", campanaId)
+                .param("cedula", cedula.numero())
+                .query(this::leerConsultado)
+                .list();
+    }
+
+    @Override
     public List<ApoyoConsultado> listar(UUID campanaId, FiltroApoyos filtro) {
         String estado = filtro.estado() == null ? null : filtro.estado().name();
         // La situación sale de comparar con toda la campaña, así que ese filtro solo se arma cuando se pide.
@@ -263,26 +293,32 @@ class ApoyosPostgres implements Apoyos {
         Map<UUID, Totales> totales = new HashMap<>();
         jdbc.sql(CLASIFICADOS + """
                 select lider_id,
+                       count(*) filter (where situacion = 'VALIDADO') as validados,
                        count(*) filter (where situacion = 'SIN_VALIDAR') as sin_validar,
                        count(*) filter (where situacion = 'REPETIDO_PRIMERO') as repetidos_primero,
                        count(*) filter (where situacion = 'REPETIDO_DESPUES') as repetidos_despues,
                        count(*) filter (where situacion = 'DUPLICADO_PROPIO') as duplicados,
                        count(*) filter (where situacion = 'POR_REVISAR') as por_revisar,
                        count(*) filter (where situacion = 'DESCARTADO') as descartados,
-                       count(*) filter (where situacion = 'MAL_ESCRITA') as mal_escritos
+                       count(*) filter (where situacion = 'MAL_ESCRITA') as mal_escritos,
+                       count(*) filter (where situacion = 'FUERA_DEL_CENSO') as fuera_del_censo,
+                       count(*) filter (where situacion = 'FUERA_DEL_TERRITORIO') as fuera_del_territorio
                 from clasificados
                 group by lider_id
                 """)
                 .param("campanaId", campanaId)
                 .query(fila -> {
                     totales.put(fila.getObject("lider_id", UUID.class), new Totales(
+                            fila.getLong("validados"),
                             fila.getLong("sin_validar"),
                             fila.getLong("repetidos_primero"),
                             fila.getLong("repetidos_despues"),
                             fila.getLong("duplicados"),
                             fila.getLong("por_revisar"),
                             fila.getLong("descartados"),
-                            fila.getLong("mal_escritos")));
+                            fila.getLong("mal_escritos"),
+                            fila.getLong("fuera_del_censo"),
+                            fila.getLong("fuera_del_territorio")));
                 });
         return totales;
     }
@@ -355,6 +391,17 @@ class ApoyosPostgres implements Apoyos {
     }
 
     @Override
+    public Map<String, Long> dondeVotanLosDeAfuera(UUID campanaId, Set<UUID> lideres) {
+        return contar(CLASIFICADOS + """
+                select donde_vota as clave, count(*) as cantidad
+                from clasificados
+                where situacion = 'FUERA_DEL_TERRITORIO' and lider_id in (:lideres)
+                group by clave
+                order by cantidad desc, clave
+                """, campanaId, lideres);
+    }
+
+    @Override
     public Map<String, Long> motivosDeDescarte(UUID campanaId, Set<UUID> lideres) {
         return contar("""
                 select coalesce(motivo_descarte, 'Sin motivo anotado') as clave, count(*) as cantidad
@@ -380,7 +427,11 @@ class ApoyosPostgres implements Apoyos {
                 fila.getString("entregado_por"),
                 Situacion.valueOf(fila.getString("situacion")),
                 leerDondeYaEstaba(fila),
-                List.of((String[]) fila.getArray("otros_lideres").getArray()));
+                List.of((String[]) fila.getArray("otros_lideres").getArray()),
+                leerCenso(fila),
+                fila.getBoolean("falta_localidad"),
+                CampanasPostgres.leerTerritorio(fila),
+                censoDefinitivo);
     }
 
     private static Procedencia leerDondeYaEstaba(ResultSet fila) throws SQLException {
@@ -388,6 +439,17 @@ class ApoyosPostgres implements Apoyos {
         return dia == null ? null : new Procedencia(
                 dia, fila.getString("ya_archivo"),
                 fila.getObject("ya_hoja", Integer.class), fila.getObject("ya_renglon", Integer.class));
+    }
+
+    private static ConsultaCenso leerCenso(ResultSet fila) throws SQLException {
+        String resultado = fila.getString("censo_resultado");
+        return resultado == null ? null : new ConsultaCenso(
+                fila.getObject("campana_id", UUID.class), new Cedula(fila.getString("cedula")),
+                ConsultaCenso.Resultado.valueOf(resultado),
+                fila.getString("censo_departamento"), fila.getString("censo_municipio"),
+                fila.getString("censo_puesto"), fila.getString("censo_direccion"), fila.getString("censo_mesa"),
+                fila.getString("censo_novedad"), fila.getString("censo_consultado_por"),
+                Fechas.leer(fila, "censo_consultado_en"));
     }
 
     private static String numero(Apoyo apoyo) {
