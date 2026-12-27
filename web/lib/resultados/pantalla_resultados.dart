@@ -8,6 +8,7 @@ import '../comun/marco.dart';
 import '../comun/situaciones.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import '../presentacion/presentacion.dart';
 import '../tema.dart';
 import 'acciones.dart';
 import 'arbol.dart';
@@ -210,7 +211,7 @@ class _DetalleState extends State<_Detalle> {
                 const SizedBox(height: 16),
                 _CambioDeVista(lider: lider, vista: seleccion.vista, alElegir: alElegir),
               ],
-              if (widget.campana.recibeCambios) ...[
+              if (widget.campana.recibeCambios && Presentacion.de(context).campanaId == null) ...[
                 const SizedBox(height: 16),
                 Acciones(
                   api: api,

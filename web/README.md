@@ -65,7 +65,9 @@ El verde aparece con el módulo de validación en la Registraduría. Cada color 
 
 Si dos campañas para la misma elección comparten un líder, o a la misma gente, sale una alerta roja al abrir la plataforma, con lo que pasó y con quién. Desde ahí se ve a cada líder, las personas en común, y se marca como atendida.
 
-Dentro de una campaña solo sale un botón rojo con cuántas hay, sin nombres. Es a propósito: esa pantalla se la puedes estar mostrando a un candidato, y el detalle le revelaría datos de su rival. Por lo mismo, **no abras la entrada delante de un candidato**.
+Dentro de una campaña solo sale un botón rojo con cuántas hay, sin nombres. Es a propósito: esa pantalla se la puedes estar mostrando a un candidato, y el detalle le revelaría datos de su rival.
+
+**Antes de mostrarle la pantalla a un candidato, toca Presentar** (el ícono de la pantalla con una flecha, arriba a la derecha). Mientras dura se esconden las alertas, las demás campañas y los botones para cambiar la estructura, y no se puede salir de esa campaña ni con el botón de atrás. Sigue activo al recargar. Se quita con el mismo ícono o cerrando la pestaña. Evita un descuido, pero no es una cerradura: para eso faltan los usuarios con contraseña.
 
 La web pregunta cada minuto y después de cada cambio, así que una alerta nueva sale sola.
 
@@ -79,6 +81,7 @@ La web pregunta cada minuto y después de cada cambio, así que una alerta nueva
 | `lib/documentos/` | La pantalla de carga: el formulario y la lista de lo recibido |
 | `lib/campanas/` | La entrada, donde se elige o se crea la campaña |
 | `lib/alertas/` | La alerta entre campañas rivales: completa en la entrada y sin nombres dentro de una campaña |
+| `lib/presentacion/` | El modo para mostrarle una campaña a su candidato |
 | `lib/comun/` | Lo que comparten: barra de arriba, colores, formatos, avisos de carga y error |
 
 Para leer el código, empieza por `datos/modelos.dart`, sigue con `datos/api.dart` y después `resultados/pantalla_resultados.dart`.
