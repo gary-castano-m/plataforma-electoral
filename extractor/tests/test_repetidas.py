@@ -2,11 +2,15 @@ from datetime import date
 
 import pytest
 
+from extractor.campanas import crear_campana
 from extractor.entregas import POR_LEER, cerrar, recibir
 from extractor.modelos import Registro
 from extractor.repetidas import DE_OTRO_SUBLIDER, HOJA, REGISTRO, Previo, marcar_repetidas
 
 LETRAS = "ABCDEFGHIJKLMNÑO"
+
+
+EDIL = "Edil - Ana Ruiz"
 
 
 def hoja(numero, archivo="lunes.pdf", personas=15):
@@ -108,7 +112,8 @@ def test_se_distingue_lo_que_ya_entrego_otro_sublider():
 
 def test_los_totales_de_dos_entregas_no_suman_dos_veces(tmp_path):
     def poner(nombre, registros):
-        ruta = tmp_path / POR_LEER / "Juan Mora" / nombre
+        crear_campana(tmp_path, EDIL, POR_LEER)
+        ruta = tmp_path / POR_LEER / EDIL / "Juan Mora" / nombre
         ruta.parent.mkdir(parents=True, exist_ok=True)
         filas = "".join(f"{r.nombre};{r.cedula}\n" for r in registros)
         ruta.write_text(f"Nombre;Cédula\n{filas}", "utf-8")
@@ -125,7 +130,7 @@ def test_los_totales_de_dos_entregas_no_suman_dos_veces(tmp_path):
     cerrar(tmp_path, martes)
     assert (total(lunes / "cedulas.csv"), total(martes / "cedulas.csv")) == (30, 15)
     assert total(martes / "repetidas.csv") == 15
-    assert total(tmp_path / "Juan Mora" / "acumulado.csv") == 45
+    assert total(tmp_path / EDIL / "Juan Mora" / "acumulado.csv") == 45
 
 
 def test_una_mal_escrita_repetida_se_dice_una_sola_vez():

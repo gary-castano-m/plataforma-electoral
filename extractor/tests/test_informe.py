@@ -4,19 +4,23 @@ from html import unescape
 
 import pytest
 
+from extractor.campanas import crear_campana
 from extractor.entregas import POR_LEER, cerrar, recibir
 from extractor.informe import _motivo_corto, fecha_larga
 
+EDIL = "Edil - Ana Ruiz"
+
 
 def entregar(raiz, dia, **archivos):
-    carpeta = raiz / POR_LEER / "Juan Mora"
+    crear_campana(raiz, EDIL, POR_LEER)
+    carpeta = raiz / POR_LEER / EDIL / "Juan Mora"
     carpeta.mkdir(parents=True, exist_ok=True)
     for nombre, filas in archivos.items():
         (carpeta / f"{nombre}.csv").write_text("Nombre;Cédula\n" + "\n".join(filas), "utf-8")
     recibido = recibir(raiz, dia)
     for entrega in recibido.entregas:
         cerrar(raiz, entrega)
-    ultima = max(r for r in (raiz / "Juan Mora").iterdir() if r.is_dir())
+    ultima = max(r for r in (raiz / EDIL / "Juan Mora").iterdir() if r.is_dir())
     pagina = re.sub(r"<[^>]+>", " ", (ultima / "informe.html").read_text("utf-8"))
     return " ".join(unescape(pagina).split())
 
@@ -67,7 +71,7 @@ def test_un_archivo_que_no_se_pudo_leer_no_pasa_en_silencio(tmp_path):
 
 def test_un_nombre_con_codigo_no_daña_la_pagina(tmp_path):
     entregar(tmp_path, LUNES, h1=[*hoja(1), "Ana <script>alert(1)</script> Ruiz;45009999"])
-    pagina = (tmp_path / "Juan Mora" / "2026-12-21" / "informe.html").read_text("utf-8")
+    pagina = (tmp_path / EDIL / "Juan Mora" / "2026-12-21" / "informe.html").read_text("utf-8")
     assert "<script" not in pagina.lower()
 
 

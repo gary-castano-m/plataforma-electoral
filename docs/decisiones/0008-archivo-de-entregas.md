@@ -1,7 +1,7 @@
 # 0008. Las entregas se archivan por líder, sublíder y fecha
 
 - Fecha: 2026-12-24
-- Estado: aceptada
+- Estado: aceptada. La [0018](0018-listados-por-campana.md) agrega la campaña antes del líder
 
 ## Contexto
 

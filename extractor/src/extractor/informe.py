@@ -34,7 +34,9 @@ class Resta:
     razones: list[str]
 
 
-def escribir_informe(entrega: Path, persona: str, archivos: list[dict[str, str]]) -> Path:
+def escribir_informe(
+    entrega: Path, campana: str, persona: str, archivos: list[dict[str, str]]
+) -> Path:
     """`archivos` es el registro de lo que ha llegado (entregas.csv) de esa persona."""
     nuevas = leer_csv(entrega / "cedulas.csv")
     repetidas = leer_csv(entrega / "repetidas.csv")
@@ -59,12 +61,12 @@ def escribir_informe(entrega: Path, persona: str, archivos: list[dict[str, str]]
     hasta_hoy, cuantas = _presentado_en_total(entrega, archivos)
     dia = fecha_larga(entrega.name)
     partes = [
-        f"<h1>Entrega de {escape(persona)}</h1><p>{dia}</p>",
-        f'<p class="resumen">Presentó <b>{_registros(presentados)}</b> y '
+        f"<h1>Entrega de {escape(persona)}</h1><p>Campaña: {escape(campana)}. {dia}</p>",
+        f'<p class="resumen">Presentó <b>{n_registros(presentados)}</b> y '
         f"{'cuenta' if len(nuevas) == 1 else 'cuentan'} <b>{len(nuevas)}</b>.</p>",
         _tabla_de_restas(presentados, restas, len(nuevas)),
         f"<p>En {'1 entrega' if cuantas == 1 else f'{cuantas} entregas'} ha presentado "
-        f"{_registros(hasta_hoy)} y tiene <b>{distintas}</b> cédulas distintas.</p>",
+        f"{n_registros(hasta_hoy)} y tiene <b>{distintas}</b> cédulas distintas.</p>",
     ]
     avisos = sin_contar + [f"{_lugar(f)}: {f['motivo']}" for f in ilegibles]
     if avisos:
@@ -77,7 +79,7 @@ def escribir_informe(entrega: Path, persona: str, archivos: list[dict[str, str]]
         partes.append("<h2>Qué pasó con cada registro</h2>" + _tabla_de_detalle(detalle))
     plantilla = Path(__file__).with_name("informe_plantilla.html").read_text("utf-8")
     ruta = entrega / ARCHIVO
-    pagina = plantilla.replace("{{TITULO}}", escape(f"Entrega de {persona}, {dia}"))
+    pagina = plantilla.replace("{{TITULO}}", escape(f"{campana}: entrega de {persona}, {dia}"))
     ruta.write_text(pagina.replace("{{CONTENIDO}}", "\n".join(partes)), "utf-8")
     return ruta
 
@@ -106,15 +108,15 @@ def _restas(
     yield Resta(cuantas, len(por_tipo[HOJA]), razones)
 
     sueltos = len(por_tipo[REGISTRO])
-    razon = f"{_registros(sueltos)} en hojas nuevas, pero esas personas ya las había entregado."
+    razon = f"{n_registros(sueltos)} en hojas nuevas, pero esas personas ya las había entregado."
     yield Resta("Registros sueltos repetidos", sueltos, [razon])
 
     de_otros = len(por_tipo[DE_OTRO_SUBLIDER])
-    razon = f"{_registros(de_otros)} de personas que antes entregó otro sublíder: cuentan para él."
+    razon = f"{n_registros(de_otros)} de personas que antes entregó otro sublíder: cuentan para él."
     yield Resta("Ya los entregó otro sublíder", de_otros, [razon])
 
     razon = (
-        f"{_registros(len(mal_escritas))} con un número que no puede ser una cédula, y así está "
+        f"{n_registros(len(mal_escritas))} con un número que no puede ser una cédula, y así está "
         "escrito en el listado. No se corrige ni se adivina: falta validarlo en la Registraduría."
     )
     tipos = Counter(_en_linea(f["mal_escrita"]) for f in mal_escritas)
@@ -122,7 +124,7 @@ def _restas(
     yield Resta("Cédula mal escrita", len(mal_escritas), [razon, *por_tipo_de_error])
 
     razon = (
-        f"{_registros(len(en_revision))} con dudas al leer. Todavía no cuentan: "
+        f"{n_registros(len(en_revision))} con dudas al leer. Todavía no cuentan: "
         "hay que mirarlos en la hoja y confirmarlos."
     )
     motivos = Counter(_motivo_corto(f["motivo"]) for f in en_revision)
@@ -154,7 +156,7 @@ def _archivos_identicos(entrega: Path, archivos: list[dict]) -> tuple[Resta, lis
         texto = f"{copia['archivo']} es una copia exacta de {_donde(carpeta.name)}"
         if (carpeta / "cedulas.csv").exists():
             total += len(filas)
-            razones.append(f"{texto}. {_registros(len(filas))} que no se cuentan otra vez.")
+            razones.append(f"{texto}. {n_registros(len(filas))} que no se cuentan otra vez.")
         else:
             sin_contar.append(f"{texto}, que aún no se ha terminado de leer.")
     cuantos = len(razones)
@@ -201,7 +203,7 @@ def _lugar(fila: dict[str, str]) -> str:
     return ", ".join(p for p in (fila["archivo"], fila["ubicacion"]) if p)
 
 
-def _registros(n: int) -> str:
+def n_registros(n: int) -> str:
     return "1 registro" if n == 1 else f"{n} registros"
 
 
@@ -209,7 +211,7 @@ def _lista(textos: Iterable[str]) -> str:
     return "<ul>" + "".join(f"<li>{escape(t)}</li>" for t in textos) + "</ul>"
 
 
-def _tabla(titulos: list[str], filas: Iterable[Iterable[object]], clase: str) -> str:
+def tabla(titulos: list[str], filas: Iterable[Iterable[object]], clase: str) -> str:
     cabeza = "".join(f'<th scope="col">{escape(t)}</th>' for t in titulos)
     cuerpo = "".join(
         "<tr>" + "".join(f"<td>{escape(str(v))}</td>" for v in fila) + "</tr>" for fila in filas
@@ -222,7 +224,7 @@ def _tabla(titulos: list[str], filas: Iterable[Iterable[object]], clase: str) ->
 
 def _tabla_de_restas(presentados: int, restas: list[Resta], cuentan: int) -> str:
     filas = [("Presentó", presentados), *((r.titulo, f"−{r.cantidad}") for r in restas)]
-    return _tabla(["Concepto", "Registros"], [*filas, ("Cuentan", cuentan)], "cuenta")
+    return tabla(["Concepto", "Registros"], [*filas, ("Cuentan", cuentan)], "cuenta")
 
 
 def _por_sublider(detalle: list[tuple[dict, str]]) -> str:
@@ -234,9 +236,9 @@ def _por_sublider(detalle: list[tuple[dict, str]]) -> str:
         for nombre, c in sorted(grupos.items())
     ]
     titulos = ["Sublíder", "Presentó", "Repetidos", "Mal escritas", EN_REVISION, "Cuentan"]
-    return _tabla(titulos, filas, "numeros")
+    return tabla(titulos, filas, "numeros")
 
 
 def _tabla_de_detalle(detalle: list[tuple[dict, str]]) -> str:
     filas = ((f["nombre"], f["cedula"], _lugar(f), que_paso) for f, que_paso in detalle)
-    return _tabla(["Nombre", "Cédula", "Dónde está", "Qué pasó"], filas, "detalle")
+    return tabla(["Nombre", "Cédula", "Dónde está", "Qué pasó"], filas, "detalle")
