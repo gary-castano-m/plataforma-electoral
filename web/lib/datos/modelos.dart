@@ -1,0 +1,273 @@
+/// Lo que responde el backend, con nombres y tipos de Dart.
+library;
+
+enum EstadoCampana { activa, suspendida, cerrada }
+
+class Campana {
+  const Campana({required this.id, required this.nombre, required this.estado});
+
+  factory Campana.deJson(Map<String, dynamic> json) => Campana(
+    id: json['id'] as String,
+    nombre: json['nombre'] as String,
+    estado: EstadoCampana.values.byName((json['estado'] as String).toLowerCase()),
+  );
+
+  final String id;
+  final String nombre;
+  final EstadoCampana estado;
+
+  bool get recibeCambios => estado == EstadoCampana.activa;
+}
+
+/// Cómo quedó un registro después de compararlo con los demás. El backend la calcula; aquí solo se muestra.
+enum Situacion {
+  sinValidar('SIN_VALIDAR'),
+  repetidoPrimero('REPETIDO_PRIMERO'),
+  repetidoDespues('REPETIDO_DESPUES'),
+  duplicadoPropio('DUPLICADO_PROPIO'),
+  porRevisar('POR_REVISAR'),
+  descartado('DESCARTADO'),
+
+  /// Una que el backend agregó y esta versión de la web todavía no conoce.
+  desconocida('');
+
+  const Situacion(this.codigo);
+
+  factory Situacion.deCodigo(String codigo) => values.firstWhere((s) => s.codigo == codigo, orElse: () => desconocida);
+
+  final String codigo;
+}
+
+/// Cuántos registros hay en cada situación.
+class Totales {
+  const Totales({
+    this.sinValidar = 0,
+    this.repetidosPrimero = 0,
+    this.repetidosDespues = 0,
+    this.duplicados = 0,
+    this.porRevisar = 0,
+    this.descartados = 0,
+  });
+
+  factory Totales.deJson(Map<String, dynamic> json) {
+    // Si el backend es anterior a los duplicados propios, ese dato no viene y vale cero.
+    int cantidad(String nombre) => (json[nombre] as Map<String, dynamic>?)?['cantidad'] as int? ?? 0;
+    return Totales(
+      sinValidar: cantidad('sinValidar'),
+      repetidosPrimero: cantidad('repetidosPrimero'),
+      repetidosDespues: cantidad('repetidosDespues'),
+      duplicados: cantidad('duplicados'),
+      porRevisar: cantidad('porRevisar'),
+      descartados: cantidad('descartados'),
+    );
+  }
+
+  final int sinValidar;
+  final int repetidosPrimero;
+  final int repetidosDespues;
+  final int duplicados;
+  final int porRevisar;
+  final int descartados;
+
+  int get entregados => sinValidar + repetidosPrimero + repetidosDespues + duplicados + porRevisar + descartados;
+
+  /// Una persona repetida solo cuenta en el listado de quien la entregó primero.
+  int get cuentan => sinValidar + repetidosPrimero;
+
+  int de(Situacion situacion) => switch (situacion) {
+    Situacion.sinValidar => sinValidar,
+    Situacion.repetidoPrimero => repetidosPrimero,
+    Situacion.repetidoDespues => repetidosDespues,
+    Situacion.duplicadoPropio => duplicados,
+    Situacion.porRevisar => porRevisar,
+    Situacion.descartado => descartados,
+    Situacion.desconocida => 0,
+  };
+
+  /// Qué parte de lo entregado es una cantidad, de 0 a 100.
+  double porcentaje(int cantidad) => entregados == 0 ? 0 : cantidad * 100 / entregados;
+
+  Totales operator +(Totales otros) => Totales(
+    sinValidar: sinValidar + otros.sinValidar,
+    repetidosPrimero: repetidosPrimero + otros.repetidosPrimero,
+    repetidosDespues: repetidosDespues + otros.repetidosDespues,
+    duplicados: duplicados + otros.duplicados,
+    porRevisar: porRevisar + otros.porRevisar,
+    descartados: descartados + otros.descartados,
+  );
+}
+
+/// Un líder o sublíder con sus totales y con la gente que tiene debajo.
+class Lider {
+  Lider({
+    required this.id,
+    required this.nombre,
+    required this.padreId,
+    required this.grupoId,
+    required this.propio,
+    required this.conSublideres,
+  });
+
+  final String id;
+  final String nombre;
+  final String? padreId;
+  final String? grupoId;
+
+  /// Lo que entregó directamente.
+  final Totales propio;
+
+  /// Lo propio más lo de todos los que tiene por debajo, en cualquier nivel.
+  final Totales conSublideres;
+
+  /// Los que dependen directamente de él. Cada uno trae los suyos.
+  final List<Lider> sublideres = [];
+
+  bool get tieneSublideres => sublideres.isNotEmpty;
+
+  /// Cuántos tiene por debajo, contando todos los niveles.
+  int get personasDebajo => sublideres.fold(0, (suma, s) => suma + 1 + s.personasDebajo);
+}
+
+class Grupo {
+  const Grupo({
+    required this.id,
+    required this.nombre,
+    required this.totales,
+    required this.sublideres,
+    required this.lideres,
+  });
+
+  final String id;
+  final String nombre;
+  final Totales totales;
+
+  /// Los que encabeza el grupo.
+  final List<Lider> lideres;
+
+  /// Cuántos tienen esos líderes por debajo, en cualquier nivel.
+  final int sublideres;
+}
+
+/// La campaña completa ya armada como árbol: grupos, líderes y sublíderes.
+class Estructura {
+  Estructura._({required this.grupos, required this.lideresSinGrupo, required this.porId});
+
+  /// El backend entrega listas planas; aquí se cuelga a cada sublíder de quien tiene encima.
+  factory Estructura.armar({
+    required List<Map<String, dynamic>> lideres,
+    required List<Map<String, dynamic>> resumenLideres,
+    required List<Map<String, dynamic>> resumenGrupos,
+  }) {
+    final grupoDe = {for (final l in lideres) l['id'] as String: l['grupoId'] as String?};
+    final porId = <String, Lider>{
+      for (final r in resumenLideres)
+        r['liderId'] as String: Lider(
+          id: r['liderId'] as String,
+          nombre: r['nombre'] as String,
+          padreId: r['liderPadreId'] as String?,
+          grupoId: grupoDe[r['liderId']],
+          propio: Totales.deJson(r['propio'] as Map<String, dynamic>),
+          conSublideres: Totales.deJson(r['conSublideres'] as Map<String, dynamic>),
+        ),
+    };
+    final cabezas = <Lider>[];
+    for (final lider in porId.values) {
+      final padre = porId[lider.padreId];
+      (padre == null ? cabezas : padre.sublideres).add(lider);
+    }
+    return Estructura._(
+      porId: porId,
+      grupos: [
+        for (final g in resumenGrupos)
+          Grupo(
+            id: g['grupoId'] as String,
+            nombre: g['nombre'] as String,
+            totales: Totales.deJson(g['totales'] as Map<String, dynamic>),
+            sublideres: g['sublideres'] as int,
+            lideres: cabezas.where((l) => l.grupoId == g['grupoId']).toList(),
+          ),
+      ],
+      lideresSinGrupo: cabezas.where((l) => l.grupoId == null).toList(),
+    );
+  }
+
+  final List<Grupo> grupos;
+  final List<Lider> lideresSinGrupo;
+  final Map<String, Lider> porId;
+
+  /// Los totales de toda la campaña.
+  Totales get totales => porId.values.fold(const Totales(), (suma, l) => suma + l.propio);
+
+  Grupo? grupo(String id) => grupos.where((g) => g.id == id).firstOrNull;
+
+  /// Los que tiene por encima, desde la cabeza hasta el más cercano.
+  List<Lider> encimaDe(Lider lider) {
+    final padre = porId[lider.padreId];
+    return padre == null ? [] : [...encimaDe(padre), padre];
+  }
+}
+
+enum Origen {
+  digitacion('Digitación'),
+  archivo('Archivo'),
+  foto('Foto'),
+  voz('Voz');
+
+  const Origen(this.nombre);
+
+  final String nombre;
+}
+
+/// Una persona que un líder entregó.
+class Apoyo {
+  const Apoyo({
+    required this.id,
+    required this.entregadoPor,
+    required this.cedula,
+    required this.nombre,
+    required this.celular,
+    required this.puestoReportado,
+    required this.cedulaLeida,
+    required this.nombreLeido,
+    required this.origen,
+    required this.creadoEn,
+    required this.situacion,
+    required this.advertencia,
+  });
+
+  factory Apoyo.deJson(Map<String, dynamic> json) => Apoyo(
+    id: json['id'] as String,
+    entregadoPor: json['entregadoPor'] as String,
+    cedula: json['cedula'] as String?,
+    nombre: json['nombre'] as String?,
+    celular: json['celular'] as String?,
+    puestoReportado: json['puestoReportado'] as String?,
+    cedulaLeida: json['cedulaLeida'] as String,
+    nombreLeido: json['nombreLeido'] as String,
+    origen: Origen.values.byName((json['origen'] as String).toLowerCase()),
+    creadoEn: DateTime.parse(json['creadoEn'] as String).toLocal(),
+    situacion: Situacion.deCodigo(json['situacion'] as String),
+    advertencia: json['advertencia'] as String?,
+  );
+
+  final String id;
+  final String entregadoPor;
+
+  /// `null` si lo que se leyó no tiene forma de cédula.
+  final String? cedula;
+
+  /// `null` si no se alcanzó a leer.
+  final String? nombre;
+  final String? celular;
+  final String? puestoReportado;
+
+  /// Lo que llegó, sin tocar.
+  final String cedulaLeida;
+  final String nombreLeido;
+  final Origen origen;
+  final DateTime creadoEn;
+  final Situacion situacion;
+
+  /// La explicación que escribe el backend, por ejemplo con quién se repite.
+  final String? advertencia;
+}

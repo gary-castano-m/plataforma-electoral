@@ -1,0 +1,126 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'modelos.dart';
+
+/// Un error que se le puede mostrar tal cual a la persona.
+class ErrorDeApi implements Exception {
+  const ErrorDeApi(this.mensaje);
+
+  final String mensaje;
+
+  @override
+  String toString() => mensaje;
+}
+
+/// De quién se quieren ver los registros. Sin líder ni grupo, son los de toda la campaña.
+class FiltroApoyos {
+  const FiltroApoyos({this.liderId, this.conSublideres = false, this.grupoId, this.soloPorRevisar = false});
+
+  final String? liderId;
+  final bool conSublideres;
+  final String? grupoId;
+  final bool soloPorRevisar;
+
+  Map<String, String> get parametros => {
+    'liderId': ?liderId,
+    if (conSublideres) 'conSublideres': 'true',
+    'grupoId': ?grupoId,
+    if (soloPorRevisar) 'estado': 'POR_REVISAR',
+  };
+}
+
+/// El único lugar de la web que habla con el backend.
+class Api {
+  Api({required this._cliente, required this._base});
+
+  static const registrosPorPagina = 50;
+
+  final http.Client _cliente;
+  final Uri _base;
+
+  Future<List<Campana>> campanas() async => _lista(await _pedir('GET', '/api/campanas')).map(Campana.deJson).toList();
+
+  Future<Estructura> estructura(String campanaId) async {
+    final raiz = '/api/campanas/$campanaId';
+    // Las tres consultas salen al tiempo: se espera lo que tarde la más lenta, no la suma.
+    final [lideres, resumenLideres, resumenGrupos] = await Future.wait([
+      _pedir('GET', '$raiz/lideres'),
+      _pedir('GET', '$raiz/resumen'),
+      _pedir('GET', '$raiz/grupos/resumen'),
+    ]);
+    return Estructura.armar(
+      lideres: _lista(lideres),
+      resumenLideres: _lista(resumenLideres),
+      resumenGrupos: _lista(resumenGrupos),
+    );
+  }
+
+  Future<List<Apoyo>> apoyos(String campanaId, FiltroApoyos filtro, {int pagina = 0}) async {
+    final respuesta = await _pedir(
+      'GET',
+      '/api/campanas/$campanaId/apoyos',
+      parametros: {...filtro.parametros, 'pagina': '$pagina', 'tamano': '$registrosPorPagina'},
+    );
+    return _lista(respuesta).map(Apoyo.deJson).toList();
+  }
+
+  Future<Apoyo> confirmar(
+    String campanaId,
+    String apoyoId, {
+    required String cedula,
+    required String nombre,
+    required String celular,
+    required String puestoReportado,
+  }) async {
+    final respuesta = await _pedir(
+      'POST',
+      '/api/campanas/$campanaId/apoyos/$apoyoId/confirmacion',
+      cuerpo: {'cedula': cedula, 'nombre': nombre, 'celular': celular, 'puestoReportado': puestoReportado},
+    );
+    return Apoyo.deJson(respuesta as Map<String, dynamic>);
+  }
+
+  Future<void> descartar(String campanaId, String apoyoId, {required String motivo}) =>
+      _pedir('POST', '/api/campanas/$campanaId/apoyos/$apoyoId/descarte', cuerpo: {'motivo': motivo});
+
+  Future<Object?> _pedir(
+    String metodo,
+    String ruta, {
+    Map<String, String>? parametros,
+    Map<String, String>? cuerpo,
+  }) async {
+    final pedido = http.Request(metodo, _base.resolveUri(Uri(path: ruta, queryParameters: parametros)));
+    if (cuerpo != null) {
+      pedido.headers['Content-Type'] = 'application/json';
+      pedido.body = jsonEncode(cuerpo);
+    }
+    final http.Response respuesta;
+    try {
+      respuesta = await http.Response.fromStream(await _cliente.send(pedido));
+    } on http.ClientException {
+      throw const ErrorDeApi('No se pudo conectar con el backend. Revisa que esté encendido e intenta otra vez.');
+    }
+    final json = _leer(respuesta);
+    if (respuesta.statusCode >= 400) {
+      // El backend explica sus reglas en "detail": ese texto ya está escrito para la persona.
+      final detalle = json is Map<String, dynamic> ? json['detail'] : null;
+      throw ErrorDeApi(
+        detalle is String ? detalle : 'El backend no pudo responder (error ${respuesta.statusCode}). Intenta otra vez.',
+      );
+    }
+    return json;
+  }
+
+  static Object? _leer(http.Response respuesta) {
+    try {
+      return jsonDecode(utf8.decode(respuesta.bodyBytes));
+    } on FormatException {
+      if (respuesta.statusCode >= 400) return null;
+      throw const ErrorDeApi('La respuesta no vino del backend. Revisa que esté encendido en el puerto 8090.');
+    }
+  }
+
+  static List<Map<String, dynamic>> _lista(Object? json) => (json as List).cast<Map<String, dynamic>>();
+}
