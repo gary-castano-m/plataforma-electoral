@@ -1,5 +1,6 @@
 package co.plataformaelectoral.aplicacion;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -68,7 +69,10 @@ public class GestionIdentidades {
         identidades.anotarDistintos(unLiderId, otroLiderId);
     }
 
-    /** Lo habían unido por error: recupera su código, y no se vuelve a preguntar si es el mismo. */
+    /**
+     * Lo habían unido por error: cada uno vuelve a su código, y no se vuelve a preguntar si es el mismo. Si el código
+     * que comparten era el suyo, lo conserva, y los demás siguen juntos con el más antiguo de los que ellos tenían.
+     */
     public Lider separar(UUID liderId) {
         Lider lider = buscar(liderId);
         List<LiderEnCampana> otros = identidades.conCodigo(lider.codigo()).stream()
@@ -76,12 +80,22 @@ public class GestionIdentidades {
         if (otros.isEmpty()) {
             throw ReglaIncumplida.conflicto(lider.nombre() + " no está unido a nadie.");
         }
-        // Si los demás están usando el suyo, ellos lo conservan y él recibe uno nuevo.
-        boolean libre = identidades.conCodigo(lider.codigoPropio()).isEmpty();
-        Lider separado = lider.conCodigo(libre ? lider.codigoPropio() : lideres.siguienteCodigo());
-        identidades.cambiarCodigo(separado);
+        if (lider.codigo().equals(lider.codigoPropio())) {
+            CodigoLider deLosDemas = otros.stream().map(otro -> otro.lider().codigoPropio())
+                    .min(Comparator.comparingLong(CodigoLider::numero)).orElseThrow();
+            CodigoLider codigo = siEstaLibre(deLosDemas);
+            otros.forEach(otro -> identidades.cambiarCodigo(otro.lider().conCodigo(codigo)));
+        } else {
+            lider = lider.conCodigo(siEstaLibre(lider.codigoPropio()));
+            identidades.cambiarCodigo(lider);
+        }
         otros.forEach(otro -> identidades.anotarDistintos(liderId, otro.lider().id()));
-        return separado;
+        return lider;
+    }
+
+    /** Un código nunca pasa a otra persona: si alguien lo está usando, se da uno nuevo. */
+    private CodigoLider siEstaLibre(CodigoLider codigo) {
+        return identidades.conCodigo(codigo).isEmpty() ? codigo : lideres.siguienteCodigo();
     }
 
     private static void exigirQuePuedanSerElMismo(LiderEnCampana uno, LiderEnCampana otro) {

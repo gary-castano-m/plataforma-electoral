@@ -733,21 +733,27 @@ class ApiTest {
     }
 
     @Test
-    void separarAlQueDioElCodigoNoDejaALosDemasSinEl() {
+    void alSepararAlDuenoDelCodigoCadaUnoVuelveAlSuyo() {
         String nombre = "Líder Único " + UUID.randomUUID();
         String uno = crearLider(campana, nombre);
         campana = crearCampana("Dos");
         String dos = crearLider(campana, nombre);
         campana = crearCampana("Tres");
         String tres = crearLider(campana, nombre);
+        String codigoDeUno = codigoDe(uno);
+        String codigoDeDos = codigoDe(dos);
+        String codigoDeTres = codigoDe(tres);
         identidad("union", uno, dos);
         identidad("union", dos, tres);
-        String codigo = codigoDe(tres);
 
-        String nuevo = pedir(HttpMethod.POST, "/api/identidades/separacion", Map.of("liderId", uno)).leer("$.codigo");
-
-        assertThat(codigoDe(tres)).isEqualTo(codigo).isNotEqualTo(nuevo);
+        assertThat(pedir(HttpMethod.POST, "/api/identidades/separacion", Map.of("liderId", uno)).<String>leer("$.codigo"))
+                .isEqualTo(codigoDeUno);
+        assertThat(codigoDe(dos)).isEqualTo(codigoDe(tres)).isEqualTo(codigoDeDos);
         assertThat(preguntas(uno)).isEmpty();
+
+        pedir(HttpMethod.POST, "/api/identidades/separacion", Map.of("liderId", dos));
+        assertThat(codigoDe(dos)).isEqualTo(codigoDeDos);
+        assertThat(codigoDe(tres)).isEqualTo(codigoDeTres);
     }
 
     @Test
