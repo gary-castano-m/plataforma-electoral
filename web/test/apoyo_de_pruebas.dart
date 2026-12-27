@@ -14,6 +14,11 @@ import 'package:plataforma_web/main.dart';
 class BackendFalso {
   final pedidos = <http.Request>[];
   String estadoCampana = 'ACTIVA';
+  String nombreCampana = 'Campaña A';
+  Map<String, dynamic>? territorio;
+
+  /// Lo que respondió la Registraduría sobre el registro confirmado.
+  Map<String, dynamic>? censo;
   bool apagado = false;
   bool sinExplicacion = false;
 
@@ -35,6 +40,15 @@ class BackendFalso {
       ..['cedulaMalEscrita'] = '190000050',
   ];
 
+  Map<String, dynamic> get confirmado => apoyo(
+    'a1',
+    'Marta',
+    cedula: '1900000101',
+    nombre: 'Ana Prueba',
+    situacion: 'REPETIDO_PRIMERO',
+    advertencia: 'Repetida: después también la entregó Julio. Cuenta aquí.',
+  )..['censo'] = censo;
+
   Api get api => Api(cliente: MockClient(_responder), base: Uri.parse('http://prueba/'));
 
   Iterable<http.Request> pedidosA(String final_) => pedidos.where((p) => p.url.path.endsWith(final_));
@@ -51,9 +65,14 @@ class BackendFalso {
         (pedido.method == 'POST' && (ruta.endsWith('/lideres') || ruta.endsWith('/grupos')))) {
       return _json({'id': 'nuevo'});
     }
+    if (ruta.endsWith('/territorio')) {
+      territorio = jsonDecode(pedido.body) as Map<String, dynamic>;
+      return _json({'id': 'c1', 'nombre': nombreCampana, 'estado': estadoCampana, 'territorio': territorio});
+    }
+    if (ruta.endsWith('/validacion/puestos')) return http.Response('', 204);
     if (ruta == '/api/campanas') {
       return _json([
-        {'id': 'c1', 'nombre': 'Campaña A', 'estado': estadoCampana},
+        {'id': 'c1', 'nombre': nombreCampana, 'estado': estadoCampana, 'territorio': territorio},
       ]);
     }
     if (ruta.endsWith('/lideres')) {
@@ -122,16 +141,7 @@ class BackendFalso {
     if (ruta.endsWith('/apoyos')) {
       if (pedido.url.queryParameters['estado'] == 'POR_REVISAR') return _json(pendientes);
       if (pedido.url.queryParameters['estado'] == 'MAL_ESCRITA') return _json(malEscritos);
-      return _json([
-        apoyo(
-          'a1',
-          'Marta',
-          cedula: '1900000101',
-          nombre: 'Ana Prueba',
-          situacion: 'REPETIDO_PRIMERO',
-          advertencia: 'Repetida: después también la entregó Julio. Cuenta aquí.',
-        ),
-      ]);
+      return _json([confirmado]);
     }
     if (ruta.endsWith('/documentos')) {
       if (pedido.method == 'GET') return _json(documentos);
@@ -156,6 +166,7 @@ class BackendFalso {
       documento.addAll({'estado': 'RETIRADO', 'explicacion': 'Motivo: $motivo'});
       return _json(documento);
     }
+    if (ruta.endsWith('/correccion')) return _json(confirmado);
     final id = pedido.url.pathSegments[4];
     final resuelto = [...pendientes, ...malEscritos].firstWhere((p) => p['id'] == id);
     pendientes.remove(resuelto);

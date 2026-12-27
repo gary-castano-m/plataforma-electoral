@@ -2,16 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../comun/estados.dart';
 import '../comun/formatos.dart';
+import '../comun/pedir_nombre.dart';
 import '../comun/situaciones.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
+import 'corregir.dart';
 
 /// Los registros, uno por uno y en orden de llegada, por páginas.
 class Listado extends StatefulWidget {
   const Listado({
     required this.api,
-    required this.campanaId,
+    required this.campana,
+    required this.alCambiar,
     required this.filtro,
     required this.total,
     required this.mostrarQuienEntrego,
@@ -19,7 +22,10 @@ class Listado extends StatefulWidget {
   });
 
   final Api api;
-  final String campanaId;
+  final Campana campana;
+
+  /// Después de corregir algo, que puede cambiar todas las cuentas.
+  final VoidCallback alCambiar;
   final FiltroApoyos filtro;
   final int total;
 
@@ -34,12 +40,58 @@ class _ListadoState extends State<Listado> {
   int _pagina = 0;
   late Future<List<Apoyo>> _apoyos = _pedir();
 
-  Future<List<Apoyo>> _pedir() => widget.api.apoyos(widget.campanaId, widget.filtro, pagina: _pagina);
+  Future<List<Apoyo>> _pedir() => widget.api.apoyos(widget.campana.id, widget.filtro, pagina: _pagina);
 
   void _irA(int pagina) => setState(() {
     _pagina = pagina;
     _apoyos = _pedir();
   });
+
+  Future<void> _corregir(Apoyo apoyo) async {
+    final mensajes = ScaffoldMessenger.of(context);
+    final corregido = await corregirRegistro(context, widget.api, widget.campana.id, apoyo);
+    if (corregido != null) _avisar(mensajes, 'Corregido: ${corregido.nombre}. ${corregido.advertencia ?? ''}');
+  }
+
+  Future<void> _ubicar(PuestoSinLocalidad puesto) async {
+    final mensajes = ScaffoldMessenger.of(context);
+    final suya = widget.campana.territorio?.localidad;
+    final localidad = await pedirNombre(
+      context,
+      titulo: '¿En qué localidad queda ${puesto.puesto}?',
+      etiqueta: 'Localidad',
+      detalle:
+          'La Registraduría no lo dice. Con decirlo una vez sirve para todos los que votan ahí.'
+          '${suya == null ? '' : ' Cuentan si es $suya, la de la campaña.'}',
+      accion: 'Guardar',
+      guardar: (nombre) async {
+        await widget.api.ubicarPuesto(widget.campana.id, puesto, nombre);
+        return nombre.trim();
+      },
+    );
+    if (localidad != null) _avisar(mensajes, '${puesto.puesto} quedó en $localidad.');
+  }
+
+  void _avisar(ScaffoldMessengerState mensajes, String mensaje) {
+    mensajes
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(mensaje)));
+    widget.alCambiar();
+  }
+
+  /// Lo que se puede hacer con un registro ya confirmado.
+  Widget? _botones(Apoyo apoyo) {
+    if (!widget.campana.recibeCambios || !apoyo.estaConfirmado) return null;
+    final estilo = TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36));
+    return Wrap(
+      spacing: 16,
+      children: [
+        if (apoyo.puestoSinLocalidad case final puesto?)
+          TextButton(style: estilo, onPressed: () => _ubicar(puesto), child: const Text('Decir la localidad')),
+        TextButton(style: estilo, onPressed: () => _corregir(apoyo), child: const Text('Corregir')),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,8 +109,8 @@ class _ListadoState extends State<Listado> {
               for (final apoyo in apoyos) ...[
                 const Divider(),
                 enTabla
-                    ? _Fila(apoyo: apoyo, mostrarQuienEntrego: widget.mostrarQuienEntrego)
-                    : _Tarjeta(apoyo: apoyo, mostrarQuienEntrego: widget.mostrarQuienEntrego),
+                    ? _Fila(apoyo: apoyo, mostrarQuienEntrego: widget.mostrarQuienEntrego, botones: _botones(apoyo))
+                    : _Tarjeta(apoyo: apoyo, mostrarQuienEntrego: widget.mostrarQuienEntrego, botones: _botones(apoyo)),
               ],
               const Divider(),
               _Paginas(pagina: _pagina, enEsta: apoyos.length, total: widget.total, alIr: _irA),
@@ -121,10 +173,11 @@ class _Encabezado extends StatelessWidget {
 }
 
 class _Fila extends StatelessWidget {
-  const _Fila({required this.apoyo, required this.mostrarQuienEntrego});
+  const _Fila({required this.apoyo, required this.mostrarQuienEntrego, required this.botones});
 
   final Apoyo apoyo;
   final bool mostrarQuienEntrego;
+  final Widget? botones;
 
   @override
   Widget build(BuildContext context) => _Columnas(
@@ -132,15 +185,16 @@ class _Fila extends StatelessWidget {
     cedula: _Cedula(apoyo),
     persona: _Persona(apoyo),
     entrega: _Entrega(apoyo, mostrarQuien: mostrarQuienEntrego),
-    situacion: _Explicacion(apoyo),
+    situacion: _Explicacion(apoyo, botones: botones),
   );
 }
 
 class _Tarjeta extends StatelessWidget {
-  const _Tarjeta({required this.apoyo, required this.mostrarQuienEntrego});
+  const _Tarjeta({required this.apoyo, required this.mostrarQuienEntrego, required this.botones});
 
   final Apoyo apoyo;
   final bool mostrarQuienEntrego;
+  final Widget? botones;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -155,7 +209,7 @@ class _Tarjeta extends StatelessWidget {
           'Entregado ${mostrarQuienEntrego ? 'por ${apoyo.entregadoPor} ' : ''}el ${lugar(apoyo.procedencia)}',
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        _Explicacion(apoyo),
+        _Explicacion(apoyo, botones: botones),
       ],
     ),
   );
@@ -213,9 +267,10 @@ class _Entrega extends StatelessWidget {
 }
 
 class _Explicacion extends StatelessWidget {
-  const _Explicacion(this.apoyo);
+  const _Explicacion(this.apoyo, {required this.botones});
 
   final Apoyo apoyo;
+  final Widget? botones;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -224,6 +279,7 @@ class _Explicacion extends StatelessWidget {
     children: [
       EtiquetaSituacion(apoyo.situacion),
       if (apoyo.advertencia case final texto?) Text(texto, style: Theme.of(context).textTheme.bodySmall),
+      ?botones,
     ],
   );
 }

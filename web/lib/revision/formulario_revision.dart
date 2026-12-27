@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../comun/campo_cedula.dart';
 import '../comun/formatos.dart';
 import '../comun/pedir_motivo.dart';
 import '../datos/api.dart';
@@ -170,23 +171,7 @@ class _FormularioRevisionState extends State<FormularioRevision> {
                 style: textos.titleSmall,
               ),
               const SizedBox(height: 12),
-              ListenableBuilder(
-                listenable: _cedula,
-                builder: (context, _) => TextField(
-                  controller: _cedula,
-                  focusNode: _focoCedula,
-                  enabled: recibeCambios,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  onSubmitted: (_) => _confirmar(),
-                  style: const TextStyle(fontSize: 18, letterSpacing: 1, fontFeatures: cifrasAlineadas),
-                  decoration: InputDecoration(
-                    labelText: 'Cédula',
-                    // Contar dígitos a ojo es donde más se falla.
-                    helperText: contar(_digitos(_cedula.text), 'dígito', 'dígitos'),
-                  ),
-                ),
-              ),
+              CampoCedula(cedula: _cedula, foco: _focoCedula, activo: recibeCambios, alTerminar: _confirmar),
               const SizedBox(height: 16),
               _campo(_nombre, 'Nombre', recibeCambios),
               const SizedBox(height: 16),
@@ -237,8 +222,6 @@ class _FormularioRevisionState extends State<FormularioRevision> {
     onSubmitted: (_) => _confirmar(),
     decoration: InputDecoration(labelText: nombre),
   );
-
-  static int _digitos(String texto) => RegExp(r'\d').allMatches(texto).length;
 
   static String _motivo(Apoyo apoyo) {
     if (apoyo.cedulaMalEscrita != null) return 'La cédula está mal escrita en la hoja';

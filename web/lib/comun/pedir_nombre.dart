@@ -1,20 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../datos/api.dart';
+import 'dialogo_de_guardar.dart';
 
-/// Pide un nombre y lo guarda. Si el backend no lo acepta, dice por qué sin perder lo escrito. Devuelve lo que
-/// devuelva [guardar], o `null` si la persona cancela.
+/// Pide un nombre y lo guarda. Devuelve lo que devuelva [guardar], o `null` si la persona cancela.
 Future<T?> pedirNombre<T extends Object>(
   BuildContext context, {
   required String titulo,
   required String accion,
   required Future<T> Function(String nombre) guardar,
+  String etiqueta = 'Nombre',
   String? detalle,
   String? Function(String nombre)? advertencia,
 }) => showDialog<T>(
   context: context,
-  builder: (_) =>
-      _PedirNombre<T>(titulo: titulo, accion: accion, guardar: guardar, detalle: detalle, advertencia: advertencia),
+  builder: (_) => _PedirNombre<T>(
+    titulo: titulo,
+    accion: accion,
+    guardar: guardar,
+    etiqueta: etiqueta,
+    detalle: detalle,
+    advertencia: advertencia,
+  ),
 );
 
 class _PedirNombre<T extends Object> extends StatefulWidget {
@@ -22,6 +28,7 @@ class _PedirNombre<T extends Object> extends StatefulWidget {
     required this.titulo,
     required this.accion,
     required this.guardar,
+    required this.etiqueta,
     required this.detalle,
     required this.advertencia,
   });
@@ -29,6 +36,7 @@ class _PedirNombre<T extends Object> extends StatefulWidget {
   final String titulo;
   final String accion;
   final Future<T> Function(String nombre) guardar;
+  final String etiqueta;
   final String? detalle;
 
   /// Algo que conviene saber antes de guardar, como que ya hay alguien con ese nombre. No lo impide.
@@ -40,8 +48,6 @@ class _PedirNombre<T extends Object> extends StatefulWidget {
 
 class _PedirNombreState<T extends Object> extends State<_PedirNombre<T>> {
   final _nombre = TextEditingController();
-  bool _guardando = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -49,64 +55,30 @@ class _PedirNombreState<T extends Object> extends State<_PedirNombre<T>> {
     super.dispose();
   }
 
-  Future<void> _guardar() async {
-    if (_guardando || _nombre.text.trim().isEmpty) return;
-    setState(() {
-      _guardando = true;
-      _error = null;
-    });
-    try {
-      final guardado = await widget.guardar(_nombre.text);
-      if (mounted) Navigator.pop(context, guardado);
-    } on ErrorDeApi catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _guardando = false;
-        _error = error.mensaje;
-      });
-    }
-  }
-
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.titulo),
-    content: SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
-        children: [
-          if (widget.detalle case final detalle?) Text(detalle),
-          ListenableBuilder(
-            listenable: _nombre,
-            builder: (context, _) => TextField(
-              controller: _nombre,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              // Con onSubmitted el campo perdería el foco, y si el nombre no sirve hay que poder seguir escribiendo.
-              onEditingComplete: _guardar,
-              decoration: InputDecoration(
-                labelText: 'Nombre',
-                helperText: widget.advertencia?.call(_nombre.text),
-                helperMaxLines: 3,
-                errorText: _error,
-                errorMaxLines: 3,
-              ),
-            ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _nombre,
+    builder: (context, _) => DialogoDeGuardar<T>(
+      titulo: widget.titulo,
+      detalle: widget.detalle,
+      accion: widget.accion,
+      guardar: _nombre.text.trim().isEmpty ? null : () => widget.guardar(_nombre.text),
+      campos: (guardar) => [
+        TextField(
+          controller: _nombre,
+          autofocus: true,
+          // Si no se acepta, el foco vuelve aquí: seleccionarlo todo haría que la siguiente tecla borrara lo escrito.
+          selectAllOnFocus: false,
+          textCapitalization: TextCapitalization.words,
+          // Con onSubmitted el campo perdería el foco, y si el nombre no sirve hay que poder seguir escribiendo.
+          onEditingComplete: guardar,
+          decoration: InputDecoration(
+            labelText: widget.etiqueta,
+            helperText: widget.advertencia?.call(_nombre.text),
+            helperMaxLines: 3,
           ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(onPressed: _guardando ? null : () => Navigator.pop(context), child: const Text('Cancelar')),
-      ListenableBuilder(
-        listenable: _nombre,
-        builder: (context, _) => FilledButton(
-          onPressed: _guardando || _nombre.text.trim().isEmpty ? null : _guardar,
-          child: Text(widget.accion),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }

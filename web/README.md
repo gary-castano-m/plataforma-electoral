@@ -23,6 +23,10 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 
 Ahí mismo se arma la campaña. Lo que se agrega queda donde estás parado: en **Toda la campaña**, líderes y grupos; en un grupo, líderes de ese grupo; en un líder, sus sublíderes, que a su vez pueden tener otros. **Cambiar de grupo** solo sale en los líderes, porque un sublíder va en el grupo del suyo. Si escribes un nombre que ya existe, avisa, por si es la misma persona escrita dos veces.
 
+**El cargo y el territorio** se dicen en **Toda la campaña**, y hacen falta para validar: solo cuenta quien vota donde el candidato aspira. Ejemplo: alguien que vota en Turbaco no le sirve a un candidato al concejo de Cartagena, pero sí a uno a la gobernación de Bolívar. Si el nombre de la campaña empieza por el cargo, como "Edil - Eva Gil", ya sale elegido.
+
+En el listado, cada registro confirmado tiene **Corregir**, por si se leyó mal. En una campaña de edil también puede salir **Decir la localidad**: la Registraduría dice el puesto, pero no en qué localidad queda. Se dice una vez y sirve para todos los que votan en ese puesto.
+
 **Por revisar.** Lo que llegó de una foto o de un audio y todavía no cuenta. Se ve lo que se leyó, se escribe lo correcto y se confirma. Al confirmar uno se abre el siguiente. Para descartar hay que decir el motivo.
 
 Si el registro salió de un documento, la hoja se ve al lado, con el número de renglón que hay que buscar. En una pantalla angosta se abre en otra pestaña, y un Word o un Excel se descarga, porque el navegador no los muestra.
@@ -97,6 +101,8 @@ La primera línea crea una campaña inventada, y hace falta una sola vez: si la 
 8. Sube `listado-viejo.doc`: no se guarda y dice por qué.
 9. Retira uno con el ícono de la caneca. Pide el motivo y lo deja en la lista.
 10. Toca los cuatro cuadros de arriba a la izquierda y crea una campaña con **Nueva campaña**. Agrega un líder, entra en él y agrégale un sublíder. Vuelve a **Toda la campaña**, crea un grupo y mete ahí al líder con **Cambiar de grupo**: el sublíder se va con él.
+11. En **Toda la campaña**, toca **Decir el cargo y el territorio** y elige **Edil**: pide departamento, municipio y localidad. Cambia a **Gobernación**: solo pide el departamento.
+12. En cualquier registro toca **Corregir**, quítale un dígito a la cédula y guarda: el backend no lo acepta y dice por qué, sin borrar lo que escribiste.
 
 ### Pruebas automáticas
 
@@ -109,5 +115,6 @@ Usan un backend de mentira, así que no hace falta encender el de verdad.
 ## Lo que todavía no hace
 
 - **No lee los documentos que se suben.** Quedan por leer hasta que el extractor los lee y manda sus registros.
+- **No valida.** Las consultas a la Registraduría las hace el programa de `validador/`, con una persona en el captcha. La web muestra lo que respondió.
 - **No cambia nombres ni borra** campañas, líderes o grupos, ni pasa un sublíder de un líder a otro. El backend todavía no lo permite, así que revisa el nombre antes de guardar.
 - **No tiene inicio de sesión**, igual que el backend: solo se usa en tu PC.

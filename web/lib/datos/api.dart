@@ -52,6 +52,27 @@ class Api {
   Future<Campana> crearCampana(String nombre) async =>
       Campana.deJson(await _pedir('POST', '/api/campanas', cuerpo: {'nombre': nombre}) as Map<String, dynamic>);
 
+  Future<Campana> definirTerritorio(String campanaId, Territorio territorio) async {
+    final respuesta = await _pedir(
+      'PUT',
+      '/api/campanas/$campanaId/territorio',
+      cuerpo: {
+        'cargo': territorio.cargo.name.toUpperCase(),
+        'departamento': territorio.departamento,
+        'municipio': ?territorio.municipio,
+        'localidad': ?territorio.localidad,
+      },
+    );
+    return Campana.deJson(respuesta as Map<String, dynamic>);
+  }
+
+  /// Se dice una vez y sirve para todos los que votan en ese puesto.
+  Future<void> ubicarPuesto(String campanaId, PuestoSinLocalidad puesto, String localidad) => _pedir(
+    'PUT',
+    '/api/campanas/$campanaId/validacion/puestos',
+    cuerpo: {'municipio': puesto.municipio, 'puesto': puesto.puesto, 'localidad': localidad},
+  );
+
   /// Devuelve el id del nuevo. Con [padreId] es un sublíder.
   Future<String> crearLider(String campanaId, String nombre, {String? padreId}) async {
     final respuesta = await _pedir(
@@ -112,6 +133,23 @@ class Api {
     final respuesta = await _pedir(
       'POST',
       '/api/campanas/$campanaId/apoyos/$apoyoId/confirmacion',
+      cuerpo: {'cedula': cedula, 'nombre': nombre, 'celular': celular, 'puestoReportado': puestoReportado},
+    );
+    return Apoyo.deJson(respuesta as Map<String, dynamic>);
+  }
+
+  /// Para uno que ya estaba confirmado pero se leyó mal.
+  Future<Apoyo> corregir(
+    String campanaId,
+    String apoyoId, {
+    required String cedula,
+    required String nombre,
+    required String celular,
+    required String puestoReportado,
+  }) async {
+    final respuesta = await _pedir(
+      'POST',
+      '/api/campanas/$campanaId/apoyos/$apoyoId/correccion',
       cuerpo: {'cedula': cedula, 'nombre': nombre, 'celular': celular, 'puestoReportado': puestoReportado},
     );
     return Apoyo.deJson(respuesta as Map<String, dynamic>);
@@ -197,6 +235,8 @@ class Api {
   }
 
   static Object? _leer(http.Response respuesta) {
+    // 204: se guardó y no hay nada que devolver.
+    if (respuesta.statusCode == 204) return null;
     try {
       return jsonDecode(utf8.decode(respuesta.bodyBytes));
     } on FormatException {

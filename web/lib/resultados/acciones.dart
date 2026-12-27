@@ -3,14 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../comun/pedir_nombre.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import 'dialogo_territorio.dart';
 import 'seleccion.dart';
 
-/// Lo que se puede agregar según lo que se está mirando: a la campaña, líderes y grupos; a un grupo, líderes; a un
+/// Lo que se puede agregar según lo que se está mirando: a la campaña, su territorio, líderes y grupos; a un grupo, líderes; a un
 /// líder, sublíderes.
 class Acciones extends StatelessWidget {
   const Acciones({
     required this.api,
-    required this.campanaId,
+    required this.campana,
     required this.estructura,
     required this.seleccion,
     required this.alCambiar,
@@ -18,10 +19,12 @@ class Acciones extends StatelessWidget {
   });
 
   final Api api;
-  final String campanaId;
+  final Campana campana;
   final Estructura estructura;
   final Seleccion seleccion;
   final VoidCallback alCambiar;
+
+  String get campanaId => campana.id;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +39,12 @@ class Acciones extends StatelessWidget {
         else
           _boton(Icons.person_add_alt, 'Agregar líder', () => _agregarLider(context, grupo: grupo)),
         if (seleccion.esCampana) _boton(Icons.group_add_outlined, 'Nuevo grupo', () => _agregarGrupo(context)),
+        if (seleccion.esCampana)
+          _boton(
+            Icons.place_outlined,
+            campana.territorio == null ? 'Decir el cargo y el territorio' : 'Cambiar el territorio',
+            () => _definirTerritorio(context),
+          ),
         // Un sublíder está en el grupo de su líder, así que el suyo no se elige.
         if (lider != null && lider.padreId == null && estructura.grupos.isNotEmpty)
           _boton(Icons.drive_file_move_outline, 'Cambiar de grupo', () => _cambiarDeGrupo(context, lider)),
@@ -85,6 +94,12 @@ class Acciones extends StatelessWidget {
       },
     );
     if (mensaje != null) _avisar(mensajes, mensaje);
+  }
+
+  Future<void> _definirTerritorio(BuildContext context) async {
+    final mensajes = ScaffoldMessenger.of(context);
+    final guardada = await pedirTerritorio(context, api, campana);
+    if (guardada?.territorio case final territorio?) _avisar(mensajes, 'Quedó en ${territorio.enPalabras}.');
   }
 
   Future<void> _cambiarDeGrupo(BuildContext context, Lider lider) async {

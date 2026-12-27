@@ -3,18 +3,64 @@ library;
 
 enum EstadoCampana { activa, suspendida, cerrada }
 
+enum Cargo {
+  edil('Edil'),
+  concejo('Concejo'),
+  alcaldia('Alcaldía'),
+  asamblea('Asamblea'),
+  gobernacion('Gobernación');
+
+  const Cargo(this.nombre);
+
+  final String nombre;
+
+  /// La asamblea y la gobernación son de todo el departamento.
+  bool get pideMunicipio => this != asamblea && this != gobernacion;
+
+  /// El de una campaña llamada, por ejemplo, "Edil - Eva Gil". `null` si el nombre no empieza por un cargo.
+  static Cargo? delNombre(String campana) =>
+      values.where((c) => campana.toLowerCase().startsWith(c.nombre.toLowerCase())).firstOrNull;
+}
+
+/// A qué cargo aspira la campaña y dónde. Quien vote en otra parte no cuenta.
+class Territorio {
+  const Territorio({required this.cargo, required this.departamento, this.municipio, this.localidad});
+
+  factory Territorio.deJson(Map<String, dynamic> json) => Territorio(
+    cargo: Cargo.values.byName((json['cargo'] as String).toLowerCase()),
+    departamento: json['departamento'] as String,
+    municipio: json['municipio'] as String?,
+    localidad: json['localidad'] as String?,
+  );
+
+  final Cargo cargo;
+  final String departamento;
+  final String? municipio;
+  final String? localidad;
+
+  /// "Edil: De la Virgen, Cartagena, Bolívar"
+  String get enPalabras => '${cargo.nombre}: ${[?localidad, ?municipio, departamento].join(', ')}';
+}
+
 class Campana {
-  const Campana({required this.id, required this.nombre, required this.estado});
+  const Campana({required this.id, required this.nombre, required this.estado, this.territorio});
 
   factory Campana.deJson(Map<String, dynamic> json) => Campana(
     id: json['id'] as String,
     nombre: json['nombre'] as String,
     estado: EstadoCampana.values.byName((json['estado'] as String).toLowerCase()),
+    territorio: switch (json['territorio']) {
+      final Map<String, dynamic> territorio => Territorio.deJson(territorio),
+      _ => null,
+    },
   );
 
   final String id;
   final String nombre;
   final EstadoCampana estado;
+
+  /// `null` mientras no se haya dicho. Sin él no se puede validar.
+  final Territorio? territorio;
 
   bool get recibeCambios => estado == EstadoCampana.activa;
 }
@@ -328,6 +374,22 @@ class Procedencia {
   final int? renglon;
 }
 
+/// Un puesto de votación del que falta decir en qué localidad queda. Solo pasa en campañas de edil.
+class PuestoSinLocalidad {
+  const PuestoSinLocalidad({required this.municipio, required this.puesto});
+
+  static PuestoSinLocalidad? deCenso(Object? censo) => switch (censo) {
+    {'faltaLocalidad': true, 'municipio': final String municipio, 'puesto': final String puesto} => PuestoSinLocalidad(
+      municipio: municipio,
+      puesto: puesto,
+    ),
+    _ => null,
+  };
+
+  final String municipio;
+  final String puesto;
+}
+
 /// Una persona que un líder entregó.
 class Apoyo {
   const Apoyo({
@@ -346,6 +408,7 @@ class Apoyo {
     required this.cedulaMalEscrita,
     required this.situacion,
     required this.advertencia,
+    required this.puestoSinLocalidad,
   });
 
   factory Apoyo.deJson(Map<String, dynamic> json) => Apoyo(
@@ -364,6 +427,7 @@ class Apoyo {
     cedulaMalEscrita: json['cedulaMalEscrita'] as String?,
     situacion: Situacion.deCodigo(json['situacion'] as String),
     advertencia: json['advertencia'] as String?,
+    puestoSinLocalidad: PuestoSinLocalidad.deCenso(json['censo']),
   );
 
   final String id;
@@ -395,6 +459,17 @@ class Apoyo {
 
   /// La explicación que escribe el backend, por ejemplo con quién se repite.
   final String? advertencia;
+
+  /// Donde vota, si falta decir la localidad para saber si cuenta.
+  final PuestoSinLocalidad? puestoSinLocalidad;
+
+  /// Los demás se resuelven en la pantalla de revisión, y lo descartado ya no cambia.
+  bool get estaConfirmado => !const {
+    Situacion.porRevisar,
+    Situacion.malEscrita,
+    Situacion.descartado,
+    Situacion.desconocida,
+  }.contains(situacion);
 }
 
 enum EstadoDocumento { porLeer, leido, repetido, retirado, desconocido }
