@@ -19,6 +19,10 @@ class BackendFalso {
   /// Si no es `null`, la confirmación se rechaza con este texto.
   String? rechazo;
 
+  /// Los nombres que el backend no acepta al subir.
+  final noSirven = <String>{};
+  final documentos = <Map<String, dynamic>>[];
+
   /// Los que quedan por revisar.
   final pendientes = [
     apoyo('p1', 'Sara', cedulaLeida: '7900000601', nombre: 'Iván Prueba', situacion: 'POR_REVISAR'),
@@ -88,6 +92,29 @@ class BackendFalso {
           advertencia: 'Repetida: después también la entregó Julio. Cuenta aquí.',
         ),
       ]);
+    }
+    if (ruta.endsWith('/documentos')) {
+      if (pedido.method == 'GET') return _json(documentos);
+      final nombre = pedido.url.queryParameters['nombre']!;
+      if (noSirven.contains(nombre)) return _json({'status': 400, 'detail': 'Ese formato no se puede leer.'}, 400);
+      final nuevo = {
+        'id': 'd${documentos.length}',
+        'liderId': pedido.url.pathSegments[4],
+        'entregadoPor': 'Marta',
+        'entregadoEl': pedido.url.queryParameters['entregadoEl'],
+        'nombre': nombre,
+        'tamano': pedido.bodyBytes.length,
+        'estado': 'POR_LEER',
+        'explicacion': 'Guardado. Falta leer sus registros.',
+      };
+      documentos.insert(0, nuevo);
+      return _json(nuevo, 201);
+    }
+    if (ruta.endsWith('/retiro')) {
+      final documento = documentos.firstWhere((d) => d['id'] == pedido.url.pathSegments[4]);
+      final motivo = (jsonDecode(pedido.body) as Map<String, dynamic>)['motivo'];
+      documento.addAll({'estado': 'RETIRADO', 'explicacion': 'Retirado: $motivo'});
+      return _json(documento);
     }
     if (rechazo case final motivo?) return _json({'status': 400, 'detail': motivo}, 400);
     final id = pedido.url.pathSegments[4];
