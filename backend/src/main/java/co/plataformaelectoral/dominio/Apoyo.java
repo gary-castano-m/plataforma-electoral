@@ -13,6 +13,9 @@ import java.util.UUID;
  * @param cedulaLeida lo que llegó, sin tocar: sirve para comparar después de una corrección
  * @param nombreLeido lo que llegó, sin tocar
  * @param procedencia de qué entrega, archivo y hoja salió
+ * @param documentoId el documento subido del que se leyó; {@code null} si no salió de uno
+ * @param motivoRevision por qué hay que revisarlo, si quien lo leyó lo explicó
+ * @param cedulaMalEscrita el número imposible que está en la hoja; se conserva aunque después se corrija
  * @param motivoDescarte por qué no servía; {@code null} si no se ha descartado
  * @param revisadoEn  cuándo lo confirmó o descartó una persona; {@code null} si nadie lo ha revisado
  */
@@ -28,6 +31,9 @@ public record Apoyo(
         String nombreLeido,
         Origen origen,
         Procedencia procedencia,
+        UUID documentoId,
+        String motivoRevision,
+        String cedulaMalEscrita,
         EstadoApoyo estado,
         String motivoDescarte,
         Instant creadoEn,
@@ -49,11 +55,8 @@ public record Apoyo(
             celular = Celular.digitado(datos.celular());
         } else {
             cedula = Cedula.siEsValida(datos.cedula()).orElse(null);
-            nombre = Textos.limpiar(datos.nombre());
+            nombre = nombreLegible(datos.nombre());
             celular = Celular.deDocumento(datos.celular());
-            if (nombre.isEmpty() || nombre.length() > Textos.LARGO_MAXIMO) {
-                nombre = null;
-            }
         }
         boolean completo = cedula != null && nombre != null;
         EstadoApoyo estado = completo && origen.esLecturaExacta() ? EstadoApoyo.CONFIRMADO : EstadoApoyo.POR_REVISAR;
@@ -61,43 +64,106 @@ public record Apoyo(
                 UUID.randomUUID(), lider.campanaId(), lider.id(), cedula, nombre,
                 celular, Textos.opcional(datos.puestoReportado()),
                 Textos.original(datos.cedula()), Textos.original(datos.nombre()),
-                origen, procedencia, estado, null, ahora, null);
+                origen, procedencia, null, null, null, estado, null, ahora, null);
     }
 
     /**
-     * Una persona miró el documento y dice cuáles son los datos correctos. El celular y el puesto que no
+     * Lo que salió de leer un documento. Uno listo entra confirmado, aunque venga de una foto: ya pasó por dos
+     * lecturas que coincidieron. Aun así se vuelve a mirar la forma, y lo que no la cumpla va a revisión.
+     */
+    public static Apoyo leido(Lider lider, Documento documento, RenglonLeido renglon, Instant ahora) {
+        DatosApoyo datos = renglon.datos();
+        Cedula cedula = Cedula.siEsValida(datos.cedula()).orElse(null);
+        String nombre = nombreLegible(datos.nombre());
+        String malEscrita = Textos.opcional(datos.cedula());
+        EstadoApoyo estado = EstadoApoyo.POR_REVISAR;
+        if (renglon.resultado() == RenglonLeido.Resultado.LISTO && cedula != null && nombre != null) {
+            estado = EstadoApoyo.CONFIRMADO;
+        } else if (renglon.resultado() == RenglonLeido.Resultado.MAL_ESCRITO && cedula == null && malEscrita != null) {
+            estado = EstadoApoyo.MAL_ESCRITA;
+        }
+        return new Apoyo(
+                UUID.randomUUID(), lider.campanaId(), lider.id(), cedula, nombre,
+                Celular.deDocumento(datos.celular()), Textos.opcional(datos.puestoReportado()),
+                Textos.original(datos.cedula()), Textos.original(datos.nombre()),
+                documento.tipo().origen(),
+                new Procedencia(documento.entregadoEl(), documento.nombre(), renglon.hoja(), renglon.renglon()),
+                documento.id(),
+                estado == EstadoApoyo.POR_REVISAR ? Textos.opcional(renglon.motivo()) : null,
+                estado == EstadoApoyo.MAL_ESCRITA ? malEscrita : null,
+                estado, null, ahora, null);
+    }
+
+    /**
+     * Una persona miró el documento, o le preguntó al líder, y dice cuáles son los datos correctos. El celular y el puesto que no
      * mande ({@code null}) se quedan como se leyeron; si los manda vacíos, se borran.
      */
     public Apoyo confirmar(DatosApoyo correctos, Instant ahora) {
-        exigirPorRevisar();
+        exigirSinResolver();
         return revisado(
                 Cedula.de(correctos.cedula()), Textos.nombreObligatorio(correctos.nombre(), "de la persona"),
                 correctos.celular() == null ? celular : Celular.digitado(correctos.celular()),
                 correctos.puestoReportado() == null ? puestoReportado : Textos.opcional(correctos.puestoReportado()),
-                EstadoApoyo.CONFIRMADO, null, ahora);
+                cedulaMalEscrita, EstadoApoyo.CONFIRMADO, null, ahora);
+    }
+
+    /**
+     * Una persona miró la hoja y el número imposible está escrito así. No es una duda nuestra: queda guardado como
+     * está, no cuenta y se explica.
+     *
+     * @param comoEstaEscrita {@code null} si es igual a lo que se leyó
+     */
+    public Apoyo marcarMalEscrita(String comoEstaEscrita, Instant ahora) {
+        if (estado != EstadoApoyo.POR_REVISAR) {
+            throw yaRevisado();
+        }
+        String numero = Textos.opcional(comoEstaEscrita == null ? cedulaLeida : comoEstaEscrita);
+        if (numero == null) {
+            throw ReglaIncumplida.datoInvalido("Escribe el número tal como está en la hoja.");
+        }
+        if (Cedula.siEsValida(numero).isPresent()) {
+            throw ReglaIncumplida.datoInvalido("Ese número sí tiene forma de cédula: confírmalo o descártalo.");
+        }
+        return revisado(null, nombre, celular, puestoReportado, numero, EstadoApoyo.MAL_ESCRITA, null, ahora);
+    }
+
+    /** "tiene 9 dígitos" */
+    public String defectoDeLaCedula() {
+        return Cedula.defecto(cedulaMalEscrita);
     }
 
     /** @param motivo obligatorio: de todo lo que no cuenta hay que poder decir por qué */
     public Apoyo descartar(String motivo, Instant ahora) {
-        exigirPorRevisar();
+        exigirSinResolver();
         String porQue = Textos.opcional(motivo);
         if (porQue == null) {
             throw ReglaIncumplida.datoInvalido("Escribe por qué se descarta.");
         }
-        return revisado(cedula, nombre, celular, puestoReportado, EstadoApoyo.DESCARTADO, porQue, ahora);
+        return revisado(cedula, nombre, celular, puestoReportado, cedulaMalEscrita, EstadoApoyo.DESCARTADO, porQue, ahora);
     }
 
-    private void exigirPorRevisar() {
-        if (estado != EstadoApoyo.POR_REVISAR) {
-            throw ReglaIncumplida.conflicto("Este apoyo ya fue revisado: está " + estado.name().toLowerCase() + ".");
+    private static String nombreLegible(String texto) {
+        String nombre = Textos.limpiar(texto);
+        return nombre.isEmpty() || nombre.length() > Textos.LARGO_MAXIMO ? null : nombre;
+    }
+
+    /** Uno mal escrito todavía se puede resolver: el líder puede averiguar el número correcto. */
+    private void exigirSinResolver() {
+        if (estado != EstadoApoyo.POR_REVISAR && estado != EstadoApoyo.MAL_ESCRITA) {
+            throw yaRevisado();
         }
     }
 
+    private ReglaIncumplida yaRevisado() {
+        return ReglaIncumplida.conflicto(
+                "Este apoyo ya fue revisado: está " + estado.name().toLowerCase().replace('_', ' ') + ".");
+    }
+
     private Apoyo revisado(
-            Cedula cedula, String nombre, String celular, String puestoReportado, EstadoApoyo estado,
-            String motivoDescarte, Instant ahora) {
+            Cedula cedula, String nombre, String celular, String puestoReportado, String cedulaMalEscrita,
+            EstadoApoyo estado, String motivoDescarte, Instant ahora) {
         return new Apoyo(
                 id, campanaId, liderId, cedula, nombre, celular, puestoReportado, cedulaLeida, nombreLeido,
-                origen, procedencia, estado, motivoDescarte, creadoEn, ahora);
+                origen, procedencia, documentoId, motivoRevision, cedulaMalEscrita, estado, motivoDescarte, creadoEn, ahora);
     }
 }

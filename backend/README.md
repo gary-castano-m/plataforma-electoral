@@ -36,6 +36,8 @@ Un dígito mal leído es la cédula de otra persona. Por eso un apoyo no siempre
 
 Una persona pasa los `POR_REVISAR` a `CONFIRMADO` (corrigiendo si hace falta) o a `DESCARTADO`. Lo que se leyó al principio se conserva siempre.
 
+Hay un cuarto estado, `MAL_ESCRITA`: el número se lee perfectamente, pero en la hoja escribieron uno que no puede ser una cédula, por ejemplo de 9 dígitos. No es una duda nuestra, así que no se corrige ni se adivina. Se guarda como está, no cuenta y se explica. Si el líder consigue el número correcto, se confirma con ese y empieza a contar.
+
 `CONFIRMADO` significa que el dato quedó bien capturado. **No** significa que la Registraduría lo haya validado: eso es otro módulo.
 
 ### Qué trae cada apoyo
@@ -57,6 +59,7 @@ Si Marta entrega a una persona y después Julio entrega a la misma, se guardan l
 | `REPETIDO_DESPUES` | Rojo | Otro líder la entregó antes. No cuenta |
 | `DUPLICADO_PROPIO` | Aparte | El mismo líder ya la había entregado. No suma otra vez |
 | `POR_REVISAR` | Gris | Falta que una persona lo mire. Todavía no se compara |
+| `MAL_ESCRITA` | Aparte | El número de la hoja no puede ser una cédula. No cuenta hasta que se corrija |
 
 El registro de Marta **cambia solo**: era `SIN_VALIDAR` y pasa a `REPETIDO_PRIMERO` cuando llega el de Julio. Por eso la situación no se guarda en la base, se calcula cada vez que se consulta. Si se guardara, habría que acordarse de corregir el de Marta cada vez que otro líder entrega algo.
 
@@ -73,10 +76,25 @@ Un documento es el archivo que entregó un líder: un PDF, una foto, un Word, un
 | Estado | Qué significa |
 |---|---|
 | `POR_LEER` | Está guardado y falta sacar sus registros |
+| `LEIDO` | Sus registros ya están en la campaña |
 | `REPETIDO` | El mismo líder ya había entregado ese archivo. No se lee otra vez |
 | `RETIRADO` | Se subió por error. Queda anotado, con el motivo |
 
 ¿Cómo sabe que es el mismo si le cambiaron el nombre? Por la **huella**: un cálculo (SHA-256) que convierte el contenido en 64 caracteres. Si cambia un solo byte, la huella sale distinta. Por eso reconoce copias exactas, pero no otra foto de la misma hoja.
+
+**De la hoja a la campaña.** Quien lee el documento manda sus renglones a `POST /documentos/{id}/lectura`, y de cada uno dice cómo le fue:
+
+| Resultado | Qué pasa con el registro |
+|---|---|
+| `LISTO` | Entra `CONFIRMADO`: dos lecturas coincidieron y tiene forma de cédula |
+| `DUDOSO` | Entra `POR_REVISAR`, con el motivo de la duda |
+| `MAL_ESCRITO` | Entra `MAL_ESCRITA` |
+
+El backend le vuelve a mirar la forma a cada número. Si uno viene como `LISTO` y no la cumple, va a revisión. Un documento se lee una sola vez, y sus renglones se guardan todos o ninguno.
+
+Si la hoja dice quién recogió las firmas, el registro queda a nombre de ese sublíder. Si no existe, la lectura se rechaza y dice qué nombre falta, porque puede ser un nombre mal leído. Con `crearSublideres=true` se crean.
+
+Si se retira un documento que ya se había leído, sus registros dejan de contar y cada uno dice por qué.
 
 ### El resumen
 

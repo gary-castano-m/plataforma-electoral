@@ -34,6 +34,25 @@ public record Cedula(String numero) {
         return FORMA.matcher(numero).matches() ? Optional.of(new Cedula(numero)) : Optional.empty();
     }
 
+    /** Qué tiene de malo un número que no puede ser una cédula, para explicarlo: "tiene 9 dígitos". */
+    static String defecto(String texto) {
+        String numero = sinSeparadores(texto);
+        int digitos = numero.length();
+        if (!numero.matches("[0-9]+")) {
+            return "no es un número";
+        }
+        if (digitos == 10 && numero.startsWith("3")) {
+            return "parece un celular";
+        }
+        if (digitos == 10) {
+            return "tiene 10 dígitos y no empieza por 1";
+        }
+        if (digitos < 6 || digitos > 8) {
+            return "tiene " + digitos + (digitos == 1 ? " dígito" : " dígitos");
+        }
+        return "empieza por 0";
+    }
+
     private static String sinSeparadores(String texto) {
         return texto == null ? "" : SEPARADORES.matcher(texto).replaceAll("");
     }

@@ -79,10 +79,20 @@ class ApoyosController {
     record Descarte(@Size(max = 300) @Schema(example = "El renglón está tachado") String motivo) {
     }
 
+    record MalEscrita(
+            @Size(max = 200) @Schema(nullable = true, example = "190000010",
+                    description = "El número tal como está en la hoja. Si falta, el que se leyó") String cedula) {
+    }
+
     record ApoyoRespuesta(
             UUID id, UUID liderId, String entregadoPor, String cedula, String nombre, String celular,
             String puestoReportado, String cedulaLeida, String nombreLeido,
-            Origen origen, Procedencia procedencia, EstadoApoyo estado, String motivoDescarte,
+            Origen origen, Procedencia procedencia,
+            @Schema(description = "El documento subido del que salió, si salió de uno") UUID documentoId,
+            EstadoApoyo estado,
+            @Schema(description = "Qué duda dejó la lectura, si la explicó") String motivoRevision,
+            @Schema(description = "El número imposible que está en la hoja") String cedulaMalEscrita,
+            String motivoDescarte,
             Instant creadoEn, Instant revisadoEn,
             @Schema(description = "SIN_VALIDAR y POR_REVISAR son gris, REPETIDO_PRIMERO amarillo y REPETIDO_DESPUES rojo. "
                     + "DUPLICADO_PROPIO: el mismo líder ya la había entregado")
@@ -98,7 +108,8 @@ class ApoyosController {
                     apoyo.id(), apoyo.liderId(), consultado.entregadoPor(),
                     apoyo.cedula() == null ? null : apoyo.cedula().numero(),
                     apoyo.nombre(), apoyo.celular(), apoyo.puestoReportado(), apoyo.cedulaLeida(), apoyo.nombreLeido(),
-                    apoyo.origen(), apoyo.procedencia(), apoyo.estado(), apoyo.motivoDescarte(),
+                    apoyo.origen(), apoyo.procedencia(), apoyo.documentoId(), apoyo.estado(),
+                    apoyo.motivoRevision(), apoyo.cedulaMalEscrita(), apoyo.motivoDescarte(),
                     apoyo.creadoEn(), apoyo.revisadoEn(),
                     consultado.situacion(), consultado.explicacion(), consultado.yaEstabaEn(),
                     consultado.otrosLideres());
@@ -110,12 +121,13 @@ class ApoyosController {
 
     record TotalesRespuesta(
             long entregados, Parte cuentan, Parte sinValidar, Parte repetidosPrimero, Parte repetidosDespues,
-            Parte duplicados, Parte porRevisar, Parte descartados, String descripcion) {
+            Parte duplicados, Parte porRevisar, Parte descartados, Parte malEscritos, String descripcion) {
 
         static TotalesRespuesta de(Totales t) {
             return new TotalesRespuesta(
                     t.entregados(), parte(t, t.cuentan()), parte(t, t.sinValidar()), parte(t, t.repetidosPrimero()),
                     parte(t, t.repetidosDespues()), parte(t, t.duplicados()), parte(t, t.porRevisar()), parte(t, t.descartados()),
+                    parte(t, t.malEscritos()),
                     t.descripcion());
         }
 
@@ -168,17 +180,24 @@ class ApoyosController {
     }
 
     @PostMapping("/apoyos/{apoyoId}/confirmacion")
-    @Operation(summary = "Confirmar un apoyo por revisar, con los datos correctos")
+    @Operation(summary = "Confirmar un apoyo por revisar o mal escrito, con los datos correctos")
     ApoyoRespuesta confirmar(
             @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos) {
         return ApoyoRespuesta.de(apoyos.confirmar(campanaId, apoyoId, datos.datos()));
     }
 
     @PostMapping("/apoyos/{apoyoId}/descarte")
-    @Operation(summary = "Descartar un apoyo por revisar, diciendo por qué")
+    @Operation(summary = "Descartar un apoyo por revisar o mal escrito, diciendo por qué")
     ApoyoRespuesta descartar(
             @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody Descarte datos) {
         return ApoyoRespuesta.de(apoyos.descartar(campanaId, apoyoId, datos.motivo()));
+    }
+
+    @PostMapping("/apoyos/{apoyoId}/mal-escrita")
+    @Operation(summary = "Decir que el número imposible está escrito así en la hoja. No cuenta, y se puede corregir después")
+    ApoyoRespuesta marcarMalEscrita(
+            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody MalEscrita datos) {
+        return ApoyoRespuesta.de(apoyos.marcarMalEscrita(campanaId, apoyoId, datos.cedula()));
     }
 
     @GetMapping("/resumen")

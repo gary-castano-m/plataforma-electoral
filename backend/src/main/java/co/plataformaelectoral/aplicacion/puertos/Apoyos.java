@@ -1,5 +1,6 @@
 package co.plataformaelectoral.aplicacion.puertos;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -11,14 +12,22 @@ import co.plataformaelectoral.aplicacion.FiltroApoyos;
 import co.plataformaelectoral.aplicacion.HojaRepetida;
 import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.dominio.Apoyo;
+import co.plataformaelectoral.dominio.EstadoApoyo;
 
 /** Puerto de salida. Toda búsqueda pide la campaña, para que una no pueda ver los apoyos de otra. */
 public interface Apoyos {
 
     void guardar(Apoyo apoyo);
 
-    /** Guarda el resultado de una revisión. Falla con un conflicto si otra persona lo revisó primero. */
-    void guardarRevision(Apoyo apoyo);
+    /**
+     * Guarda el resultado de una revisión.
+     *
+     * @param antes cómo estaba. Si ya no está así, otra persona lo revisó primero y falla con un conflicto
+     */
+    void guardarRevision(Apoyo apoyo, EstadoApoyo antes);
+
+    /** Los que ya estaban descartados conservan su motivo. */
+    void descartarLosDelDocumento(UUID campanaId, UUID documentoId, String motivo, Instant ahora);
 
     Optional<Apoyo> buscar(UUID campanaId, UUID id);
 

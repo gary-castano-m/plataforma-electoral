@@ -24,13 +24,20 @@ import org.springframework.web.bind.annotation.RestController;
 
 import co.plataformaelectoral.aplicacion.DocumentoConsultado;
 import co.plataformaelectoral.aplicacion.GestionDocumentos;
+import co.plataformaelectoral.aplicacion.GestionLecturas;
+import co.plataformaelectoral.aplicacion.LecturaRegistrada;
+import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.Documento;
+import co.plataformaelectoral.dominio.RenglonLeido;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping("/api/campanas/{campanaId}")
@@ -49,13 +56,41 @@ class DocumentosController {
         }
     }
 
+    record Renglon(
+            @NotNull @Schema(description = "LISTO cuenta de una vez, DUDOSO va a revisión y MAL_ESCRITO no cuenta")
+            RenglonLeido.Resultado resultado,
+            @Size(max = 200) @Schema(example = "1900000101") String cedula,
+            @Size(max = 500) @Schema(example = "Ana Prueba Uno") String nombre,
+            @Size(max = 200) @Schema(nullable = true) String celular,
+            @Size(max = 200) @Schema(nullable = true) String puestoReportado,
+            @Size(max = 200) @Schema(nullable = true, description = "Quién lo recogió, si la hoja lo dice") String sublider,
+            @Min(1) @Schema(nullable = true, example = "1") Integer hoja,
+            @Min(1) @Schema(nullable = true, example = "5") Integer renglon,
+            @Size(max = 500) @Schema(nullable = true, description = "Si es dudoso, por qué") String motivo) {
+
+        RenglonLeido leido() {
+            return new RenglonLeido(
+                    resultado, new DatosApoyo(cedula, nombre, celular, puestoReportado), sublider, hoja, renglon, motivo);
+        }
+    }
+
+    record Lectura(@NotNull @Size(max = 10_000) List<@NotNull @Valid Renglon> renglones) {
+    }
+
+    record LecturaRespuesta(
+            DocumentoRespuesta documento, long confirmados, long porRevisar, long malEscritos,
+            List<String> sublideresCreados) {
+    }
+
     record Retiro(@Schema(example = "Era de otro líder") String motivo) {
     }
 
     private final GestionDocumentos documentos;
+    private final GestionLecturas lecturas;
 
-    DocumentosController(GestionDocumentos documentos) {
+    DocumentosController(GestionDocumentos documentos, GestionLecturas lecturas) {
         this.documentos = documentos;
+        this.lecturas = lecturas;
     }
 
     /**
@@ -104,8 +139,24 @@ class DocumentosController {
                 .body(archivo.contenido());
     }
 
+    @PostMapping("/documentos/{documentoId}/lectura")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Guardar los registros que se leyeron de un documento. Se guardan todos o ninguno")
+    LecturaRespuesta registrarLectura(
+            @PathVariable UUID campanaId,
+            @PathVariable UUID documentoId,
+            @Parameter(description = "true: crea los sublíderes que vienen en las hojas y todavía no existen")
+            @RequestParam(defaultValue = "false") boolean crearSublideres,
+            @Valid @RequestBody Lectura datos) {
+        LecturaRegistrada r = lecturas.registrar(
+                campanaId, documentoId, datos.renglones().stream().map(Renglon::leido).toList(), crearSublideres);
+        return new LecturaRespuesta(
+                DocumentoRespuesta.de(r.documento()), r.confirmados(), r.porRevisar(), r.malEscritos(),
+                r.sublideresCreados());
+    }
+
     @PostMapping("/documentos/{documentoId}/retiro")
-    @Operation(summary = "Retirar un documento que se subió por error, diciendo por qué")
+    @Operation(summary = "Retirar un documento que se subió por error, diciendo por qué. Sus registros dejan de contar")
     DocumentoRespuesta retirar(
             @PathVariable UUID campanaId, @PathVariable UUID documentoId, @RequestBody Retiro datos) {
         return DocumentoRespuesta.de(documentos.retirar(campanaId, documentoId, datos.motivo()));
