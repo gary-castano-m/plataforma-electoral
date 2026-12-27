@@ -83,6 +83,21 @@ class Api {
     return (respuesta as Map<String, dynamic>)['id'] as String;
   }
 
+  /// Vacía, borra la que tenga.
+  Future<void> anotarCedula(String campanaId, String liderId, String cedula) =>
+      _pedir('PUT', '/api/campanas/$campanaId/lideres/$liderId/cedula', cuerpo: {'cedula': cedula});
+
+  /// Las que faltan por atender, primero las más graves. Son internas: no se le muestran a un candidato.
+  Future<List<Alerta>> alertas() async => _lista(await _pedir('GET', '/api/alertas')).map(Alerta.deJson).toList();
+
+  Future<List<PersonaEnComun>> personasEnComun(Alerta alerta) async =>
+      _lista(await _pedir('GET', '${_ruta(alerta)}/personas')).map(PersonaEnComun.deJson).toList();
+
+  Future<void> atenderAlerta(Alerta alerta, String nota) =>
+      _pedir('POST', '${_ruta(alerta)}/atencion', cuerpo: {'nota': nota});
+
+  static String _ruta(Alerta alerta) => '/api/alertas/${alerta.una.liderId}/${alerta.otra.liderId}';
+
   Future<void> crearGrupo(String campanaId, String nombre) =>
       _pedir('POST', '/api/campanas/$campanaId/grupos', cuerpo: {'nombre': nombre});
 

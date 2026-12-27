@@ -88,6 +88,8 @@ class PantallaResultados extends StatelessWidget {
         );
       }
       return Marco(
+        api: api,
+        version: version,
         campana: campana,
         seccion: Seccion.resultados,
         seleccion: seleccion,

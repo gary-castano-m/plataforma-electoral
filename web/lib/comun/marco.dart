@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../alertas/boton_de_alertas.dart';
+import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../resultados/seleccion.dart';
 import '../tema.dart';
@@ -14,6 +16,8 @@ const anchoDeDosPaneles = 960.0;
 /// La barra de arriba, igual en todas las pantallas de una campaña.
 class Marco extends StatelessWidget {
   const Marco({
+    required this.api,
+    required this.version,
     required this.campana,
     required this.seccion,
     required this.seleccion,
@@ -23,6 +27,10 @@ class Marco extends StatelessWidget {
     super.key,
   });
 
+  final Api api;
+
+  /// Sube cuando cambia algo de la campaña.
+  final int version;
   final Campana campana;
   final Seccion seccion;
 
@@ -78,6 +86,10 @@ class Marco extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: BotonDeAlertas(api: api, version: version),
                     ),
                     if (!angosto) secciones,
                     IconButton(tooltip: 'Actualizar', onPressed: alActualizar, icon: const Icon(Icons.refresh)),

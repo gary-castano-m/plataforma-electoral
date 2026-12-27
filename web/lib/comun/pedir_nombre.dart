@@ -2,13 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'dialogo_de_guardar.dart';
 
-/// Pide un nombre y lo guarda. Devuelve lo que devuelva [guardar], o `null` si la persona cancela.
+/// Pide un nombre, u otro dato de un solo renglón, y lo guarda. Devuelve lo que devuelva [guardar], o `null` si la persona cancela.
 Future<T?> pedirNombre<T extends Object>(
   BuildContext context, {
   required String titulo,
   required String accion,
   required Future<T> Function(String nombre) guardar,
   String etiqueta = 'Nombre',
+  String inicial = '',
+  bool opcional = false,
   String? detalle,
   String? Function(String nombre)? advertencia,
 }) => showDialog<T>(
@@ -18,6 +20,8 @@ Future<T?> pedirNombre<T extends Object>(
     accion: accion,
     guardar: guardar,
     etiqueta: etiqueta,
+    inicial: inicial,
+    opcional: opcional,
     detalle: detalle,
     advertencia: advertencia,
   ),
@@ -29,6 +33,8 @@ class _PedirNombre<T extends Object> extends StatefulWidget {
     required this.accion,
     required this.guardar,
     required this.etiqueta,
+    required this.inicial,
+    required this.opcional,
     required this.detalle,
     required this.advertencia,
   });
@@ -37,6 +43,10 @@ class _PedirNombre<T extends Object> extends StatefulWidget {
   final String accion;
   final Future<T> Function(String nombre) guardar;
   final String etiqueta;
+  final String inicial;
+
+  /// Si se puede guardar vacío.
+  final bool opcional;
   final String? detalle;
 
   /// Algo que conviene saber antes de guardar, como que ya hay alguien con ese nombre. No lo impide.
@@ -47,7 +57,7 @@ class _PedirNombre<T extends Object> extends StatefulWidget {
 }
 
 class _PedirNombreState<T extends Object> extends State<_PedirNombre<T>> {
-  final _nombre = TextEditingController();
+  late final _nombre = TextEditingController(text: widget.inicial);
 
   @override
   void dispose() {
@@ -62,7 +72,7 @@ class _PedirNombreState<T extends Object> extends State<_PedirNombre<T>> {
       titulo: widget.titulo,
       detalle: widget.detalle,
       accion: widget.accion,
-      guardar: _nombre.text.trim().isEmpty ? null : () => widget.guardar(_nombre.text),
+      guardar: !widget.opcional && _nombre.text.trim().isEmpty ? null : () => widget.guardar(_nombre.text),
       campos: (guardar) => [
         TextField(
           controller: _nombre,

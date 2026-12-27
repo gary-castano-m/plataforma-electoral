@@ -37,6 +37,8 @@ class PantallaRevision extends StatelessWidget {
       void ir(Seleccion nueva, {required bool malEscritas}) =>
           context.go(nueva.ruta(campanaId, 'revision', situacion: malEscritas ? Situacion.malEscrita : null));
       return Marco(
+        api: api,
+        version: version,
         campana: campana,
         seccion: Seccion.revision,
         seleccion: seleccion,

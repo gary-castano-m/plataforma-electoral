@@ -6,8 +6,8 @@ import '../datos/modelos.dart';
 import 'dialogo_territorio.dart';
 import 'seleccion.dart';
 
-/// Lo que se puede agregar según lo que se está mirando: a la campaña, su territorio, líderes y grupos; a un grupo, líderes; a un
-/// líder, sublíderes.
+/// Lo que se puede hacer según lo que se está mirando: en la campaña, decir su territorio y agregar líderes y grupos;
+/// en un grupo, agregar líderes; en un líder, agregar sublíderes, anotar su cédula y cambiarlo de grupo.
 class Acciones extends StatelessWidget {
   const Acciones({
     required this.api,
@@ -44,6 +44,12 @@ class Acciones extends StatelessWidget {
             Icons.place_outlined,
             campana.territorio == null ? 'Decir el cargo y el territorio' : 'Cambiar el territorio',
             () => _definirTerritorio(context),
+          ),
+        if (lider != null)
+          _boton(
+            Icons.badge_outlined,
+            lider.cedula == null ? 'Anotar su cédula' : 'Cambiar su cédula',
+            () => _anotarCedula(context, lider),
           ),
         // Un sublíder está en el grupo de su líder, así que el suyo no se elige.
         if (lider != null && lider.padreId == null && estructura.grupos.isNotEmpty)
@@ -91,6 +97,28 @@ class Acciones extends StatelessWidget {
       guardar: (nombre) async {
         await api.crearGrupo(campanaId, nombre);
         return 'Se creó el grupo ${nombre.trim()}.';
+      },
+    );
+    if (mensaje != null) _avisar(mensajes, mensaje);
+  }
+
+  Future<void> _anotarCedula(BuildContext context, Lider lider) async {
+    final mensajes = ScaffoldMessenger.of(context);
+    final mensaje = await pedirNombre(
+      context,
+      titulo: 'Cédula de ${lider.nombre}',
+      detalle:
+          'Es opcional. Sirve para saber si es la misma persona que un líder de otra campaña, o si solo se llaman '
+          'igual.',
+      etiqueta: 'Cédula',
+      inicial: lider.cedula ?? '',
+      opcional: true,
+      accion: 'Guardar',
+      guardar: (cedula) async {
+        await api.anotarCedula(campanaId, lider.id, cedula);
+        return cedula.trim().isEmpty
+            ? 'Se borró la cédula de ${lider.nombre}.'
+            : 'Se anotó la cédula de ${lider.nombre}.';
       },
     );
     if (mensaje != null) _avisar(mensajes, mensaje);

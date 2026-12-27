@@ -238,6 +238,7 @@ class Lider {
   Lider({
     required this.id,
     required this.nombre,
+    required this.cedula,
     required this.padreId,
     required this.grupoId,
     required this.propio,
@@ -246,6 +247,9 @@ class Lider {
 
   final String id;
   final String nombre;
+
+  /// Opcional: distingue a dos que se llaman igual en campañas distintas.
+  final String? cedula;
   final String? padreId;
   final String? grupoId;
 
@@ -294,14 +298,15 @@ class Estructura {
     required List<Map<String, dynamic>> resumenLideres,
     required List<Map<String, dynamic>> resumenGrupos,
   }) {
-    final grupoDe = {for (final l in lideres) l['id'] as String: l['grupoId'] as String?};
+    final fichas = {for (final l in lideres) l['id'] as String: l};
     final porId = <String, Lider>{
       for (final r in resumenLideres)
         r['liderId'] as String: Lider(
           id: r['liderId'] as String,
           nombre: r['nombre'] as String,
           padreId: r['liderPadreId'] as String?,
-          grupoId: grupoDe[r['liderId']],
+          cedula: fichas[r['liderId']]?['cedula'] as String?,
+          grupoId: fichas[r['liderId']]?['grupoId'] as String?,
           propio: Totales.deJson(r['propio'] as Map<String, dynamic>),
           conSublideres: Totales.deJson(r['conSublideres'] as Map<String, dynamic>),
         ),
@@ -516,4 +521,76 @@ class Documento {
   final int tamano;
   final EstadoDocumento estado;
   final String explicacion;
+}
+
+enum TipoAlerta {
+  mismoLider('MISMO_LIDER'),
+  posibleMismoLider('POSIBLE_MISMO_LIDER'),
+  personasEnComun('PERSONAS_EN_COMUN'),
+
+  /// Una que el backend agregó y esta versión de la web todavía no conoce.
+  desconocida('');
+
+  const TipoAlerta(this.codigo);
+
+  factory TipoAlerta.deCodigo(String codigo) => values.firstWhere((t) => t.codigo == codigo, orElse: () => desconocida);
+
+  final String codigo;
+}
+
+/// Dos campañas para la misma elección que comparten un líder o a la misma gente.
+class Alerta {
+  const Alerta({
+    required this.tipo,
+    required this.una,
+    required this.otra,
+    required this.personasEnComun,
+    required this.explicacion,
+  });
+
+  factory Alerta.deJson(Map<String, dynamic> json) => Alerta(
+    tipo: TipoAlerta.deCodigo(json['tipo'] as String),
+    una: Aparicion.deJson(json['una'] as Map<String, dynamic>),
+    otra: Aparicion.deJson(json['otra'] as Map<String, dynamic>),
+    personasEnComun: json['personasEnComun'] as int,
+    explicacion: json['explicacion'] as String,
+  );
+
+  final TipoAlerta tipo;
+  final Aparicion una;
+  final Aparicion otra;
+  final int personasEnComun;
+  final String explicacion;
+}
+
+/// Un líder dentro de una de las dos campañas de una alerta.
+class Aparicion {
+  const Aparicion({required this.campanaId, required this.campana, required this.liderId, required this.nombre});
+
+  factory Aparicion.deJson(Map<String, dynamic> json) => Aparicion(
+    campanaId: json['campanaId'] as String,
+    campana: json['campana'] as String,
+    liderId: json['liderId'] as String,
+    nombre: json['nombre'] as String,
+  );
+
+  final String campanaId;
+  final String campana;
+  final String liderId;
+  final String nombre;
+}
+
+/// Alguien que entregaron los dos líderes, con el nombre que escribió cada uno.
+class PersonaEnComun {
+  const PersonaEnComun({required this.cedula, required this.unNombre, required this.otroNombre});
+
+  factory PersonaEnComun.deJson(Map<String, dynamic> json) => PersonaEnComun(
+    cedula: json['cedula'] as String,
+    unNombre: json['unNombre'] as String?,
+    otroNombre: json['otroNombre'] as String?,
+  );
+
+  final String cedula;
+  final String? unNombre;
+  final String? otroNombre;
 }

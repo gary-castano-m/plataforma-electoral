@@ -61,6 +61,14 @@ Dos fotos distintas de la misma hoja son archivos distintos, así que aquí no s
 
 El verde aparece con el módulo de validación en la Registraduría. Cada color va siempre con un ícono y un texto, para quien no los distingue bien. Todos están en un solo archivo: `lib/comun/situaciones.dart`.
 
+### La alerta entre campañas rivales
+
+Si dos campañas para la misma elección comparten un líder, o a la misma gente, sale una alerta roja al abrir la plataforma, con lo que pasó y con quién. Desde ahí se ve a cada líder, las personas en común, y se marca como atendida.
+
+Dentro de una campaña solo sale un botón rojo con cuántas hay, sin nombres. Es a propósito: esa pantalla se la puedes estar mostrando a un candidato, y el detalle le revelaría datos de su rival. Por lo mismo, **no abras la entrada delante de un candidato**.
+
+La web pregunta cada minuto y después de cada cambio, así que una alerta nueva sale sola.
+
 ### Cómo está organizado
 
 | Carpeta | Qué hay |
@@ -70,6 +78,7 @@ El verde aparece con el módulo de validación en la Registraduría. Cada color 
 | `lib/revision/` | La pantalla de los dudosos |
 | `lib/documentos/` | La pantalla de carga: el formulario y la lista de lo recibido |
 | `lib/campanas/` | La entrada, donde se elige o se crea la campaña |
+| `lib/alertas/` | La alerta entre campañas rivales: completa en la entrada y sin nombres dentro de una campaña |
 | `lib/comun/` | Lo que comparten: barra de arriba, colores, formatos, avisos de carga y error |
 
 Para leer el código, empieza por `datos/modelos.dart`, sigue con `datos/api.dart` y después `resultados/pantalla_resultados.dart`.
@@ -103,6 +112,7 @@ La primera línea crea una campaña inventada, y hace falta una sola vez: si la 
 10. Toca los cuatro cuadros de arriba a la izquierda y crea una campaña con **Nueva campaña**. Agrega un líder, entra en él y agrégale un sublíder. Vuelve a **Toda la campaña**, crea un grupo y mete ahí al líder con **Cambiar de grupo**: el sublíder se va con él.
 11. En **Toda la campaña**, toca **Decir el cargo y el territorio** y elige **Edil**: pide departamento, municipio y localidad. Cambia a **Gobernación**: solo pide el departamento.
 12. En cualquier registro toca **Corregir**, quítale un dígito a la cédula y guarda: el backend no lo acepta y dice por qué, sin borrar lo que escribiste.
+13. Crea dos campañas, dales el mismo cargo y territorio, y agrega un líder con el mismo nombre en las dos. En la segunda aparece el botón rojo. Tócalo, lee la alerta y entra a cada líder para **Anotar su cédula**: con la misma, la alerta queda confirmada; con dos distintas, desaparece.
 
 ### Pruebas automáticas
 
