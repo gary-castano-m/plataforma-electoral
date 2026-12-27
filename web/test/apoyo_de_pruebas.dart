@@ -113,7 +113,7 @@ class BackendFalso {
     if (ruta.endsWith('/retiro')) {
       final documento = documentos.firstWhere((d) => d['id'] == pedido.url.pathSegments[4]);
       final motivo = (jsonDecode(pedido.body) as Map<String, dynamic>)['motivo'];
-      documento.addAll({'estado': 'RETIRADO', 'explicacion': 'Retirado: $motivo'});
+      documento.addAll({'estado': 'RETIRADO', 'explicacion': 'Motivo: $motivo'});
       return _json(documento);
     }
     if (rechazo case final motivo?) return _json({'status': 400, 'detail': motivo}, 400);

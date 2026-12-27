@@ -35,7 +35,7 @@ public record DocumentoConsultado(Documento documento, String entregadoPor, Loca
             case POR_LEER -> "Guardado. Falta leer sus registros.";
             case REPETIDO -> "Es idéntico a uno que " + entregadoPor + " ya había entregado, con fecha "
                     + DIA.format(yaEntregadoEl) + ". No se lee otra vez, para no contar dos veces a las mismas personas.";
-            case RETIRADO -> "Retirado: " + documento.motivoRetiro();
+            case RETIRADO -> "Motivo: " + documento.motivoRetiro();
         };
     }
 }

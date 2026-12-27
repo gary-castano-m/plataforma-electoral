@@ -87,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Retirar'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Retirado: Era de Julio', findRichText: true), findsOne);
+    expect(find.textContaining('Retirado. Motivo: Era de Julio', findRichText: true), findsOne);
     expect(find.byTooltip('Retirar hoja-1.pdf'), findsNothing);
   });
 
