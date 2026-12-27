@@ -93,7 +93,7 @@ class ApiTest {
         assertThat(duplicado.codigo()).isEqualTo(201);
         assertThat(duplicado.<String>leer("$.situacion")).isEqualTo("DUPLICADO_PROPIO");
         assertThat(duplicado.<String>leer("$.advertencia")).startsWith("Duplicado: Julio Prueba ya la había entregado el ");
-        assertThat(duplicado.<String>leer("$.yaEntregadoEn")).isNotNull();
+        assertThat(duplicado.<String>leer("$.yaEstabaEn.entregadoEl")).isNotNull();
         // El primero no se entera: no es una persona que otro líder haya traído.
         assertThat(get("/apoyos").<String>leer("$[0].situacion")).isEqualTo("SIN_VALIDAR");
         Map<String, Object> fila = fila(get("/resumen"), julio);
@@ -113,6 +113,85 @@ class ApiTest {
         assertThat(get("/apoyos").<Object>leer("$[0].otrosLideres").toString()).isEqualTo("[\"Julio Prueba\"]");
         assertThat(conteos(get("/resumen"), marta)).isEqualTo("1 cuentan: 0 sin validar, 1 primero, 0 después, 0 por revisar");
         assertThat(conteos(get("/resumen"), julio)).isEqualTo("0 cuentan: 0 sin validar, 0 primero, 1 después, 0 por revisar");
+    }
+
+    @Test
+    void elEjemploDeJuanExplicaQueDosHojasVenianRepetidas() {
+        // Lunes: 10 hojas de 15. Martes: 5 hojas de 15, y la 1 y la 2 son las hojas 3 y 4 del lunes.
+        for (int hoja = 1; hoja <= 10; hoja++) {
+            hoja(julio, "2026-12-21", "lunes.pdf", hoja, 1000 * hoja, 15);
+        }
+        hoja(julio, "2026-12-22", "martes.pdf", 1, 3000, 15);
+        hoja(julio, "2026-12-22", "martes.pdf", 2, 4000, 15);
+        for (int hoja = 3; hoja <= 5; hoja++) {
+            hoja(julio, "2026-12-22", "martes.pdf", hoja, 20000 + 1000 * hoja, 15);
+        }
+
+        Respuesta explicacion = get("/explicacion?liderId=" + julio);
+
+        assertThat(explicacion.<String>leer("$.resumen"))
+                .isEqualTo("Se entregaron 225 y cuentan 195. No cuentan 30: 30 de 2 hojas repetidas.");
+        assertThat(explicacion.<Object>leer("$.restas[*].motivo").toString()).isEqualTo("[\"HOJA_REPETIDA\"]");
+        assertThat(explicacion.<String>leer("$.restas[0].detalle[0]")).isEqualTo("Julio Prueba: la hoja del 22/12/2026 "
+                + "(martes.pdf, hoja 1) es la misma del 21/12/2026 (lunes.pdf, hoja 3). No se sumaron 15.");
+        assertThat(get("/apoyos?situacion=DUPLICADO_PROPIO&tamano=200").<java.util.List<?>>leer("$")).hasSize(30);
+        assertThat(get("/apoyos?situacion=DUPLICADO_PROPIO").<String>leer("$[0].advertencia")).isEqualTo(
+                "Duplicado: Julio Prueba ya la había entregado el 21/12/2026 (lunes.pdf, hoja 3, renglón 1). No suma otra vez.");
+    }
+
+    @Test
+    void laExplicacionSeparaCadaMotivoYLasCuentasCuadran() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", julio));
+        hoja(marta, "2026-12-20", "marta.pdf", 1, 1000, 2);
+        hoja(julio, "2026-12-21", "lunes.pdf", 1, 1000, 10);
+        // Una hoja nueva con un solo renglón que ya estaba: no es hoja repetida.
+        hoja(julio, "2026-12-22", "martes.pdf", 1, 1009, 10);
+        String foto = apoyo(julio, "borroso", "FOTO").leer("$.id");
+        post("/apoyos/" + foto + "/descarte", Map.of("motivo", "Renglón tachado"));
+        apoyo(julio, "borroso", "FOTO");
+        hoja(sara, "2026-12-22", "sara.pdf", 1, 5000, 4);
+
+        Respuesta e = get("/explicacion?liderId=" + julio);
+        assertThat(e.<Integer>leer("$.entregados")).isEqualTo(22);
+        assertThat(e.<Integer>leer("$.cuentan")).isEqualTo(17);
+        assertThat(e.<Object>leer("$.restas[*].motivo").toString()).isEqualTo(
+                "[\"REGISTRO_REPETIDO\",\"OTRO_LIDER_LO_ENTREGO_ANTES\",\"POR_REVISAR\",\"DESCARTADO\"]");
+        assertThat(e.<Object>leer("$.restas[*].cantidad").toString()).isEqualTo("[1,2,1,1]");
+        assertThat(e.<String>leer("$.restas[1].detalle[0]")).isEqualTo("Marta Prueba: 2");
+        assertThat(e.<String>leer("$.restas[3].detalle[0]")).isEqualTo("Renglón tachado: 1");
+
+        assertThat(get("/explicacion?conSublideres=true&liderId=" + julio).<Integer>leer("$.entregados")).isEqualTo(26);
+        String grupo = crear("/grupos", Map.of("nombre", "Nueva Generación"));
+        assertThat(get("/explicacion?grupoId=" + grupo).<String>leer("$.resumen"))
+                .isEqualTo("Todavía no hay registros entregados.");
+        put("/lideres/" + julio + "/grupo", Map.of("grupoId", grupo));
+        assertThat(get("/explicacion?grupoId=" + grupo).<Integer>leer("$.cuentan")).isEqualTo(21);
+        assertThat(get("/explicacion").<Integer>leer("$.entregados")).isEqualTo(28);
+        campana = crearCampana("Campaña B");
+        assertThat(get("/explicacion?liderId=" + julio).codigo()).isEqualTo(404);
+    }
+
+    @Test
+    void unaHojaRepetidaConGenteAgregadaRestaSoloALosQueYaEstaban() {
+        hoja(julio, "2026-12-21", "lunes.pdf", 1, 1000, 10);
+        hoja(julio, "2026-12-22", "otra-foto.jpg", 1, 1000, 12);
+
+        Respuesta e = get("/explicacion?liderId=" + julio);
+
+        assertThat(e.<String>leer("$.restas[0].motivo")).isEqualTo("HOJA_REPETIDA");
+        assertThat(e.<Integer>leer("$.restas[0].cantidad")).isEqualTo(10);
+        assertThat(e.<Integer>leer("$.cuentan")).isEqualTo(12);
+    }
+
+    @Test
+    void elPrimeroEsQuienEntregoAntesAunqueSeRegistreDespues() {
+        hoja(julio, "2026-12-22", "julio.pdf", 1, 1000, 1);
+        hoja(marta, "2026-12-21", "marta.pdf", 1, 1000, 1);
+
+        assertThat(get("/apoyos?liderId=" + marta).<String>leer("$[0].situacion")).isEqualTo("REPETIDO_PRIMERO");
+        assertThat(get("/apoyos?liderId=" + julio).<String>leer("$[0].situacion")).isEqualTo("REPETIDO_DESPUES");
+        assertThat(entregadosPor("situacion=REPETIDO_DESPUES")).isEqualTo("[\"Julio Prueba\"]");
+        assertThat(conteos(get("/resumen"), marta)).startsWith("1 cuentan");
     }
 
     @Test
@@ -276,7 +355,7 @@ class ApiTest {
         assertThat(confirmado.<String>leer("$.cedulaLeida")).isEqualTo("7900000101");
         assertThat(conteos(get("/resumen"), marta)).isEqualTo("1 cuentan: 1 sin validar, 0 primero, 0 después, 0 por revisar");
         // Ya se revisó: no se descarta después.
-        assertThat(post("/apoyos/" + id + "/descarte", Map.of()).codigo()).isEqualTo(409);
+        assertThat(post("/apoyos/" + id + "/descarte", Map.of("motivo", "Tachado")).codigo()).isEqualTo(409);
     }
 
     @Test
@@ -307,7 +386,7 @@ class ApiTest {
         assertThat(post("/lideres", Map.of("nombre", "Sub", "liderPadreId", liderDeA)).codigo()).isEqualTo(404);
         assertThat(post("/apoyos/" + idApoyo + "/confirmacion", Map.of("cedula", CEDULA, "nombre", "Ana")).codigo())
                 .isEqualTo(404);
-        assertThat(post("/apoyos/" + idApoyo + "/descarte", Map.of()).codigo()).isEqualTo(404);
+        assertThat(post("/apoyos/" + idApoyo + "/descarte", Map.of("motivo", "Tachado")).codigo()).isEqualTo(404);
     }
 
     @Test
@@ -378,6 +457,16 @@ class ApiTest {
 
     private Respuesta apoyo(String lider, String cedula, String origen) {
         return post("/apoyos", Map.of("liderId", lider, "cedula", cedula, "nombre", "Ana Prueba", "origen", origen));
+    }
+
+    /** Una hoja inventada con personas de números seguidos, a partir de 1900000000 + desde. */
+    private void hoja(String lider, String dia, String archivo, int hoja, int desde, int personas) {
+        for (int i = 0; i < personas; i++) {
+            Respuesta r = post("/apoyos", Map.of(
+                    "liderId", lider, "cedula", String.valueOf(1900000000 + desde + i), "nombre", "Ana Prueba",
+                    "origen", "ARCHIVO", "entregadoEl", dia, "archivo", archivo, "hoja", hoja, "renglon", i + 1));
+            assertThat(r.codigo()).isEqualTo(201);
+        }
     }
 
     private int estado(String nuevo) {

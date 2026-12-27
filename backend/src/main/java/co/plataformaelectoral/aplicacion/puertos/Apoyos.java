@@ -3,10 +3,12 @@ package co.plataformaelectoral.aplicacion.puertos;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import co.plataformaelectoral.aplicacion.ApoyoConsultado;
 import co.plataformaelectoral.aplicacion.FiltroApoyos;
+import co.plataformaelectoral.aplicacion.HojaRepetida;
 import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.dominio.Apoyo;
 
@@ -27,4 +29,15 @@ public interface Apoyos {
 
     /** Lo que entregó cada líder directamente. Quien no ha entregado nada no aparece. */
     Map<UUID, Totales> totalesPorLider(UUID campanaId);
+
+    /**
+     * Las hojas en las que casi todas las personas ya estaban juntas en otra hoja del mismo líder.
+     * El criterio es el de la decisión 0009, igual que en el extractor.
+     */
+    List<HojaRepetida> hojasRepetidas(UUID campanaId, Set<UUID> lideres);
+
+    /** De los repetidos que no les cuentan a estos líderes: a quién le cuentan, y cuántos. */
+    Map<String, Long> aQuienLeCuentanLosRepetidos(UUID campanaId, Set<UUID> lideres);
+
+    Map<String, Long> motivosDeDescarte(UUID campanaId, Set<UUID> lideres);
 }

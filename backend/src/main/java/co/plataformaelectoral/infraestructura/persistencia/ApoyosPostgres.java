@@ -2,10 +2,13 @@ package co.plataformaelectoral.infraestructura.persistencia;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,6 +16,7 @@ import org.springframework.stereotype.Repository;
 
 import co.plataformaelectoral.aplicacion.ApoyoConsultado;
 import co.plataformaelectoral.aplicacion.FiltroApoyos;
+import co.plataformaelectoral.aplicacion.HojaRepetida;
 import co.plataformaelectoral.aplicacion.Situacion;
 import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
@@ -20,6 +24,7 @@ import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.Cedula;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
+import co.plataformaelectoral.dominio.Procedencia;
 import co.plataformaelectoral.dominio.ReglaIncumplida;
 
 @Repository
@@ -36,12 +41,13 @@ class ApoyosPostgres implements Apoyos {
             select a.*, dueno.nombre as entregado_por,
                    case
                        when a.estado <> 'CONFIRMADO' then a.estado
-                       when propia.primera is not null then 'DUPLICADO_PROPIO'
+                       when propia.entregado_el is not null then 'DUPLICADO_PROPIO'
                        when otros.nombres is null then 'SIN_VALIDAR'
                        when otros.alguno_antes then 'REPETIDO_DESPUES'
                        else 'REPETIDO_PRIMERO'
                    end as situacion,
-                   propia.primera as ya_entregado_en,
+                   propia.entregado_el as ya_entregado_el, propia.archivo as ya_archivo,
+                   propia.hoja as ya_hoja, propia.renglon as ya_renglon,
                    coalesce(otros.nombres, '{}') as otros_lideres
             from (
             """;
@@ -50,19 +56,22 @@ class ApoyosPostgres implements Apoyos {
             ) a
             join lider dueno on dueno.id = a.lider_id
             left join lateral (
-                select min(anterior.creado_en) as primera
+                select anterior.entregado_el, anterior.archivo, anterior.hoja, anterior.renglon
                 from apoyo anterior
                 where a.estado = 'CONFIRMADO'
                   and anterior.campana_id = a.campana_id and anterior.cedula = a.cedula
                   and anterior.estado = 'CONFIRMADO' and anterior.lider_id = a.lider_id
-                  and (anterior.creado_en, anterior.id) < (a.creado_en, a.id)
+                  and (anterior.entregado_el, anterior.creado_en, anterior.id) < (a.entregado_el, a.creado_en, a.id)
+                order by anterior.entregado_el, anterior.creado_en, anterior.id
+                limit 1
             ) propia on true
             left join lateral (
-                select array_agg(cada_lider.nombre order by cada_lider.primera, cada_lider.id) as nombres,
+                select array_agg(cada_lider.nombre order by cada_lider.puesto) as nombres,
                        bool_or(cada_lider.antes) as alguno_antes
                 from (
-                    select l.id, l.nombre, min(otro.creado_en) as primera,
-                           bool_or((otro.creado_en, otro.id) < (a.creado_en, a.id)) as antes
+                    select l.nombre, min(row(otro.entregado_el, otro.creado_en, otro.id)) as puesto,
+                           bool_or((otro.entregado_el, otro.creado_en, otro.id) < (a.entregado_el, a.creado_en, a.id))
+                               as antes
                     from apoyo otro
                     join lider l on l.id = otro.lider_id
                     where a.estado = 'CONFIRMADO'
@@ -71,8 +80,42 @@ class ApoyosPostgres implements Apoyos {
                     group by l.id, l.nombre
                 ) cada_lider
             ) otros on true
-            order by a.creado_en, a.id
+            order by a.entregado_el, a.creado_en, a.id
             """;
+
+    /**
+     * La situación de todos los apoyos de una campaña a la vez. Pone en fila a quienes entregaron cada cédula:
+     * "puesto" es el lugar entre todas las entregas, "entrega" el lugar entre las del mismo líder (de la 2 en
+     * adelante son duplicados) y "varios", si la trajo más de uno. Recorre la tabla una sola vez.
+     */
+    private static final String CLASIFICADOS = """
+            with en_fila as (
+                select id, lider_id, estado,
+                       row_number() over por_cedula as puesto,
+                       first_value(lider_id) over por_cedula as primer_lider,
+                       row_number() over (partition by estado, cedula, lider_id order by entregado_el, creado_en, id)
+                           as entrega,
+                       min(lider_id::text) over (partition by estado, cedula)
+                           <> max(lider_id::text) over (partition by estado, cedula) as varios
+                from apoyo
+                where campana_id = :campanaId
+                window por_cedula as (partition by estado, cedula order by entregado_el, creado_en, id)
+            ), clasificados as (
+                select en_fila.*,
+                       case
+                           when estado <> 'CONFIRMADO' then estado
+                           when entrega > 1 then 'DUPLICADO_PROPIO'
+                           when not varios then 'SIN_VALIDAR'
+                           when puesto = 1 then 'REPETIDO_PRIMERO'
+                           else 'REPETIDO_DESPUES'
+                       end as situacion
+                from en_fila
+            )
+            """;
+
+    /** Una hoja es la misma si al menos 3 personas, y el 80 % de las que trae, ya estaban juntas (decisión 0009). */
+    private static final int MINIMO_IGUALES = 3;
+    private static final double PARTE_IGUAL = 0.8;
 
     private final JdbcClient jdbc;
 
@@ -84,9 +127,10 @@ class ApoyosPostgres implements Apoyos {
     public void guardar(Apoyo apoyo) {
         jdbc.sql("""
                 insert into apoyo (id, campana_id, lider_id, cedula, nombre, celular, puesto_reportado,
-                                   cedula_leida, nombre_leido, origen, estado, creado_en, revisado_en)
+                                   cedula_leida, nombre_leido, origen, entregado_el, archivo, hoja, renglon,
+                                   estado, creado_en, revisado_en)
                 values (:id, :campanaId, :liderId, :cedula, :nombre, :celular, :puestoReportado,
-                        :cedulaLeida, :nombreLeido, :origen, :estado, :creadoEn, :revisadoEn)
+                        :cedulaLeida, :nombreLeido, :origen, :entregadoEl, :archivo, :hoja, :renglon, :estado, :creadoEn, :revisadoEn)
                 """)
                 .param("id", apoyo.id())
                 .param("campanaId", apoyo.campanaId())
@@ -98,6 +142,10 @@ class ApoyosPostgres implements Apoyos {
                 .param("cedulaLeida", apoyo.cedulaLeida())
                 .param("nombreLeido", apoyo.nombreLeido())
                 .param("origen", apoyo.origen().name())
+                .param("entregadoEl", apoyo.procedencia().entregadoEl())
+                .param("archivo", apoyo.procedencia().archivo())
+                .param("hoja", apoyo.procedencia().hoja())
+                .param("renglon", apoyo.procedencia().renglon())
                 .param("estado", apoyo.estado().name())
                 .param("creadoEn", Fechas.aBaseDeDatos(apoyo.creadoEn()))
                 .param("revisadoEn", Fechas.aBaseDeDatos(apoyo.revisadoEn()))
@@ -110,7 +158,7 @@ class ApoyosPostgres implements Apoyos {
         int cambiados = jdbc.sql("""
                 update apoyo
                 set cedula = :cedula, nombre = :nombre, celular = :celular, puesto_reportado = :puestoReportado,
-                    estado = :estado, revisado_en = :revisadoEn
+                    estado = :estado, motivo_descarte = :motivoDescarte, revisado_en = :revisadoEn
                 where campana_id = :campanaId and id = :id and estado = 'POR_REVISAR'
                 """)
                 .param("cedula", numero(apoyo))
@@ -119,6 +167,7 @@ class ApoyosPostgres implements Apoyos {
                 .param("puestoReportado", apoyo.puestoReportado())
                 .param("estado", apoyo.estado().name())
                 .param("revisadoEn", Fechas.aBaseDeDatos(apoyo.revisadoEn()))
+                .param("motivoDescarte", apoyo.motivoDescarte())
                 .param("campanaId", apoyo.campanaId())
                 .param("id", apoyo.id())
                 .update();
@@ -148,6 +197,9 @@ class ApoyosPostgres implements Apoyos {
     @Override
     public List<ApoyoConsultado> listar(UUID campanaId, FiltroApoyos filtro) {
         String estado = filtro.estado() == null ? null : filtro.estado().name();
+        // La situación sale de comparar con toda la campaña, así que ese filtro solo se arma cuando se pide.
+        String porSituacion = filtro.situacion() == null ? "" : " and id in (" + CLASIFICADOS
+                + "select id from clasificados where situacion = :situacion)";
         return jdbc.sql(COMPARAR + """
                 select * from apoyo
                 where campana_id = :campanaId
@@ -168,7 +220,8 @@ class ApoyosPostgres implements Apoyos {
                       )
                       select id from del_grupo))
                   and (cast(:estado as text) is null or estado = :estado)
-                order by creado_en, id
+                """ + porSituacion + """
+                 order by entregado_el, creado_en, id
                 limit :tamano offset :saltar
                 """ + COMPARADOS)
                 .param("campanaId", campanaId)
@@ -176,6 +229,7 @@ class ApoyosPostgres implements Apoyos {
                 .param("conSublideres", filtro.conSublideres())
                 .param("grupoId", filtro.grupoId())
                 .param("estado", estado)
+                .param("situacion", filtro.situacion() == null ? null : filtro.situacion().name())
                 .param("tamano", filtro.tamano())
                 .param("saltar", (long) filtro.pagina() * filtro.tamano())
                 .query(this::leerConsultado)
@@ -185,29 +239,15 @@ class ApoyosPostgres implements Apoyos {
     @Override
     public Map<UUID, Totales> totalesPorLider(UUID campanaId) {
         Map<UUID, Totales> totales = new HashMap<>();
-        // Pone en fila a quienes entregaron cada cédula. "puesto" es el lugar entre todas las entregas, "entrega" el
-        // lugar entre las del mismo líder (de la 2 en adelante son duplicados) y "varios", si la trajo más de uno.
-        // Así recorre la tabla una sola vez, en lugar de buscar los repetidos de cada apoyo por separado.
-        jdbc.sql("""
-                with en_fila as (
-                    select lider_id, estado,
-                           row_number() over (partition by estado, cedula order by creado_en, id) as puesto,
-                           row_number() over (partition by estado, cedula, lider_id order by creado_en, id) as entrega,
-                           min(lider_id::text) over (partition by estado, cedula)
-                               <> max(lider_id::text) over (partition by estado, cedula) as varios
-                    from apoyo
-                    where campana_id = :campanaId
-                )
+        jdbc.sql(CLASIFICADOS + """
                 select lider_id,
-                       count(*) filter (where estado = 'CONFIRMADO' and entrega = 1 and not varios) as sin_validar,
-                       count(*) filter (where estado = 'CONFIRMADO' and entrega = 1 and varios and puesto = 1)
-                           as repetidos_primero,
-                       count(*) filter (where estado = 'CONFIRMADO' and entrega = 1 and varios and puesto > 1)
-                           as repetidos_despues,
-                       count(*) filter (where estado = 'CONFIRMADO' and entrega > 1) as duplicados,
-                       count(*) filter (where estado = 'POR_REVISAR') as por_revisar,
-                       count(*) filter (where estado = 'DESCARTADO') as descartados
-                from en_fila
+                       count(*) filter (where situacion = 'SIN_VALIDAR') as sin_validar,
+                       count(*) filter (where situacion = 'REPETIDO_PRIMERO') as repetidos_primero,
+                       count(*) filter (where situacion = 'REPETIDO_DESPUES') as repetidos_despues,
+                       count(*) filter (where situacion = 'DUPLICADO_PROPIO') as duplicados,
+                       count(*) filter (where situacion = 'POR_REVISAR') as por_revisar,
+                       count(*) filter (where situacion = 'DESCARTADO') as descartados
+                from clasificados
                 group by lider_id
                 """)
                 .param("campanaId", campanaId)
@@ -223,13 +263,105 @@ class ApoyosPostgres implements Apoyos {
         return totales;
     }
 
+    @Override
+    public List<HojaRepetida> hojasRepetidas(UUID campanaId, Set<UUID> lideres) {
+        // Empareja cada hoja con las que el mismo líder entregó antes y cuenta cuántas personas tienen en común.
+        // No hace falta mirar a los demás líderes: "entrega" es el lugar entre las entregas del mismo.
+        return jdbc.sql("""
+                with confirmados as (
+                    select id, lider_id, cedula, entregado_el, creado_en, archivo, hoja,
+                           row_number() over (partition by cedula, lider_id order by entregado_el, creado_en, id)
+                               as entrega
+                    from apoyo
+                    where campana_id = :campanaId and estado = 'CONFIRMADO' and lider_id in (:lideres)
+                ), renglones as materialized (
+                    select *, dense_rank() over (order by lider_id, entregado_el, archivo, coalesce(hoja, 0)) as cual
+                    from confirmados
+                    where archivo is not null
+                ), hojas as (
+                    select cual, lider_id, entregado_el, archivo, hoja, count(distinct cedula) as personas,
+                           count(*) filter (where entrega > 1) as duplicados
+                    from renglones
+                    group by cual, lider_id, entregado_el, archivo, hoja
+                ), parejas as (
+                    select nueva.cual, vieja.cual as original, count(distinct nueva.cedula) as iguales,
+                           min(row(vieja.entregado_el, vieja.creado_en, vieja.id)) as llegada
+                    from renglones nueva
+                    join renglones vieja on vieja.lider_id = nueva.lider_id and vieja.cedula = nueva.cedula
+                                        and vieja.cual <> nueva.cual and vieja.entrega < nueva.entrega
+                    group by nueva.cual, vieja.cual
+                ), mejor as (
+                    select distinct on (cual) * from parejas order by cual, iguales desc, llegada
+                )
+                select l.nombre, h.entregado_el, h.archivo, h.hoja, h.duplicados,
+                       o.entregado_el as original_el, o.archivo as original_archivo, o.hoja as original_hoja
+                from mejor m
+                join hojas h on h.cual = m.cual
+                join hojas o on o.cual = m.original
+                join lider l on l.id = h.lider_id
+                where m.iguales >= greatest(:minimoIguales, :parteIgual * h.personas)
+                order by h.entregado_el, l.nombre, h.archivo, h.hoja
+                """)
+                .param("campanaId", campanaId)
+                .param("lideres", lideres)
+                .param("minimoIguales", MINIMO_IGUALES)
+                .param("parteIgual", PARTE_IGUAL)
+                .query((fila, numero) -> new HojaRepetida(
+                        fila.getString("nombre"),
+                        new Procedencia(fila.getObject("entregado_el", LocalDate.class), fila.getString("archivo"),
+                                fila.getObject("hoja", Integer.class), null),
+                        new Procedencia(fila.getObject("original_el", LocalDate.class),
+                                fila.getString("original_archivo"),
+                                fila.getObject("original_hoja", Integer.class), null),
+                        fila.getLong("duplicados")))
+                .list();
+    }
+
+    @Override
+    public Map<String, Long> aQuienLeCuentanLosRepetidos(UUID campanaId, Set<UUID> lideres) {
+        return contar(CLASIFICADOS + """
+                select l.nombre as clave, count(*) as cantidad
+                from clasificados c join lider l on l.id = c.primer_lider
+                where c.situacion = 'REPETIDO_DESPUES' and c.lider_id in (:lideres)
+                group by l.id, l.nombre
+                order by cantidad desc, clave
+                """, campanaId, lideres);
+    }
+
+    @Override
+    public Map<String, Long> motivosDeDescarte(UUID campanaId, Set<UUID> lideres) {
+        return contar("""
+                select coalesce(motivo_descarte, 'Sin motivo anotado') as clave, count(*) as cantidad
+                from apoyo
+                where campana_id = :campanaId and estado = 'DESCARTADO' and lider_id in (:lideres)
+                group by clave
+                order by cantidad desc, clave
+                """, campanaId, lideres);
+    }
+
+    private Map<String, Long> contar(String sql, UUID campanaId, Set<UUID> lideres) {
+        Map<String, Long> cantidades = new LinkedHashMap<>();
+        jdbc.sql(sql).param("campanaId", campanaId).param("lideres", lideres).query(fila -> {
+            // Dos líderes pueden llamarse igual: se suman.
+            cantidades.merge(fila.getString("clave"), fila.getLong("cantidad"), Long::sum);
+        });
+        return cantidades;
+    }
+
     private ApoyoConsultado leerConsultado(ResultSet fila, int numero) throws SQLException {
         return new ApoyoConsultado(
                 leer(fila, numero),
                 fila.getString("entregado_por"),
                 Situacion.valueOf(fila.getString("situacion")),
-                Fechas.leer(fila, "ya_entregado_en"),
+                leerDondeYaEstaba(fila),
                 List.of((String[]) fila.getArray("otros_lideres").getArray()));
+    }
+
+    private static Procedencia leerDondeYaEstaba(ResultSet fila) throws SQLException {
+        LocalDate dia = fila.getObject("ya_entregado_el", LocalDate.class);
+        return dia == null ? null : new Procedencia(
+                dia, fila.getString("ya_archivo"),
+                fila.getObject("ya_hoja", Integer.class), fila.getObject("ya_renglon", Integer.class));
     }
 
     private static String numero(Apoyo apoyo) {
@@ -249,7 +381,11 @@ class ApoyosPostgres implements Apoyos {
                 fila.getString("cedula_leida"),
                 fila.getString("nombre_leido"),
                 Origen.valueOf(fila.getString("origen")),
+                new Procedencia(
+                        fila.getObject("entregado_el", LocalDate.class), fila.getString("archivo"),
+                        fila.getObject("hoja", Integer.class), fila.getObject("renglon", Integer.class)),
                 EstadoApoyo.valueOf(fila.getString("estado")),
+                fila.getString("motivo_descarte"),
                 Fechas.leer(fila, "creado_en"),
                 Fechas.leer(fila, "revisado_en"));
     }

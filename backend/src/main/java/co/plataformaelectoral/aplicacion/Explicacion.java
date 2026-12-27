@@ -1,0 +1,82 @@
+package co.plataformaelectoral.aplicacion;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * El paso de lo que se entregó a lo que cuenta: {@code entregados} menos todas las {@code restas} da {@code cuentan}.
+ *
+ * @param resumen todo lo anterior en una frase
+ */
+public record Explicacion(long entregados, List<Resta> restas, long cuentan, String resumen) {
+
+    /** @param detalle una frase por cada hoja, líder o motivo; vacía si no hay más que decir */
+    public record Resta(MotivoResta motivo, long cantidad, String explicacion, List<String> detalle) {
+    }
+
+    /**
+     * @param hojas          las hojas repetidas de estos líderes
+     * @param entregadoAntes quiénes habían entregado antes a las personas repetidas, y cuántas
+     * @param descartes      los motivos de descarte, y cuántos registros tiene cada uno
+     */
+    static Explicacion de(
+            Totales totales, List<HojaRepetida> hojas, Map<String, Long> entregadoAntes, Map<String, Long> descartes) {
+        long enHojas = hojas.stream().mapToLong(HojaRepetida::registros).sum();
+        List<Resta> restas = new ArrayList<>();
+        agregar(restas, MotivoResta.HOJA_REPETIDA, enHojas,
+                hojas.size() == 1
+                        ? "Están en 1 hoja que ya se había entregado."
+                        : "Están en " + hojas.size() + " hojas que ya se habían entregado.",
+                hojas.stream().map(Explicacion::frase).toList());
+        agregar(restas, MotivoResta.REGISTRO_REPETIDO, totales.duplicados() - enHojas,
+                "El mismo líder ya había entregado a esa persona, en una hoja distinta.", List.of());
+        agregar(restas, MotivoResta.OTRO_LIDER_LO_ENTREGO_ANTES, totales.repetidosDespues(),
+                "Otro líder entregó primero a esa persona, y le cuenta a él.", conteos(entregadoAntes));
+        agregar(restas, MotivoResta.POR_REVISAR, totales.porRevisar(),
+                "Todavía no cuentan: falta que una persona los revise.", List.of());
+        agregar(restas, MotivoResta.DESCARTADO, totales.descartados(),
+                "Una persona los revisó y los descartó.", conteos(descartes));
+        return new Explicacion(totales.entregados(), restas, totales.cuentan(), resumen(totales, restas));
+    }
+
+    private static void agregar(
+            List<Resta> restas, MotivoResta motivo, long cantidad, String explicacion, List<String> detalle) {
+        if (cantidad > 0) {
+            restas.add(new Resta(motivo, cantidad, explicacion, detalle));
+        }
+    }
+
+    private static String frase(HojaRepetida h) {
+        return "%s: la hoja del %s es la misma del %s. No se sumaron %d.".formatted(
+                h.lider(), Lugar.conFecha(h.hoja()), Lugar.conFecha(h.original()), h.registros());
+    }
+
+    private static List<String> conteos(Map<String, Long> cantidades) {
+        return cantidades.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).toList();
+    }
+
+    private static String resumen(Totales totales, List<Resta> restas) {
+        if (totales.entregados() == 0) {
+            return "Todavía no hay registros entregados.";
+        }
+        String inicio = "Se entregaron " + totales.entregados() + " y cuentan " + totales.cuentan() + ".";
+        if (restas.isEmpty()) {
+            return inicio + " No hubo que restar ninguno.";
+        }
+        return inicio + " No cuentan " + (totales.entregados() - totales.cuentan()) + ": "
+                + restas.stream().map(r -> r.cantidad() + " " + enCorto(r)).collect(Collectors.joining(", ")) + ".";
+    }
+
+    private static String enCorto(Resta r) {
+        return switch (r.motivo()) {
+            case HOJA_REPETIDA -> r.detalle().size() == 1
+                    ? "de 1 hoja repetida" : "de " + r.detalle().size() + " hojas repetidas";
+            case REGISTRO_REPETIDO -> "que el mismo líder ya había entregado en otra hoja";
+            case OTRO_LIDER_LO_ENTREGO_ANTES -> "que otro líder entregó antes";
+            case POR_REVISAR -> "por revisar";
+            case DESCARTADO -> "por descarte";
+        };
+    }
+}
