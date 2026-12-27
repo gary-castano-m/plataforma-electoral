@@ -593,6 +593,143 @@ class ApiTest {
         assertThat(get("/validacion/pendientes").<String>leer("$[0].cedula")).isEqualTo("1900000107");
     }
 
+    @Test
+    void unLiderEnDosCampanasParaLaMismaEleccionSaleEnLaAlertaDesdeQueSeRegistra() {
+        String nombre = "Líder Único " + UUID.randomUUID();
+        String primera = campana;
+        String enPrimera = enCampanaDe(nombre, "ALCALDIA", "Cartagena");
+        apoyo(enPrimera, "1900000501", "DIGITACION");
+        campana = crearCampana("Campaña rival");
+        // Mismo territorio escrito de otra forma, el mismo nombre sin tildes, y todavía sin registros.
+        String enRival = enCampanaDe(nombre.replace("í", "i").replace("Ú", "U"), "ALCALDIA", "CARTAGENA DE INDIAS");
+
+        assertThat(alerta(enPrimera).get("tipo")).isEqualTo("POSIBLE_MISMO_LIDER");
+        assertThat(alerta(enPrimera).get("explicacion").toString()).contains("a la alcaldía de", "Solo coincide el nombre");
+
+        cedulaDelLider(primera, enPrimera, "1.900.000.591");
+        cedulaDelLider(campana, enRival, "1900000591");
+        apoyo(enRival, "1900000501", "DIGITACION");
+        assertThat(alerta(enRival).get("tipo")).isEqualTo("MISMO_LIDER");
+        assertThat(alerta(enRival).get("explicacion").toString()).endsWith("En las dos entregó a la misma persona.");
+        // Lo que cuenta en cada campaña no cambia.
+        assertThat(get("/apoyos").<String>leer("$[0].situacion")).isEqualTo("SIN_VALIDAR");
+
+        estado("CERRADA");
+        assertThat(alertas(enPrimera, true)).isEmpty();
+    }
+
+    @Test
+    void dosLideresDistintosQueEntregaronALaMismaGenteTambienSalen() {
+        String una = enCampanaDe("Líder Único " + UUID.randomUUID(), "CONCEJO", "Cartagena");
+        apoyo(una, "1900000501", "DIGITACION");
+        apoyo(una, "1900000502", "DIGITACION");
+        apoyo(una, "1900000503", "DIGITACION");
+        campana = crearCampana("Campaña rival");
+        String otra = enCampanaDe("Líder Único " + UUID.randomUUID(), "CONCEJO", "Cartagena");
+        assertThat(alertas(una, true)).isEmpty();
+        apoyo(otra, "1900000501", "DIGITACION");
+        apoyo(otra, "1900000502", "DIGITACION");
+
+        Map<String, Object> alerta = alerta(una);
+        assertThat(alerta.get("tipo")).isEqualTo("PERSONAS_EN_COMUN");
+        assertThat(alerta.get("explicacion").toString()).contains("entregaron a 2 personas iguales");
+        assertThat(pedir(HttpMethod.GET, ruta(alerta) + "/personas", null).<Object>leer("$[*].cedula").toString())
+                .isEqualTo("[\"1900000501\",\"1900000502\"]");
+
+        // Atendida deja de salir; si aparece otra persona repetida, vuelve.
+        assertThat(pedir(HttpMethod.POST, ruta(alerta) + "/atencion", Map.of("nota", "Ya hablé con ellos")).codigo())
+                .isEqualTo(200);
+        assertThat(alertas(una, false)).isEmpty();
+        assertThat(alertas(una, true).getFirst().get("nota")).isEqualTo("Ya hablé con ellos");
+        apoyo(otra, "1900000503", "DIGITACION");
+        assertThat(alertas(una, false)).hasSize(1);
+    }
+
+    @Test
+    void noHayAlertaSiLasCampanasNoCompitenOLaCedulaDelLiderEsOtra() {
+        String nombre = "Líder Único " + UUID.randomUUID();
+        String primera = campana;
+        String enPrimera = enCampanaDe(nombre, "ALCALDIA", "Cartagena");
+        apoyo(enPrimera, "1900000521", "DIGITACION");
+        for (String[] otra : new String[][] {{"CONCEJO", "Cartagena"}, {"ALCALDIA", "Turbaco"}}) {
+            campana = crearCampana("Otra elección");
+            apoyo(enCampanaDe(nombre, otra[0], otra[1]), "1900000521", "DIGITACION");
+        }
+        campana = crearCampana("Rival con otro líder que se llama igual");
+        String homonimo = enCampanaDe(nombre, "ALCALDIA", "Cartagena");
+        cedulaDelLider(primera, enPrimera, "1900000592");
+        cedulaDelLider(campana, homonimo, "1900000593");
+
+        assertThat(alertas(enPrimera, true)).isEmpty();
+    }
+
+    @Test
+    void siUnaCampanaNoDiceSuCargoAvisaHastaQueSeAclare() {
+        String nombre = "Líder Único " + UUID.randomUUID();
+        String primera = enCampanaDe(nombre, "ALCALDIA", "Cartagena");
+        campana = crearCampana("Sin cargo");
+        String jefe = crearLider(campana, nombre);
+        // El líder no entrega nada directamente: todo lo trae su sublíder.
+        String sublider = post("/lideres", Map.of("nombre", "Sara Prueba", "liderPadreId", jefe)).leer("$.id");
+        apoyo(sublider, "1900000531", "DIGITACION");
+
+        assertThat(alerta(primera).get("explicacion").toString())
+                .contains("Con su gente entregó ", "1 registro en \"Sin cargo\"")
+                .endsWith("No se sabe si compiten: falta decir a qué cargo aspira \"Sin cargo\".");
+
+        territorio("GOBERNACION", null, null);
+        assertThat(alertas(primera, true)).isEmpty();
+        territorio("ALCALDIA", "Cartagena", null);
+        assertThat(alerta(primera).get("explicacion").toString()).doesNotContain("No se sabe");
+    }
+
+    @Test
+    void laAlertaSirveEnCualquierNivelDelArbolConGrupoOSinGrupo() {
+        String nombre = "Líder Único " + UUID.randomUUID();
+        // En una es sublíder de tercer nivel, y la cabeza está en un grupo.
+        String cabeza = enCampanaDe("Cabeza Prueba", "ALCALDIA", "Cartagena");
+        String segundo = post("/lideres", Map.of("nombre", "Segundo Prueba", "liderPadreId", cabeza)).leer("$.id");
+        String tercero = post("/lideres", Map.of("nombre", nombre, "liderPadreId", segundo)).leer("$.id");
+        String grupo = post("/grupos", Map.of("nombre", "Nueva Generación")).leer("$.id");
+        assertThat(put("/lideres/" + cabeza + "/grupo", Map.of("grupoId", grupo)).codigo()).isLessThan(300);
+        apoyo(tercero, "1900000541", "DIGITACION");
+        campana = crearCampana("Rival");
+        // En la rival es líder, sin grupo, y entrega un sublíder de su sublíder.
+        String lider = enCampanaDe(nombre, "ALCALDIA", "Cartagena");
+        String hijo = post("/lideres", Map.of("nombre", "Hijo Prueba", "liderPadreId", lider)).leer("$.id");
+        String nieto = post("/lideres", Map.of("nombre", "Nieto Prueba", "liderPadreId", hijo)).leer("$.id");
+        apoyo(nieto, "1900000542", "DIGITACION");
+
+        assertThat(alerta(tercero).get("tipo")).isEqualTo("POSIBLE_MISMO_LIDER");
+        assertThat(alerta(lider).get("explicacion").toString()).contains("1 registro en \"Campaña A\"", "1 registro en \"Rival\"");
+    }
+
+    /** Le pone cargo y territorio a la campaña actual, y le crea un líder. */
+    private String enCampanaDe(String lider, String cargo, String municipio) {
+        territorio(cargo, municipio, null);
+        return crearLider(campana, lider);
+    }
+
+    private void cedulaDelLider(String deCampana, String lider, String cedula) {
+        assertThat(pedir(HttpMethod.PUT, "/api/campanas/" + deCampana + "/lideres/" + lider + "/cedula",
+                Map.of("cedula", cedula)).codigo()).isEqualTo(200);
+    }
+
+    private Map<String, Object> alerta(String lider) {
+        assertThat(alertas(lider, false)).hasSize(1);
+        return alertas(lider, false).getFirst();
+    }
+
+    /** Las de este líder: la base la comparten todas las pruebas. */
+    private java.util.List<Map<String, Object>> alertas(String lider, boolean tambienAtendidas) {
+        return pedir(HttpMethod.GET, "/api/alertas?tambienAtendidas=" + tambienAtendidas, null)
+                .leer("$[?(@.una.liderId == '" + lider + "' || @.otra.liderId == '" + lider + "')]");
+    }
+
+    private static String ruta(Map<String, Object> alerta) {
+        return "/api/alertas/" + JsonPath.read(alerta, "$.una.liderId") + "/" + JsonPath.read(alerta, "$.otra.liderId");
+    }
+
     private void territorio(String cargo, String municipio, String localidad) {
         Map<String, String> datos = new java.util.HashMap<>(Map.of("cargo", cargo, "departamento", "Bolívar"));
         datos.put("municipio", municipio);
