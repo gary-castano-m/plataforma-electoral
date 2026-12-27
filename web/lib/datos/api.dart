@@ -49,6 +49,28 @@ class Api {
 
   Future<List<Campana>> campanas() async => _lista(await _pedir('GET', '/api/campanas')).map(Campana.deJson).toList();
 
+  Future<Campana> crearCampana(String nombre) async =>
+      Campana.deJson(await _pedir('POST', '/api/campanas', cuerpo: {'nombre': nombre}) as Map<String, dynamic>);
+
+  /// Devuelve el id del nuevo. Con [padreId] es un sublíder.
+  Future<String> crearLider(String campanaId, String nombre, {String? padreId}) async {
+    final respuesta = await _pedir(
+      'POST',
+      '/api/campanas/$campanaId/lideres',
+      cuerpo: {'nombre': nombre, 'liderPadreId': ?padreId},
+    );
+    return (respuesta as Map<String, dynamic>)['id'] as String;
+  }
+
+  Future<void> crearGrupo(String campanaId, String nombre) =>
+      _pedir('POST', '/api/campanas/$campanaId/grupos', cuerpo: {'nombre': nombre});
+
+  /// Sin [grupoId], lo saca del que tenga.
+  Future<void> cambiarDeGrupo(String campanaId, String liderId, String? grupoId) {
+    final ruta = '/api/campanas/$campanaId/lideres/$liderId/grupo';
+    return grupoId == null ? _pedir('DELETE', ruta) : _pedir('PUT', ruta, cuerpo: {'grupoId': grupoId});
+  }
+
   Future<Estructura> estructura(String campanaId) async {
     final raiz = '/api/campanas/$campanaId';
     // Las tres consultas salen al tiempo: se espera lo que tarde la más lenta, no la suma.
@@ -74,9 +96,9 @@ class Api {
   }
 
   /// Por qué no cuenta todo lo entregado. Con cientos de miles de registros puede tardar unos segundos.
-  Future<List<Resta>> restas(String campanaId, FiltroApoyos filtro) async {
+  Future<Explicacion> explicacion(String campanaId, FiltroApoyos filtro) async {
     final respuesta = await _pedir('GET', '/api/campanas/$campanaId/explicacion', parametros: filtro.parametros);
-    return _lista((respuesta as Map<String, dynamic>)['restas']).map(Resta.deJson).toList();
+    return Explicacion.deJson(respuesta as Map<String, dynamic>);
   }
 
   Future<Apoyo> confirmar(

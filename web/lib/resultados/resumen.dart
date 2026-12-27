@@ -10,7 +10,7 @@ import '../tema.dart';
 class Resumen extends StatelessWidget {
   const Resumen({
     required this.totales,
-    required this.restas,
+    required this.explicacion,
     required this.alReintentar,
     required this.elegida,
     required this.alElegir,
@@ -20,7 +20,7 @@ class Resumen extends StatelessWidget {
   final Totales totales;
 
   /// Los motivos de lo que no cuenta. Llegan después que los totales, porque el backend tarda más en armarlos.
-  final Future<List<Resta>> restas;
+  final Future<Explicacion> explicacion;
   final VoidCallback alReintentar;
 
   /// La que se está filtrando en el listado.
@@ -28,81 +28,82 @@ class Resumen extends StatelessWidget {
   final ValueChanged<Situacion> alElegir;
 
   @override
-  Widget build(BuildContext context) {
-    final textos = Theme.of(context).textTheme;
-    if (totales.entregados == 0) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Text('Todavía no hay registros entregados.', style: textos.bodyMedium),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.end,
-          spacing: 14,
-          runSpacing: 6,
-          children: [
-            Text(cifra(totales.cuentan), style: textos.displaySmall),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Text(
-                '${totales.cuentan == 1 ? 'cuenta' : 'cuentan'} de '
-                '${contar(totales.entregados, 'entregado', 'entregados')} '
-                '(${porcentaje(totales.porcentaje(totales.cuentan))})',
-                style: textos.titleMedium,
-              ),
-            ),
+  Widget build(BuildContext context) => FutureBuilder(
+    future: explicacion,
+    builder: (context, foto) {
+      final textos = Theme.of(context).textTheme;
+      final repetidos = foto.data?.archivosRepetidos ?? const [];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (totales.entregados == 0)
+            Text('Todavía no hay registros entregados.', style: textos.bodyMedium)
+          else
+            ..._cuenta(textos, foto),
+          if (repetidos.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Text('Archivos que no se leyeron otra vez', style: textos.titleSmall),
+            Text('Lo que traían no está sumado en los entregados.', style: textos.bodySmall),
+            const SizedBox(height: 4),
+            _Lineas(repetidos),
           ],
-        ),
-        const SizedBox(height: 16),
-        _Barra(totales: totales, alElegir: alElegir),
-        const SizedBox(height: 16),
-        _Total(nombre: 'Entregados', cantidad: totales.entregados, totales: totales),
-        FutureBuilder(
-          future: restas,
-          builder: (context, foto) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final situacion in situacionesQueNoCuentan)
-                _Parte(
-                  situacion: situacion,
-                  totales: totales,
-                  motivos: [...?foto.data?.where((r) => r.situacion == situacion)],
-                  resta: true,
-                  elegida: situacion == elegida,
-                  alElegir: alElegir,
-                ),
-              if (foto.connectionState != ConnectionState.done)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Text('Buscando el motivo de cada resta…', style: textos.bodySmall),
-                )
-              else if (foto.hasError)
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  children: [
-                    Text('No se pudo cargar el motivo de cada resta.', style: textos.bodySmall),
-                    TextButton(onPressed: alReintentar, child: const Text('Intentar otra vez')),
-                  ],
-                ),
-            ],
+        ],
+      );
+    },
+  );
+
+  List<Widget> _cuenta(TextTheme textos, AsyncSnapshot<Explicacion> foto) => [
+    Wrap(
+      crossAxisAlignment: WrapCrossAlignment.end,
+      spacing: 14,
+      runSpacing: 6,
+      children: [
+        Text(cifra(totales.cuentan), style: textos.displaySmall),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 3),
+          child: Text(
+            '${totales.cuentan == 1 ? 'cuenta' : 'cuentan'} de '
+            '${contar(totales.entregados, 'entregado', 'entregados')} '
+            '(${porcentaje(totales.porcentaje(totales.cuentan))})',
+            style: textos.titleMedium,
           ),
         ),
-        const Divider(height: 13),
-        _Total(nombre: 'Cuentan', cantidad: totales.cuentan, totales: totales),
-        for (final situacion in situacionesQueCuentan)
-          _Parte(situacion: situacion, totales: totales, elegida: situacion == elegida, alElegir: alElegir),
-        const SizedBox(height: 8),
-        Text(
-          'Todavía no hay verdes: un registro pasa a verde cuando la Registraduría lo valide.',
-          style: textos.bodySmall,
-        ),
       ],
-    );
-  }
+    ),
+    const SizedBox(height: 16),
+    _Barra(totales: totales, alElegir: alElegir),
+    const SizedBox(height: 16),
+    _Total(nombre: 'Entregados', cantidad: totales.entregados, totales: totales),
+    for (final situacion in situacionesQueNoCuentan)
+      _Parte(
+        situacion: situacion,
+        totales: totales,
+        motivos: [...?foto.data?.restas.where((r) => r.situacion == situacion)],
+        resta: true,
+        elegida: situacion == elegida,
+        alElegir: alElegir,
+      ),
+    if (foto.connectionState != ConnectionState.done)
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Text('Buscando el motivo de cada resta…', style: textos.bodySmall),
+      )
+    else if (foto.hasError)
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text('No se pudo cargar el motivo de cada resta.', style: textos.bodySmall),
+          TextButton(onPressed: alReintentar, child: const Text('Intentar otra vez')),
+        ],
+      ),
+    const Divider(height: 13),
+    _Total(nombre: 'Cuentan', cantidad: totales.cuentan, totales: totales),
+    for (final situacion in situacionesQueCuentan)
+      _Parte(situacion: situacion, totales: totales, elegida: situacion == elegida, alElegir: alElegir),
+    const SizedBox(height: 8),
+    Text('Todavía no hay verdes: un registro pasa a verde cuando la Registraduría lo valide.', style: textos.bodySmall),
+  ];
 }
 
 /// Todo lo entregado partido por situación. El ancho de cada tramo es su parte del total.
@@ -223,52 +224,52 @@ class _Parte extends StatelessWidget {
             ),
           ),
         ),
-        _Motivos(motivos),
+        if (motivos.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 34, bottom: 6),
+            child: _Lineas([
+              for (final motivo in motivos) ...[
+                // Con un solo motivo, la cantidad y la explicación ya están en el renglón de arriba.
+                if (motivos.length > 1) '${cifra(motivo.cantidad)}: ${motivo.explicacion}',
+                ...motivo.detalle,
+              ],
+            ]),
+          ),
       ],
     );
   }
 }
 
-/// Cuáles hojas, cuáles líderes o por qué se descartó. Queda debajo del renglón que explica.
-class _Motivos extends StatefulWidget {
-  const _Motivos(this.motivos);
+/// Los detalles, uno por renglón. Si son muchos se ven los primeros y se pueden abrir los demás.
+class _Lineas extends StatefulWidget {
+  const _Lineas(this.lineas);
 
-  final List<Resta> motivos;
+  final List<String> lineas;
 
   @override
-  State<_Motivos> createState() => _MotivosState();
+  State<_Lineas> createState() => _LineasState();
 }
 
-class _MotivosState extends State<_Motivos> {
+class _LineasState extends State<_Lineas> {
   static const _aLaVista = 5;
 
-  bool _todos = false;
+  bool _todas = false;
 
   @override
   Widget build(BuildContext context) {
-    final lineas = [
-      for (final motivo in widget.motivos) ...[
-        // Con un solo motivo, la cantidad y la explicación ya están en el renglón de arriba.
-        if (widget.motivos.length > 1) '${cifra(motivo.cantidad)}: ${motivo.explicacion}',
-        ...motivo.detalle,
+    final lineas = widget.lineas;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        for (final linea in _todas ? lineas : lineas.take(_aLaVista))
+          Text(linea, style: Theme.of(context).textTheme.bodySmall),
+        if (lineas.length > _aLaVista)
+          TextButton(
+            onPressed: () => setState(() => _todas = !_todas),
+            child: Text(_todas ? 'Ver menos' : 'Ver ${cifra(lineas.length - _aLaVista)} más'),
+          ),
       ],
-    ];
-    if (lineas.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(left: 34, bottom: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 2,
-        children: [
-          for (final linea in _todos ? lineas : lineas.take(_aLaVista))
-            Text(linea, style: Theme.of(context).textTheme.bodySmall),
-          if (lineas.length > _aLaVista)
-            TextButton(
-              onPressed: () => setState(() => _todos = !_todos),
-              child: Text(_todos ? 'Ver menos' : 'Ver ${contar(lineas.length - _aLaVista, 'más', 'más')}'),
-            ),
-        ],
-      ),
     );
   }
 }

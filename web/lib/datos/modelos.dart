@@ -43,6 +43,21 @@ enum Situacion {
   final String codigo;
 }
 
+/// Por qué no cuenta todo lo que se entregó.
+class Explicacion {
+  const Explicacion({required this.restas, required this.archivosRepetidos});
+
+  factory Explicacion.deJson(Map<String, dynamic> json) => Explicacion(
+    restas: [for (final resta in json['restas'] as List) Resta.deJson(resta as Map<String, dynamic>)],
+    archivosRepetidos: (json['archivosRepetidos'] as List).cast<String>(),
+  );
+
+  final List<Resta> restas;
+
+  /// Una frase por cada archivo que no se leyó por ser idéntico a otro. Lo que traía no está en lo entregado.
+  final List<String> archivosRepetidos;
+}
+
 /// Por qué se restaron algunos registros. La cuenta y las frases vienen escritas del backend.
 class Resta {
   const Resta({required this.motivo, required this.cantidad, required this.explicacion, required this.detalle});

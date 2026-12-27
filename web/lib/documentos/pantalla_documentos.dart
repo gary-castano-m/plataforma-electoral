@@ -42,10 +42,14 @@ class _PantallaDocumentosState extends State<PantallaDocumentos> {
         _refrescar();
       },
       cuerpo: estructura.porId.isEmpty
-          ? const Aviso(
+          ? Aviso(
               icono: Icons.group_outlined,
               titulo: 'Esta campaña todavía no tiene líderes',
               detalle: 'Cada documento es de un líder: hay que registrar al menos uno antes de subir.',
+              accion: FilledButton(
+                onPressed: () => context.go(const Seleccion.campana().ruta(campana.id, 'resultados')),
+                child: const Text('Ir a agregarlo'),
+              ),
             )
           : _cuerpo(context, campana, estructura),
     ),

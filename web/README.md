@@ -16,8 +16,11 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 
 - **Individual** muestra solo lo que esa persona entregó. **Grupal** suma a todos los que tiene por debajo. Ejemplo: si Marta entregó 10, Sara 12 y Luis 5, y los dos están debajo de Marta, la vista individual de Marta dice 10 y la grupal 27.
 - **La cuenta completa**, de lo entregado a lo que cuenta. Si Juan entregó 225 y cuentan 195, ahí dice que los 30 que faltan venían en 2 hojas repetidas, cuáles son y de qué fecha. Ningún registro desaparece sin explicación.
+- **Los archivos que no se leyeron**, por ser idénticos a uno que ya estaba. Van aparte, debajo de la cuenta, porque lo que traían no está sumado en lo entregado.
 - **Un color a la vez.** Al tocar un renglón de la cuenta, o su tramo en la barra, el listado muestra solo esos registros. Se quita con **Ver todos**.
 - **El listado**, con el color y la explicación de cada registro, y de dónde salió: fecha, archivo, hoja y renglón, para buscarlo en el papel.
+
+Ahí mismo se arma la campaña. Lo que se agrega queda donde estás parado: en **Toda la campaña**, líderes y grupos; en un grupo, líderes de ese grupo; en un líder, sus sublíderes, que a su vez pueden tener otros. **Cambiar de grupo** solo sale en los líderes, porque un sublíder va en el grupo del suyo. Si escribes un nombre que ya existe, avisa, por si es la misma persona escrita dos veces.
 
 **Por revisar.** Lo que llegó de una foto o de un audio y todavía no cuenta. Se ve lo que se leyó, se escribe lo correcto y se confirma. Al confirmar uno se abre el siguiente. Para descartar hay que decir el motivo.
 
@@ -58,10 +61,10 @@ El verde aparece con el módulo de validación en la Registraduría. Cada color 
 | Carpeta | Qué hay |
 |---|---|
 | `lib/datos/` | `api.dart` es el único que habla con el backend; `modelos.dart` convierte sus respuestas en objetos |
-| `lib/resultados/` | La pantalla de resultados: árbol, resumen y listado |
+| `lib/resultados/` | La pantalla de resultados: árbol, resumen, listado y los botones para agregar líderes y grupos |
 | `lib/revision/` | La pantalla de los dudosos |
 | `lib/documentos/` | La pantalla de carga: el formulario y la lista de lo recibido |
-| `lib/campanas/` | La entrada, donde se elige la campaña |
+| `lib/campanas/` | La entrada, donde se elige o se crea la campaña |
 | `lib/comun/` | Lo que comparten: barra de arriba, colores, formatos, avisos de carga y error |
 
 Para leer el código, empieza por `datos/modelos.dart`, sigue con `datos/api.dart` y después `resultados/pantalla_resultados.dart`.
@@ -92,6 +95,7 @@ La primera línea crea una campaña inventada, y hace falta una sola vez: si la 
 7. Copia `listado-pdf.pdf` con otro nombre y súbelo también: queda como **Repetido**.
 8. Sube `listado-viejo.doc`: no se guarda y dice por qué.
 9. Retira uno con el ícono de la caneca. Pide el motivo y lo deja en la lista.
+10. Toca los cuatro cuadros de arriba a la izquierda y crea una campaña con **Nueva campaña**. Agrega un líder, entra en él y agrégale un sublíder. Vuelve a **Toda la campaña**, crea un grupo y mete ahí al líder con **Cambiar de grupo**: el sublíder se va con él.
 
 ### Pruebas automáticas
 
@@ -104,5 +108,5 @@ Usan un backend de mentira, así que no hace falta encender el de verdad.
 ## Lo que todavía no hace
 
 - **No lee los documentos que se suben.** Quedan por leer hasta que el extractor los lee y manda sus registros.
-- **No crea campañas, líderes ni grupos.** Por ahora se crean en la página del backend.
+- **No cambia nombres ni borra** campañas, líderes o grupos, ni pasa un sublíder de un líder a otro. El backend todavía no lo permite, así que revisa el nombre antes de guardar.
 - **No tiene inicio de sesión**, igual que el backend: solo se usa en tu PC.
