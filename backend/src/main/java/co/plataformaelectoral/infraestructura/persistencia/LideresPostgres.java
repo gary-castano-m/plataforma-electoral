@@ -77,15 +77,14 @@ class LideresPostgres implements Lideres {
         return jdbc.sql("""
                 with buscado as (
                     select cast(:cedula as text) as cedula, cast(:celular as text) as celular,
-                           clave_nombre(cast(:nombre as text)) as clave,
-                           string_to_array(nullif(clave_nombre(cast(:nombre as text)), ''), ' ') as palabras
+                           clave_nombre(cast(:nombre as text)) as clave
                 ),
                 encontrado as (
                     select l.*,
                            case when l.cedula = b.cedula then 'CEDULA'
                                 when l.celular = b.celular then 'CELULAR'
                                 when clave_nombre(l.nombre) = b.clave then 'NOMBRE'
-                                when b.palabras <@ string_to_array(clave_nombre(concat_ws(' ', l.nombre, l.apodo)), ' ')
+                                when nombre_dentro_de(b.clave, clave_nombre(concat_ws(' ', l.nombre, l.apodo)))
                                     then 'NOMBRE_PARECIDO'
                                 else parecido(null, null, clave_nombre(l.nombre), null, null, b.clave)
                            end as motivo,

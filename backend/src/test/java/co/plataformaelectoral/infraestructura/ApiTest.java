@@ -817,6 +817,16 @@ class ApiTest {
                 .codigo()).isEqualTo(409);
     }
 
+    @Test
+    void reconoceUnNombreEscritoConOtraLetra() {
+        crear("/lideres", Map.of("nombre", "Marta Ensayo Gómez"));
+
+        assertThat(post("/lideres", Map.of("nombre", "Martha Gomes")).codigo()).isEqualTo(409);
+        assertThat(get("/lideres/directorio?nombre=gomes").<java.util.List<String>>leer("$[*].lider.nombre"))
+                .containsExactly("Marta Ensayo Gómez");
+        assertThat(post("/lideres", Map.of("nombre", "Sara Gómez")).codigo()).isEqualTo(201);
+    }
+
     private int identidad(String que, String uno, String otro) {
         return pedir(HttpMethod.POST, "/api/identidades/" + que, Map.of("unLiderId", uno, "otroLiderId", otro)).codigo();
     }

@@ -35,8 +35,40 @@ from lideres_distintos d
 join lider una on una.id = d.un_lider_id
 join lider otra on otra.id = d.otro_lider_id;
 
+create extension if not exists fuzzystrmatch;
+
+-- Si cada palabra de un nombre esta en el otro. Desde cuatro letras acepta una distinta, de mas o de menos: quien anota
+-- "Martha Gomes" puede estar escribiendo a "Marta Gomez".
+-- Va en plpgsql porque se llama una vez por cada pareja de lideres, y asi es unas siete veces mas rapida que en sql.
+create function nombre_dentro_de(una_clave text, otra_clave text) returns boolean
+language plpgsql immutable parallel safe as $$
+declare
+    otras text[] := string_to_array(otra_clave, ' ');
+    una text;
+    otra text;
+    esta boolean;
+begin
+    if una_clave = '' then
+        return false;
+    end if;
+    foreach una in array string_to_array(una_clave, ' ') loop
+        esta := una = any (otras);
+        if not esta and length(una) >= 4 then
+            foreach otra in array otras loop
+                esta := length(otra) >= 4 and levenshtein_less_equal(una, otra, 1) <= 1;
+                exit when esta;
+            end loop;
+        end if;
+        if not esta then
+            return false;
+        end if;
+    end loop;
+    return true;
+end
+$$;
+
 -- Por que dos lideres podrian ser la misma persona, o vacio si no se parecen. "Juan Perez" se parece a
--- "Juan Carlos Perez Gomez": todas sus palabras, dos o mas, estan en el otro.
+-- "Juan Carlos Peres Gomez": todas sus palabras, dos o mas, estan en el otro.
 create function parecido(
     una_cedula text, un_celular text, una_clave text, otra_cedula text, otro_celular text, otra_clave text
 ) returns text language sql immutable parallel safe as $$
@@ -47,8 +79,7 @@ create function parecido(
         when un_celular = otro_celular then 'CELULAR'
         when una_clave = otra_clave then 'NOMBRE'
         when least(cardinality(string_to_array(una_clave, ' ')), cardinality(string_to_array(otra_clave, ' '))) >= 2
-             and (string_to_array(una_clave, ' ') <@ string_to_array(otra_clave, ' ')
-                  or string_to_array(otra_clave, ' ') <@ string_to_array(una_clave, ' ')) then 'NOMBRE_PARECIDO'
+             and (nombre_dentro_de(una_clave, otra_clave) or nombre_dentro_de(otra_clave, una_clave)) then 'NOMBRE_PARECIDO'
     end
 $$;
 

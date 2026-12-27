@@ -7,7 +7,7 @@ public enum Parecido {
     CEDULA,
     CELULAR,
     NOMBRE,
-    /** Uno tiene todas las palabras del otro, como "Juan Pérez" y "Juan Carlos Pérez Gómez". */
+    /** Uno tiene las palabras del otro, aunque cambie una letra: "Juan Peres" y "Juan Carlos Pérez Gómez". */
     NOMBRE_PARECIDO;
 
     String explicacion(String unNombre, String otroNombre) {
