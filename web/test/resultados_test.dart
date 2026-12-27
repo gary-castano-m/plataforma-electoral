@@ -31,9 +31,43 @@ void main() {
   testWidgets('cada resta se ve con su cantidad y cada repetido con su explicación', (tester) async {
     await abrir(tester, BackendFalso(), '/campanas/c1/resultados?lider=marta&vista=individual');
     expect(find.text('−3'), findsOne);
-    expect(find.textContaining('hoja repetida', findRichText: true), findsOne);
     expect(find.text('1.900.000.101'), findsOne);
     expect(find.text('Repetida: después también la entregó Julio. Cuenta aquí.'), findsOne);
+  });
+
+  testWidgets('dice cuáles hojas venían repetidas y de dónde salió cada registro', (tester) async {
+    await abrir(tester, BackendFalso(), '/campanas/c1/resultados?lider=marta&vista=individual');
+    expect(find.textContaining('martes.pdf, hoja 4'), findsOne);
+    expect(find.text('1: Venía suelto en otra hoja.'), findsOne);
+    expect(find.text('21 dic 2026 (lunes.pdf, hoja 2, renglón 5)'), findsOne);
+  });
+
+  testWidgets('si falla la explicación, los totales siguen a la vista y se puede reintentar', (tester) async {
+    final backend = BackendFalso()..sinExplicacion = true;
+    await abrir(tester, backend, '/campanas/c1/resultados?lider=marta&vista=individual');
+    expect(find.text('cuentan de 13 entregados (76,9 %)'), findsOne);
+    backend.sinExplicacion = false;
+    await tester.tap(find.text('Intentar otra vez'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('martes.pdf, hoja 4'), findsOne);
+  });
+
+  testWidgets('al tocar un color se ven solo esos registros, y se puede volver a todos', (tester) async {
+    final backend = BackendFalso();
+    await abrir(tester, backend, '/campanas/c1/resultados?lider=marta&vista=individual');
+    expect(find.text('1 a 1 de 13'), findsOne);
+
+    await tester.tap(find.textContaining('Duplicado del mismo líder', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(backend.pedidosA('/apoyos').last.url.queryParameters, containsPair('situacion', 'DUPLICADO_PROPIO'));
+    expect(find.text('1 a 1 de 3'), findsOne);
+    // Los motivos no cambian al filtrar: no se vuelven a pedir.
+    expect(backend.pedidosA('/explicacion'), hasLength(1));
+
+    await tester.tap(find.text('Ver todos'));
+    await tester.pumpAndSettle();
+    expect(backend.pedidosA('/apoyos').last.url.queryParameters, isNot(contains('situacion')));
+    expect(find.text('1 a 1 de 13'), findsOne);
   });
 
   testWidgets('el árbol abre a los sublíderes y deja elegir un grupo', (tester) async {

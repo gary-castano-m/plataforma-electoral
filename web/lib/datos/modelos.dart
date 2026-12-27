@@ -35,7 +35,40 @@ enum Situacion {
 
   factory Situacion.deCodigo(String codigo) => values.firstWhere((s) => s.codigo == codigo, orElse: () => desconocida);
 
+  /// La que viene en la dirección de la página. `null` si no viene o si no existe.
+  static Situacion? deParametro(String? codigo) =>
+      values.where((s) => s != desconocida && s.codigo == codigo).firstOrNull;
+
   final String codigo;
+}
+
+/// Por qué se restaron algunos registros. La cuenta y las frases vienen escritas del backend.
+class Resta {
+  const Resta({required this.motivo, required this.cantidad, required this.explicacion, required this.detalle});
+
+  factory Resta.deJson(Map<String, dynamic> json) => Resta(
+    motivo: json['motivo'] as String,
+    cantidad: json['cantidad'] as int,
+    explicacion: json['explicacion'] as String,
+    detalle: (json['detalle'] as List).cast<String>(),
+  );
+
+  final String motivo;
+  final int cantidad;
+  final String explicacion;
+
+  /// Una frase por cada hoja, líder o motivo. Vacía si no hay más que decir.
+  final List<String> detalle;
+
+  /// En qué renglón de la cuenta va. Dos motivos pueden ir en el mismo: un duplicado puede venir en una hoja
+  /// repetida o suelto en una hoja nueva.
+  Situacion get situacion => switch (motivo) {
+    'HOJA_REPETIDA' || 'REGISTRO_REPETIDO' => Situacion.duplicadoPropio,
+    'OTRO_LIDER_LO_ENTREGO_ANTES' => Situacion.repetidoDespues,
+    'POR_REVISAR' => Situacion.porRevisar,
+    'DESCARTADO' => Situacion.descartado,
+    _ => Situacion.desconocida,
+  };
 }
 
 /// Cuántos registros hay en cada situación.
@@ -218,6 +251,26 @@ enum Origen {
   final String nombre;
 }
 
+/// De dónde salió un registro, para poder buscarlo en el papel.
+class Procedencia {
+  const Procedencia({required this.entregadoEl, this.archivo, this.hoja, this.renglon});
+
+  factory Procedencia.deJson(Map<String, dynamic> json) => Procedencia(
+    entregadoEl: DateTime.parse(json['entregadoEl'] as String),
+    archivo: json['archivo'] as String?,
+    hoja: json['hoja'] as int?,
+    renglon: json['renglon'] as int?,
+  );
+
+  /// El día en que lo entregó el líder. No tiene hora.
+  final DateTime entregadoEl;
+
+  /// `null` si se digitó sin decir de qué documento salió.
+  final String? archivo;
+  final int? hoja;
+  final int? renglon;
+}
+
 /// Una persona que un líder entregó.
 class Apoyo {
   const Apoyo({
@@ -230,7 +283,7 @@ class Apoyo {
     required this.cedulaLeida,
     required this.nombreLeido,
     required this.origen,
-    required this.creadoEn,
+    required this.procedencia,
     required this.situacion,
     required this.advertencia,
   });
@@ -245,7 +298,7 @@ class Apoyo {
     cedulaLeida: json['cedulaLeida'] as String,
     nombreLeido: json['nombreLeido'] as String,
     origen: Origen.values.byName((json['origen'] as String).toLowerCase()),
-    creadoEn: DateTime.parse(json['creadoEn'] as String).toLocal(),
+    procedencia: Procedencia.deJson(json['procedencia'] as Map<String, dynamic>),
     situacion: Situacion.deCodigo(json['situacion'] as String),
     advertencia: json['advertencia'] as String?,
   );
@@ -265,7 +318,7 @@ class Apoyo {
   final String cedulaLeida;
   final String nombreLeido;
   final Origen origen;
-  final DateTime creadoEn;
+  final Procedencia procedencia;
   final Situacion situacion;
 
   /// La explicación que escribe el backend, por ejemplo con quién se repite.

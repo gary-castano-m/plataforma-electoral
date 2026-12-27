@@ -8,9 +8,24 @@ import '../tema.dart';
 /// Los totales de lo que se eligió. Muestra la cuenta completa, de lo entregado a lo que cuenta, y dice el
 /// motivo de cada resta: ningún registro desaparece sin explicación.
 class Resumen extends StatelessWidget {
-  const Resumen({required this.totales, super.key});
+  const Resumen({
+    required this.totales,
+    required this.restas,
+    required this.alReintentar,
+    required this.elegida,
+    required this.alElegir,
+    super.key,
+  });
 
   final Totales totales;
+
+  /// Los motivos de lo que no cuenta. Llegan después que los totales, porque el backend tarda más en armarlos.
+  final Future<List<Resta>> restas;
+  final VoidCallback alReintentar;
+
+  /// La que se está filtrando en el listado.
+  final Situacion? elegida;
+  final ValueChanged<Situacion> alElegir;
 
   @override
   Widget build(BuildContext context) {
@@ -42,13 +57,44 @@ class Resumen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        _Barra(totales: totales),
+        _Barra(totales: totales, alElegir: alElegir),
         const SizedBox(height: 16),
         _Total(nombre: 'Entregados', cantidad: totales.entregados, totales: totales),
-        for (final situacion in situacionesQueNoCuentan) _Parte(situacion: situacion, totales: totales, resta: true),
+        FutureBuilder(
+          future: restas,
+          builder: (context, foto) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final situacion in situacionesQueNoCuentan)
+                _Parte(
+                  situacion: situacion,
+                  totales: totales,
+                  motivos: [...?foto.data?.where((r) => r.situacion == situacion)],
+                  resta: true,
+                  elegida: situacion == elegida,
+                  alElegir: alElegir,
+                ),
+              if (foto.connectionState != ConnectionState.done)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Text('Buscando el motivo de cada resta…', style: textos.bodySmall),
+                )
+              else if (foto.hasError)
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text('No se pudo cargar el motivo de cada resta.', style: textos.bodySmall),
+                    TextButton(onPressed: alReintentar, child: const Text('Intentar otra vez')),
+                  ],
+                ),
+            ],
+          ),
+        ),
         const Divider(height: 13),
         _Total(nombre: 'Cuentan', cantidad: totales.cuentan, totales: totales),
-        for (final situacion in situacionesQueCuentan) _Parte(situacion: situacion, totales: totales),
+        for (final situacion in situacionesQueCuentan)
+          _Parte(situacion: situacion, totales: totales, elegida: situacion == elegida, alElegir: alElegir),
         const SizedBox(height: 8),
         Text(
           'Todavía no hay verdes: un registro pasa a verde cuando la Registraduría lo valide.',
@@ -61,9 +107,10 @@ class Resumen extends StatelessWidget {
 
 /// Todo lo entregado partido por situación. El ancho de cada tramo es su parte del total.
 class _Barra extends StatelessWidget {
-  const _Barra({required this.totales});
+  const _Barra({required this.totales, required this.alElegir});
 
   final Totales totales;
+  final ValueChanged<Situacion> alElegir;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -81,12 +128,18 @@ class _Barra extends StatelessWidget {
                   message:
                       '${Apariencia.de(situacion).nombre}: ${cifra(totales.de(situacion))} '
                       '(${porcentaje(totales.porcentaje(totales.de(situacion)))})',
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Apariencia.de(situacion).color,
-                      borderRadius: BorderRadius.circular(4),
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: () => alElegir(situacion),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Apariencia.de(situacion).color,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
                     ),
-                    child: const SizedBox.expand(),
                   ),
                 ),
               ),
@@ -112,10 +165,22 @@ class _Total extends StatelessWidget {
 }
 
 class _Parte extends StatelessWidget {
-  const _Parte({required this.situacion, required this.totales, this.resta = false});
+  const _Parte({
+    required this.situacion,
+    required this.totales,
+    required this.elegida,
+    required this.alElegir,
+    this.motivos = const [],
+    this.resta = false,
+  });
 
   final Situacion situacion;
   final Totales totales;
+  final bool elegida;
+  final ValueChanged<Situacion> alElegir;
+
+  /// Vacía mientras no llegan: se muestra la explicación general.
+  final List<Resta> motivos;
   final bool resta;
 
   @override
@@ -123,18 +188,87 @@ class _Parte extends StatelessWidget {
     final textos = Theme.of(context).textTheme;
     final apariencia = Apariencia.de(situacion);
     final cantidad = totales.de(situacion);
-    return _Renglon(
+    final explicacion = motivos.length == 1 ? motivos.single.explicacion : apariencia.explicacion;
+    final renglon = _Renglon(
       marca: apariencia.color,
       texto: Text.rich(
         TextSpan(
           children: [
             TextSpan(text: '${apariencia.nombre}. ', style: textos.titleSmall),
-            TextSpan(text: apariencia.explicacion, style: textos.bodySmall),
+            TextSpan(text: explicacion, style: textos.bodySmall),
           ],
         ),
       ),
       cantidad: resta && cantidad > 0 ? '−${cifra(cantidad)}' : cifra(cantidad),
       porcentaje: porcentaje(totales.porcentaje(cantidad)),
+    );
+    if (cantidad == 0) return renglon;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            selected: elegida,
+            child: InkWell(
+              onTap: () => alElegir(situacion),
+              borderRadius: BorderRadius.circular(6),
+              child: Ink(
+                decoration: BoxDecoration(
+                  color: elegida ? Colores.acentoSuave : null,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: renglon,
+              ),
+            ),
+          ),
+        ),
+        _Motivos(motivos),
+      ],
+    );
+  }
+}
+
+/// Cuáles hojas, cuáles líderes o por qué se descartó. Queda debajo del renglón que explica.
+class _Motivos extends StatefulWidget {
+  const _Motivos(this.motivos);
+
+  final List<Resta> motivos;
+
+  @override
+  State<_Motivos> createState() => _MotivosState();
+}
+
+class _MotivosState extends State<_Motivos> {
+  static const _aLaVista = 5;
+
+  bool _todos = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final lineas = [
+      for (final motivo in widget.motivos) ...[
+        // Con un solo motivo, la cantidad y la explicación ya están en el renglón de arriba.
+        if (widget.motivos.length > 1) '${cifra(motivo.cantidad)}: ${motivo.explicacion}',
+        ...motivo.detalle,
+      ],
+    ];
+    if (lineas.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(left: 34, bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          for (final linea in _todos ? lineas : lineas.take(_aLaVista))
+            Text(linea, style: Theme.of(context).textTheme.bodySmall),
+          if (lineas.length > _aLaVista)
+            TextButton(
+              onPressed: () => setState(() => _todos = !_todos),
+              child: Text(_todos ? 'Ver menos' : 'Ver ${contar(lineas.length - _aLaVista, 'más', 'más')}'),
+            ),
+        ],
+      ),
     );
   }
 }

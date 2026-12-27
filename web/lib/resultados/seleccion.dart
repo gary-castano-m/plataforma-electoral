@@ -24,11 +24,13 @@ class Seleccion {
 
   bool get esCampana => liderId == null && grupoId == null;
 
-  String ruta(String campanaId, String seccion) {
+  /// Con [situacion] se ven solo los registros que quedaron así.
+  String ruta(String campanaId, String seccion, {Situacion? situacion}) {
     final parametros = {
       'lider': ?liderId,
       'grupo': ?grupoId,
       if (liderId != null && vista == Vista.individual) 'vista': 'individual',
+      'situacion': ?situacion?.codigo,
     };
     return Uri(
       path: '/campanas/$campanaId/$seccion',
@@ -36,11 +38,11 @@ class Seleccion {
     ).toString();
   }
 
-  FiltroApoyos filtro({bool soloPorRevisar = false}) => FiltroApoyos(
+  FiltroApoyos filtro({Situacion? situacion}) => FiltroApoyos(
     liderId: liderId,
     conSublideres: liderId != null && vista == Vista.grupal,
     grupoId: grupoId,
-    soloPorRevisar: soloPorRevisar,
+    situacion: situacion,
   );
 
   /// `null` si en esta campaña no existe lo que se eligió.

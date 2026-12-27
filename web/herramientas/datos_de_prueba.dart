@@ -30,9 +30,16 @@ Future<void> _llenar() async {
   Future<String> lider(String nombre, [String? padre]) async =>
       (await _crear('/$campana/lideres', {'nombre': nombre, 'liderPadreId': padre}))['id'] as String;
 
-  Future<void> entregar(String liderId, Iterable<int> personas, {String origen = 'ARCHIVO'}) async {
-    for (final n in personas) {
-      await _apoyo(campana, liderId, '${1900000000 + n}', _nombre(n), origen);
+  // Reparte a las personas en hojas de 15 renglones, como una planilla.
+  Future<void> entregar(
+    String liderId,
+    List<int> personas, {
+    required int haceDias,
+    required String archivo,
+    String origen = 'ARCHIVO',
+  }) async {
+    for (final (i, n) in personas.indexed) {
+      await _apoyo(campana, liderId, '${1900000000 + n}', _nombre(n), origen, haceDias, archivo, i);
     }
   }
 
@@ -48,40 +55,50 @@ Future<void> _llenar() async {
   }
 
   // Juan entrega 10 hojas de 15. Después entrega 5 más, y 2 de ellas ya las había entregado.
-  await entregar(juan, _rango(0, 150));
-  await entregar(juan, _rango(150, 45));
-  try {
-    await entregar(juan, _rango(0, 30));
-  } on HttpException {
-    stdout.writeln('Este backend todavía no acepta duplicados del mismo líder (pull request 6): se omiten.');
-  }
+  await entregar(juan, _rango(0, 150), haceDias: 5, archivo: 'primera entrega.pdf');
+  await entregar(juan, [..._rango(150, 45), ..._rango(0, 30)], haceDias: 4, archivo: 'segunda entrega.pdf');
 
-  await entregar(marta, _rango(300, 24));
-  await entregar(sara, _rango(330, 18));
-  await entregar(luis, _rango(350, 9));
+  await entregar(marta, _rango(300, 24), haceDias: 4, archivo: 'marta.xlsx');
+  await entregar(sara, _rango(330, 18), haceDias: 3, archivo: 'sara.pdf');
+  await entregar(luis, _rango(350, 9), haceDias: 3, archivo: 'luis.pdf');
 
   // Julio trae gente propia y 6 personas que Juan ya había entregado.
-  await entregar(julio, _rango(400, 20));
-  await entregar(julio, _rango(10, 6));
+  await entregar(julio, [..._rango(400, 20), ..._rango(10, 6)], haceDias: 2, archivo: 'julio.docx');
 
   // Lo que se lee de una foto siempre queda por revisar.
-  await entregar(marta, _rango(500, 3), origen: 'FOTO');
-  await _apoyo(campana, sara, '7900000601', _nombre(601), 'FOTO');
-  await _apoyo(campana, luis, '190000?602', _nombre(602), 'FOTO');
-  await _apoyo(campana, luis, '1900000603', '', 'FOTO');
+  await entregar(marta, _rango(500, 3), haceDias: 1, archivo: 'foto de marta.jpg', origen: 'FOTO');
+  await _apoyo(campana, sara, '7900000601', _nombre(601), 'FOTO', 1, 'foto de sara.jpg', 0);
+  await _apoyo(campana, luis, '190000?602', _nombre(602), 'FOTO', 1, 'foto de luis.jpg', 0);
+  await _apoyo(campana, luis, '1900000603', '', 'FOTO', 1, 'foto de luis.jpg', 1);
 
   stdout.writeln('Listo. Ábrela en http://localhost:8100/#/campanas/$campana/resultados');
 }
 
-Iterable<int> _rango(int desde, int cuantos) => Iterable.generate(cuantos, (i) => desde + i);
+List<int> _rango(int desde, int cuantos) => List.generate(cuantos, (i) => desde + i);
 
 String _nombre(int n) =>
     '${_nombres[n % _nombres.length]} ${_apellidos[n % _apellidos.length]} ${_apellidos[n ~/ 7 % _apellidos.length]}';
 
-Future<void> _apoyo(String campana, String lider, String cedula, String nombre, String origen) => _crear(
-  '/$campana/apoyos',
-  {'liderId': lider, 'cedula': cedula, 'nombre': nombre, 'puestoReportado': 'Colegio de Prueba', 'origen': origen},
-);
+Future<void> _apoyo(
+  String campana,
+  String lider,
+  String cedula,
+  String nombre,
+  String origen,
+  int haceDias,
+  String archivo,
+  int posicion,
+) => _crear('/$campana/apoyos', {
+  'liderId': lider,
+  'cedula': cedula,
+  'nombre': nombre,
+  'puestoReportado': 'Colegio de Prueba',
+  'origen': origen,
+  'entregadoEl': DateTime.now().subtract(Duration(days: haceDias)).toIso8601String().substring(0, 10),
+  'archivo': archivo,
+  'hoja': posicion ~/ 15 + 1,
+  'renglon': posicion % 15 + 1,
+});
 
 Future<Map<String, dynamic>> _crear(String ruta, Map<String, Object?> datos) => _pedir('POST', ruta, datos);
 
