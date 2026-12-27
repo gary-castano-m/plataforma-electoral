@@ -8,8 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import co.plataformaelectoral.aplicacion.puertos.Campanas;
+import co.plataformaelectoral.aplicacion.puertos.Partidos;
 import co.plataformaelectoral.dominio.Campana;
 import co.plataformaelectoral.dominio.EstadoCampana;
+import co.plataformaelectoral.dominio.Ficha;
+import co.plataformaelectoral.dominio.Partido;
 import co.plataformaelectoral.dominio.ReglaIncumplida;
 import co.plataformaelectoral.dominio.Territorio;
 
@@ -18,10 +21,12 @@ import co.plataformaelectoral.dominio.Territorio;
 public class GestionCampanas {
 
     private final Campanas campanas;
+    private final Partidos partidos;
     private final Clock reloj;
 
-    public GestionCampanas(Campanas campanas, Clock reloj) {
+    public GestionCampanas(Campanas campanas, Partidos partidos, Clock reloj) {
         this.campanas = campanas;
+        this.partidos = partidos;
         this.reloj = reloj;
     }
 
@@ -29,6 +34,29 @@ public class GestionCampanas {
         Campana campana = Campana.nueva(nombre, reloj.instant());
         campanas.guardar(campana);
         return campana;
+    }
+
+    public Campana crear(Ficha ficha) {
+        Campana campana = Campana.nueva(ficha, reloj.instant());
+        campanas.guardar(campana);
+        campanas.actualizarFicha(campana);
+        return campana;
+    }
+
+    public Campana cambiarFicha(UUID id, Ficha ficha) {
+        Campana campana = campanas.buscarParaCambiarEstado(id).orElseThrow(GestionCampanas::noExiste).con(ficha);
+        campanas.actualizarFicha(campana);
+        return campana;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Partido> partidos() {
+        return partidos.vigentes();
+    }
+
+    @Transactional(readOnly = true)
+    public Partido partido(String codigo) {
+        return partidos.buscar(codigo).orElseThrow(() -> ReglaIncumplida.datoInvalido("No existe ese partido."));
     }
 
     public Campana cambiarEstado(UUID id, EstadoCampana estado) {
@@ -43,7 +71,7 @@ public class GestionCampanas {
         Campana campana = campanas.buscarParaCambiarEstado(id)
                 .orElseThrow(GestionCampanas::noExiste)
                 .aspirarA(territorio);
-        campanas.actualizarTerritorio(campana);
+        campanas.actualizarFicha(campana);
         return campana;
     }
 

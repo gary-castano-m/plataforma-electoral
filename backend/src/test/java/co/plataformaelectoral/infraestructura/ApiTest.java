@@ -437,6 +437,70 @@ class ApiTest {
         assertThat(get("/apoyos?tamano=100000").codigo()).isEqualTo(400);
     }
 
+    @Test
+    void laFichaArmaLaCampanaConSuNombreSuPartidoYSuColor() {
+        Respuesta creada = pedir(HttpMethod.POST, "/api/campanas", Map.of("ficha", ficha(
+                "  Eva   Gil ", Map.of("tipo", "PARTIDO", "partido", "ALIANZA_VERDE"))));
+        assertThat(creada.codigo()).isEqualTo(201);
+        assertThat(creada.<String>leer("$.nombre")).isEqualTo("Edil - Eva Gil");
+        assertThat(creada.<String>leer("$.aval.partido.color")).isEqualTo("#017C3D");
+        assertThat(creada.<Object>leer("$.color")).isNull();
+
+        // Lo que se guarda es lo mismo que se respondió al crearla.
+        campana = creada.leer("$.id");
+        Map<String, Object> respondida = creada.leer("$");
+        respondida.remove("creadaEn");
+        assertThat(deLaLista(campana)).containsAllEntriesOf(respondida);
+
+        // Un líder y sus registros siguen ahí aunque cambien el candidato, el cargo y quien lo respalda.
+        crearLider(campana, "Marta Prueba");
+        Map<String, Object> otra = new java.util.HashMap<>(ficha("Eva Gil", Map.of(
+                "tipo", "COALICION", "agrupacion", "Juntos por la Localidad")));
+        otra.put("territorio", Map.of("cargo", "GOBERNACION", "departamento", "Bolívar"));
+        otra.put("color", "#7a2a90");
+        assertThat(put("/ficha", otra).codigo()).isEqualTo(200);
+        Map<String, Object> guardada = deLaLista(campana);
+        assertThat(guardada).containsEntry("nombre", "Gobernación - Eva Gil").containsEntry("color", "#7A2A90");
+        assertThat(guardada.get("aval").toString()).contains("Juntos por la Localidad");
+        assertThat(get("/lideres").cuerpo()).contains("Marta Prueba");
+
+        // El territorio también se puede cambiar solo, y no se lleva por delante lo demás.
+        put("/territorio", Map.of("cargo", "ALCALDIA", "departamento", "Bolívar", "municipio", "Cartagena"));
+        assertThat(deLaLista(campana)).containsEntry("nombre", "Alcaldía - Eva Gil").containsEntry("color", "#7A2A90");
+
+        assertThat(estado("CERRADA")).isEqualTo(200);
+        assertThat(put("/ficha", otra).codigo()).isEqualTo(409);
+    }
+
+    @Test
+    void laFichaPuedeNoTenerAvalPeroNoTenerloAMedias() {
+        Respuesta sinAval = pedir(HttpMethod.POST, "/api/campanas", Map.of("ficha", ficha("Eva Gil", null)));
+        assertThat(sinAval.codigo()).isEqualTo(201);
+        assertThat(sinAval.<Object>leer("$.aval")).isNull();
+
+        assertThat(crearConFicha(ficha(" ", null))).isEqualTo(400);
+        assertThat(crearConFicha(ficha("Eva Gil", Map.of("tipo", "PARTIDO", "partido", "NO_EXISTE")))).isEqualTo(400);
+        assertThat(crearConFicha(ficha("Eva Gil", Map.of("tipo", "PARTIDO")))).isEqualTo(400);
+        assertThat(crearConFicha(ficha("Eva Gil", Map.of("tipo", "FIRMAS")))).isEqualTo(400);
+        assertThat(crearConFicha(Map.of("candidato", "Eva Gil"))).isEqualTo(400);
+        Map<String, Object> colorRaro = new java.util.HashMap<>(ficha("Eva Gil", null));
+        colorRaro.put("color", "rojo");
+        assertThat(crearConFicha(colorRaro)).isEqualTo(400);
+    }
+
+    @Test
+    void unPartidoQuePierdeLaPersoneriaYaNoSeOfrecePeroSusCampanasLoConservan() {
+        jdbc.sql("insert into partido (codigo, nombre, color) values ('PRUEBA', 'Partido de Prueba', '#123456')").update();
+        campana = pedir(HttpMethod.POST, "/api/campanas", Map.of("ficha", ficha(
+                "Eva Gil", Map.of("tipo", "PARTIDO", "partido", "PRUEBA")))).leer("$.id");
+        assertThat(pedir(HttpMethod.GET, "/api/partidos", null).cuerpo()).contains("Partido de Prueba", "Partido Alianza Verde");
+
+        jdbc.sql("update partido set vigente = false where codigo = 'PRUEBA'").update();
+
+        assertThat(pedir(HttpMethod.GET, "/api/partidos", null).cuerpo()).doesNotContain("Partido de Prueba");
+        assertThat(deLaLista(campana).get("aval").toString()).contains("Partido de Prueba");
+    }
+
     // --- Ayudas para que las pruebas se lean como frases ---
 
     private record Respuesta(int codigo, String cuerpo) {
@@ -448,6 +512,24 @@ class ApiTest {
 
     private String crearCampana(String nombre) {
         return pedir(HttpMethod.POST, "/api/campanas", Map.of("nombre", nombre)).leer("$.id");
+    }
+
+    private static Map<String, Object> ficha(String candidato, Map<String, String> aval) {
+        Map<String, Object> ficha = new java.util.HashMap<>();
+        ficha.put("candidato", candidato);
+        ficha.put("territorio", Map.of("cargo", "EDIL", "departamento", "Bolívar", "municipio", "Cartagena",
+                "localidad", "De la Virgen y Turística"));
+        ficha.put("aval", aval);
+        return ficha;
+    }
+
+    private int crearConFicha(Map<String, ?> ficha) {
+        return pedir(HttpMethod.POST, "/api/campanas", Map.of("ficha", ficha)).codigo();
+    }
+
+    private Map<String, Object> deLaLista(String campanaId) {
+        return pedir(HttpMethod.GET, "/api/campanas", null)
+                .<java.util.List<Map<String, Object>>>leer("$[?(@.id == '" + campanaId + "')]").getFirst();
     }
 
     private String crearLider(String campanaId, String nombre) {

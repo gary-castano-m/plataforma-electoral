@@ -17,6 +17,10 @@ class BackendFalso {
   String nombreCampana = 'Campaña A';
   Map<String, dynamic>? territorio;
 
+  /// Lo demás de la ficha: el candidato, el aval y el color.
+  Map<String, dynamic> ficha = {};
+  bool sinPartidos = false;
+
   /// Lo que respondió la Registraduría sobre el registro confirmado.
   Map<String, dynamic>? censo;
   bool apagado = false;
@@ -61,7 +65,7 @@ class BackendFalso {
     final ruta = pedido.url.path;
     if (rechazo case final motivo? when pedido.method != 'GET') return _json({'status': 400, 'detail': motivo}, 400);
     if (ruta == '/api/campanas' && pedido.method == 'POST') {
-      return _json({'id': 'c1', 'nombre': 'Campaña A', 'estado': 'ACTIVA'}, 201);
+      return _json(_guardarFicha((jsonDecode(pedido.body) as Map<String, dynamic>)['ficha']), 201);
     }
     if (ruta.endsWith('/grupo') ||
         (pedido.method == 'POST' && (ruta.endsWith('/lideres') || ruta.endsWith('/grupos')))) {
@@ -78,15 +82,11 @@ class BackendFalso {
       return _json(alertas.removeAt(0));
     }
     if (ruta.endsWith('/cedula')) return _json({'id': 'marta'});
-    if (ruta.endsWith('/territorio')) {
-      territorio = jsonDecode(pedido.body) as Map<String, dynamic>;
-      return _json({'id': 'c1', 'nombre': nombreCampana, 'estado': estadoCampana, 'territorio': territorio});
-    }
+    if (ruta.endsWith('/ficha')) return _json(_guardarFicha(jsonDecode(pedido.body)));
+    if (ruta == '/api/partidos') return sinPartidos ? _json({'status': 500}, 500) : _json([partidoVerde, partidoRojo]);
     if (ruta.endsWith('/validacion/puestos')) return http.Response('', 204);
     if (ruta == '/api/campanas') {
-      return _json([
-        {'id': 'c1', 'nombre': nombreCampana, 'estado': estadoCampana, 'territorio': territorio},
-      ]);
+      return _json([_campana]);
     }
     if (ruta.endsWith('/lideres')) {
       return _json([
@@ -190,9 +190,42 @@ class BackendFalso {
     return _json({...resuelto, 'situacion': 'SIN_VALIDAR', 'advertencia': 'No se repite.'});
   }
 
+  Map<String, dynamic> get _campana => {
+    'id': 'c1',
+    'nombre': nombreCampana,
+    'estado': estadoCampana,
+    'territorio': territorio,
+    ...ficha,
+  };
+
+  Map<String, dynamic> _guardarFicha(dynamic datos) {
+    final nueva = datos as Map<String, dynamic>;
+    territorio = nueva['territorio'] as Map<String, dynamic>;
+    final aval = nueva['aval'] as Map<String, dynamic>?;
+    ficha = {
+      'candidato': nueva['candidato'],
+      'color': nueva['color'],
+      'aval': aval == null
+          ? null
+          : {
+              ...aval,
+              'partido': [partidoVerde, partidoRojo].where((p) => p['codigo'] == aval['partido']).firstOrNull,
+            },
+    };
+    return _campana;
+  }
+
   static http.Response _json(Object cuerpo, [int codigo = 200]) =>
       http.Response.bytes(utf8.encode(jsonEncode(cuerpo)), codigo);
 }
+
+const partidoVerde = {'codigo': 'VERDE', 'nombre': 'Partido Verde de Prueba', 'color': '#2E9B3B', 'nota': null};
+const partidoRojo = {
+  'codigo': 'ROJO',
+  'nombre': 'Partido Rojo de Prueba',
+  'color': '#D8101B',
+  'nota': 'Confirma si conserva la personería.',
+};
 
 Map<String, dynamic> alerta() => {
   'tipo': 'MISMO_LIDER',

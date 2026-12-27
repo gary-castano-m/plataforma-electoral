@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../campanas/ficha_de_campana.dart';
 import '../comun/pedir_nombre.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
-import 'dialogo_territorio.dart';
 import 'seleccion.dart';
 
-/// Lo que se puede hacer según lo que se está mirando: en la campaña, decir su territorio y agregar líderes y grupos;
+/// Lo que se puede hacer según lo que se está mirando: en la campaña, cambiar su ficha y agregar líderes y grupos;
 /// en un grupo, agregar líderes; en un líder, agregar sublíderes, anotar su cédula y cambiarlo de grupo.
 class Acciones extends StatelessWidget {
   const Acciones({
@@ -41,9 +41,9 @@ class Acciones extends StatelessWidget {
         if (seleccion.esCampana) _boton(Icons.group_add_outlined, 'Nuevo grupo', () => _agregarGrupo(context)),
         if (seleccion.esCampana)
           _boton(
-            Icons.place_outlined,
-            campana.territorio == null ? 'Decir el cargo y el territorio' : 'Cambiar el territorio',
-            () => _definirTerritorio(context),
+            Icons.assignment_ind_outlined,
+            campana.candidato == null ? 'Completar la ficha del candidato' : 'Cambiar la ficha del candidato',
+            () => _cambiarFicha(context),
           ),
         if (lider != null)
           _boton(
@@ -124,10 +124,10 @@ class Acciones extends StatelessWidget {
     if (mensaje != null) _avisar(mensajes, mensaje);
   }
 
-  Future<void> _definirTerritorio(BuildContext context) async {
+  Future<void> _cambiarFicha(BuildContext context) async {
     final mensajes = ScaffoldMessenger.of(context);
-    final guardada = await pedirTerritorio(context, api, campana);
-    if (guardada?.territorio case final territorio?) _avisar(mensajes, 'Quedó en ${territorio.enPalabras}.');
+    final guardada = await pedirFicha(context, api, campana: campana);
+    if (guardada != null) _avisar(mensajes, 'Se guardó la ficha de ${guardada.candidato}.');
   }
 
   Future<void> _cambiarDeGrupo(BuildContext context, Lider lider) async {

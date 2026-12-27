@@ -44,23 +44,28 @@ class Marco extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final presentando = Presentacion.de(context).campanaId != null;
+    final color = ColorDeCampana.de(campana.color);
+    final fondo = color?.fondo ?? Colores.papel;
     final angosto = MediaQuery.sizeOf(context).width < 720;
     final secciones = Wrap(
       spacing: 4,
       children: [
         _Pestana(
           texto: 'Resultados',
+          color: color,
           activa: seccion == Seccion.resultados,
           alTocar: () => context.go(seleccion.ruta(campana.id, 'resultados')),
         ),
         _Pestana(
           texto: 'Por revisar',
           cantidad: porRevisar,
+          color: color,
           activa: seccion == Seccion.revision,
           alTocar: () => context.go(seleccion.ruta(campana.id, 'revision')),
         ),
         _Pestana(
           texto: 'Documentos',
+          color: color,
           activa: seccion == Seccion.documentos,
           alTocar: () => context.go(seleccion.ruta(campana.id, 'documentos')),
         ),
@@ -71,40 +76,43 @@ class Marco extends StatelessWidget {
         child: Column(
           children: [
             Material(
-              color: Colores.papel,
+              color: fondo,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  children: [
-                    if (!presentando)
-                      IconButton(
-                        tooltip: 'Cambiar de campaña',
-                        onPressed: () => context.go('/'),
-                        icon: const Icon(Icons.grid_view_outlined),
+                child: IconButtonTheme(
+                  data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: color?.encima)),
+                  child: Row(
+                    children: [
+                      if (!presentando)
+                        IconButton(
+                          tooltip: 'Cambiar de campaña',
+                          onPressed: () => context.go('/'),
+                          icon: const Icon(Icons.grid_view_outlined),
+                        ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          campana.nombre,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: color?.encima),
+                        ),
                       ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        campana.nombre,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    if (!presentando)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: BotonDeAlertas(api: api, version: version),
-                      ),
-                    if (!angosto) secciones,
-                    BotonDePresentacion(campanaId: campana.id),
-                    IconButton(tooltip: 'Actualizar', onPressed: alActualizar, icon: const Icon(Icons.refresh)),
-                  ],
+                      if (!presentando)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: BotonDeAlertas(api: api, version: version),
+                        ),
+                      if (!angosto) secciones,
+                      BotonDePresentacion(campanaId: campana.id),
+                      IconButton(tooltip: 'Actualizar', onPressed: alActualizar, icon: const Icon(Icons.refresh)),
+                    ],
+                  ),
                 ),
               ),
             ),
             if (angosto)
               Material(
-                color: Colores.papel,
+                color: fondo,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                   child: Align(alignment: Alignment.centerLeft, child: secciones),
@@ -133,10 +141,13 @@ class Marco extends StatelessWidget {
 }
 
 class _Pestana extends StatelessWidget {
-  const _Pestana({required this.texto, required this.activa, required this.alTocar, this.cantidad = 0});
+  const _Pestana({required this.texto, required this.activa, required this.alTocar, this.color, this.cantidad = 0});
 
   final String texto;
   final bool activa;
+
+  /// El de la barra donde está, si no es neutra.
+  final ColorDeCampana? color;
   final int cantidad;
   final VoidCallback alTocar;
 
@@ -146,8 +157,12 @@ class _Pestana extends StatelessWidget {
     child: TextButton(
       onPressed: alTocar,
       style: TextButton.styleFrom(
-        backgroundColor: activa ? Colores.acentoSuave : null,
-        foregroundColor: activa ? Colores.acento : Colores.tintaSuave,
+        backgroundColor: !activa
+            ? null
+            : color == null
+            ? Colores.acentoSuave
+            : Colores.papel,
+        foregroundColor: activa ? color?.comoTexto ?? Colores.acento : color?.encima ?? Colores.tintaSuave,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),

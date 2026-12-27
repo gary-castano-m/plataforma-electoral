@@ -42,8 +42,79 @@ class Territorio {
   String get enPalabras => '${cargo.nombre}: ${[?localidad, ?municipio, departamento].join(', ')}';
 }
 
+/// Un partido o movimiento que puede avalar candidatos.
+class Partido {
+  const Partido({required this.codigo, required this.nombre, this.color, this.nota});
+
+  factory Partido.deJson(Map<String, dynamic> json) => Partido(
+    codigo: json['codigo'] as String,
+    nombre: json['nombre'] as String,
+    color: json['color'] as String?,
+    nota: json['nota'] as String?,
+  );
+
+  final String codigo;
+  final String nombre;
+
+  /// Como "#017C3D". `null` si no se conoce, y entonces la campaña queda neutra.
+  final String? color;
+
+  /// Algo que conviene saber antes de escogerlo.
+  final String? nota;
+}
+
+enum TipoAval { partido, coalicion, firmas }
+
+/// Quién respalda al candidato: un partido, una coalición o un grupo que recogió firmas.
+class Aval {
+  const Aval({required this.tipo, this.partido, this.agrupacion});
+
+  factory Aval.deJson(Map<String, dynamic> json) => Aval(
+    tipo: TipoAval.values.byName((json['tipo'] as String).toLowerCase()),
+    partido: switch (json['partido']) {
+      final Map<String, dynamic> partido => Partido.deJson(partido),
+      _ => null,
+    },
+    agrupacion: json['agrupacion'] as String?,
+  );
+
+  final TipoAval tipo;
+  final Partido? partido;
+
+  /// El nombre de la coalición o del grupo.
+  final String? agrupacion;
+
+  String get enPalabras => switch (tipo) {
+    TipoAval.partido => partido!.nombre,
+    TipoAval.coalicion => 'Coalición $agrupacion',
+    TipoAval.firmas => '$agrupacion (por firmas)',
+  };
+}
+
+/// Lo que se le pregunta a un candidato para armar su campaña.
+class Ficha {
+  const Ficha({required this.candidato, required this.territorio, this.aval, this.color});
+
+  final String candidato;
+  final Territorio territorio;
+
+  /// `null` si todavía no se sabe.
+  final Aval? aval;
+
+  /// `null` para usar el del partido.
+  final String? color;
+}
+
 class Campana {
-  const Campana({required this.id, required this.nombre, required this.estado, this.territorio});
+  const Campana({
+    required this.id,
+    required this.nombre,
+    required this.estado,
+    this.candidato,
+    this.territorio,
+    this.aval,
+    this.colorElegido,
+  });
 
   factory Campana.deJson(Map<String, dynamic> json) => Campana(
     id: json['id'] as String,
@@ -53,11 +124,27 @@ class Campana {
       final Map<String, dynamic> territorio => Territorio.deJson(territorio),
       _ => null,
     },
+    candidato: json['candidato'] as String?,
+    aval: switch (json['aval']) {
+      final Map<String, dynamic> aval => Aval.deJson(aval),
+      _ => null,
+    },
+    colorElegido: json['color'] as String?,
   );
 
   final String id;
   final String nombre;
   final EstadoCampana estado;
+
+  /// `null` si la campaña se creó solo con un nombre.
+  final String? candidato;
+  final Aval? aval;
+
+  /// El que se escogió a mano, si no se quiso el del partido.
+  final String? colorElegido;
+
+  /// El de la interfaz. `null` si no hay, y entonces queda neutra.
+  String? get color => colorElegido ?? aval?.partido?.color;
 
   /// `null` mientras no se haya dicho. Sin él no se puede validar.
   final Territorio? territorio;

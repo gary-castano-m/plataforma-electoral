@@ -20,7 +20,11 @@ class BotonDeAlertas extends StatelessWidget {
     construir: (alertas, _, _) => alertas == null || alertas.isEmpty
         ? const SizedBox.shrink()
         : FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: Colores.alerta),
+            // El borde la separa de la barra cuando el partido también es rojo.
+            style: FilledButton.styleFrom(
+              backgroundColor: Colores.alerta,
+              side: const BorderSide(color: Colores.papel, width: 2),
+            ),
             onPressed: () => context.go('/'),
             icon: const Icon(Icons.warning_rounded, size: 18),
             label: Text(alertas.length == 1 ? '1 alerta' : '${alertas.length} alertas'),

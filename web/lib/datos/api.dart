@@ -49,22 +49,27 @@ class Api {
 
   Future<List<Campana>> campanas() async => _lista(await _pedir('GET', '/api/campanas')).map(Campana.deJson).toList();
 
-  Future<Campana> crearCampana(String nombre) async =>
-      Campana.deJson(await _pedir('POST', '/api/campanas', cuerpo: {'nombre': nombre}) as Map<String, dynamic>);
+  Future<List<Partido>> partidos() async => _lista(await _pedir('GET', '/api/partidos')).map(Partido.deJson).toList();
 
-  Future<Campana> definirTerritorio(String campanaId, Territorio territorio) async {
-    final respuesta = await _pedir(
-      'PUT',
-      '/api/campanas/$campanaId/territorio',
-      cuerpo: {
-        'cargo': territorio.cargo.name.toUpperCase(),
-        'departamento': territorio.departamento,
-        'municipio': ?territorio.municipio,
-        'localidad': ?territorio.localidad,
-      },
-    );
-    return Campana.deJson(respuesta as Map<String, dynamic>);
-  }
+  Future<Campana> crearCampana(Ficha ficha) async =>
+      Campana.deJson(await _pedir('POST', '/api/campanas', cuerpo: {'ficha': _deFicha(ficha)}) as Map<String, dynamic>);
+
+  Future<Campana> cambiarFicha(String campanaId, Ficha ficha) async => Campana.deJson(
+    await _pedir('PUT', '/api/campanas/$campanaId/ficha', cuerpo: _deFicha(ficha)) as Map<String, dynamic>,
+  );
+
+  static Map<String, dynamic> _deFicha(Ficha ficha) => {
+    'candidato': ficha.candidato,
+    'territorio': {
+      'cargo': ficha.territorio.cargo.name.toUpperCase(),
+      'departamento': ficha.territorio.departamento,
+      'municipio': ?ficha.territorio.municipio,
+      'localidad': ?ficha.territorio.localidad,
+    },
+    if (ficha.aval case final aval?)
+      'aval': {'tipo': aval.tipo.name.toUpperCase(), 'partido': ?aval.partido?.codigo, 'agrupacion': ?aval.agrupacion},
+    'color': ?ficha.color,
+  };
 
   /// Se dice una vez y sirve para todos los que votan en ese puesto.
   Future<void> ubicarPuesto(String campanaId, PuestoSinLocalidad puesto, String localidad) => _pedir(
@@ -220,7 +225,7 @@ class Api {
     String metodo,
     String ruta, {
     Map<String, String>? parametros,
-    Map<String, String>? cuerpo,
+    Map<String, dynamic>? cuerpo,
     Uint8List? archivo,
   }) async {
     final pedido = http.Request(metodo, _base.resolveUri(Uri(path: ruta, queryParameters: parametros)));

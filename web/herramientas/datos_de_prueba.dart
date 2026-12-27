@@ -25,7 +25,16 @@ Future<void> main() async {
 }
 
 Future<void> _llenar() async {
-  final campana = (await _crear('', {'nombre': 'Campaña de prueba (datos inventados)'}))['id'] as String;
+  final campana =
+      (await _crear('', {
+            'ficha': {
+              'candidato': 'Eva Prueba (datos inventados)',
+              'territorio': {'cargo': 'CONCEJO', 'departamento': 'Bolívar', 'municipio': 'Cartagena'},
+              'aval': {'tipo': 'COALICION', 'agrupacion': 'Unidos por la Prueba'},
+              'color': '#6A2C91',
+            },
+          }))['id']
+          as String;
 
   Future<String> lider(String nombre, [String? padre]) async =>
       (await _crear('/$campana/lideres', {'nombre': nombre, 'liderPadreId': padre}))['id'] as String;

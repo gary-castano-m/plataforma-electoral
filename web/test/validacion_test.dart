@@ -16,40 +16,6 @@ Future<void> _tocar(WidgetTester tester, Finder donde) async {
 void main() {
   setUpAll(prepararIdioma);
 
-  testWidgets('el cargo sale del nombre de la campaña, y un edil pide hasta la localidad', (tester) async {
-    final backend = BackendFalso()..nombreCampana = 'Edil - Eva Gil';
-    await abrir(tester, backend, '/campanas/c1/resultados');
-    expect(find.textContaining('Falta decir a qué cargo aspira'), findsOne);
-    await _tocar(tester, find.text('Decir el cargo y el territorio'));
-    await tester.enterText(_campo('Departamento'), 'Bolívar');
-    await tester.enterText(_campo('Municipio'), 'Cartagena');
-    await tester.pumpAndSettle();
-    final guardar = find.widgetWithText(FilledButton, 'Guardar');
-    expect(tester.widget<FilledButton>(guardar).onPressed, isNull);
-    await tester.enterText(_campo('Localidad'), 'Prueba');
-    await tester.pumpAndSettle();
-    await _tocar(tester, guardar);
-    expect(jsonDecode(backend.pedidosA('/territorio').single.body), {
-      'cargo': 'EDIL',
-      'departamento': 'Bolívar',
-      'municipio': 'Cartagena',
-      'localidad': 'Prueba',
-    });
-    expect(find.text('Edil: Prueba, Cartagena, Bolívar'), findsOne);
-  });
-
-  testWidgets('una gobernación solo pide el departamento', (tester) async {
-    final backend = BackendFalso()..territorio = {'cargo': 'GOBERNACION', 'departamento': 'Bolívar'};
-    await abrir(tester, backend, '/campanas/c1/resultados');
-    await _tocar(tester, find.text('Cambiar el territorio'));
-    expect(_campo('Municipio'), findsNothing);
-    await _tocar(tester, find.widgetWithText(FilledButton, 'Guardar'));
-    expect(jsonDecode(backend.pedidosA('/territorio').single.body), {
-      'cargo': 'GOBERNACION',
-      'departamento': 'Bolívar',
-    });
-  });
-
   testWidgets('corregir uno confirmado manda lo escrito, y si no sirve no se pierde', (tester) async {
     final backend = BackendFalso()..rechazo = 'La cédula tiene 9 dígitos.';
     await abrir(tester, backend, '/campanas/c1/resultados');

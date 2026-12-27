@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import co.plataformaelectoral.aplicacion.GestionCampanas;
+import co.plataformaelectoral.dominio.Aval;
 import co.plataformaelectoral.dominio.Campana;
 import co.plataformaelectoral.dominio.EstadoCampana;
+import co.plataformaelectoral.dominio.Ficha;
 import co.plataformaelectoral.dominio.Territorio;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,7 +31,25 @@ import jakarta.validation.constraints.Size;
 @Tag(name = "1. Campañas")
 class CampanasController {
 
-    record NuevaCampana(@Schema(example = "Campaña de prueba") String nombre) {
+    record NuevaCampana(
+            @Schema(nullable = true, example = "Campaña de prueba", description = "Solo si no hay ficha") String nombre,
+            @Valid @Schema(nullable = true, description = "Con ella, el nombre sale solo: Edil - Eva Gil")
+            DatosDeFicha ficha) {
+    }
+
+    record DatosDeFicha(
+            @Schema(example = "Eva Gil") String candidato,
+            @NotNull @Valid NuevoTerritorio territorio,
+            @Valid @Schema(nullable = true, description = "Vacío si todavía no se sabe") NuevoAval aval,
+            @Schema(nullable = true, example = "#1F4E79", description = "Solo si no se quiere el del partido")
+            String color) {
+    }
+
+    record NuevoAval(
+            @NotNull Aval.Tipo tipo,
+            @Schema(nullable = true, example = "ALIANZA_VERDE", description = "Si es de un partido") String partido,
+            @Schema(nullable = true, description = "El nombre de la coalición o del grupo que recoge firmas")
+            String agrupacion) {
     }
 
     record CambioDeEstado(@NotNull EstadoCampana estado) {
@@ -53,8 +73,8 @@ class CampanasController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Crear una campaña")
-    Campana crear(@RequestBody NuevaCampana datos) {
-        return campanas.crear(datos.nombre());
+    Campana crear(@Valid @RequestBody NuevaCampana datos) {
+        return datos.ficha() == null ? campanas.crear(datos.nombre()) : campanas.crear(leer(datos.ficha()));
     }
 
     @GetMapping
@@ -66,13 +86,37 @@ class CampanasController {
     @PutMapping("/{campanaId}/territorio")
     @Operation(summary = "Decir a qué cargo aspira y dónde. Quien vote fuera de ahí no cuenta")
     Campana definirTerritorio(@PathVariable UUID campanaId, @Valid @RequestBody NuevoTerritorio datos) {
-        return campanas.definirTerritorio(campanaId, Territorio.de(
-                datos.cargo(), datos.departamento(), datos.municipio(), datos.localidad()));
+        return campanas.definirTerritorio(campanaId, leer(datos));
+    }
+
+    @PutMapping("/{campanaId}/ficha")
+    @Operation(summary = "Cambiar el candidato, el cargo, el territorio, el aval y el color. El nombre cambia con ellos")
+    Campana cambiarFicha(@PathVariable UUID campanaId, @Valid @RequestBody DatosDeFicha datos) {
+        return campanas.cambiarFicha(campanaId, leer(datos));
     }
 
     @PutMapping("/{campanaId}/estado")
     @Operation(summary = "Activar, suspender o cerrar una campaña")
     Campana cambiarEstado(@PathVariable UUID campanaId, @Valid @RequestBody CambioDeEstado datos) {
         return campanas.cambiarEstado(campanaId, datos.estado());
+    }
+
+    private Ficha leer(DatosDeFicha datos) {
+        return Ficha.de(datos.candidato(), leer(datos.territorio()), leer(datos.aval()), datos.color());
+    }
+
+    private Aval leer(NuevoAval datos) {
+        if (datos == null) {
+            return null;
+        }
+        return switch (datos.tipo()) {
+            case PARTIDO -> Aval.dePartido(campanas.partido(datos.partido()));
+            case COALICION -> Aval.deCoalicion(datos.agrupacion());
+            case FIRMAS -> Aval.porFirmas(datos.agrupacion());
+        };
+    }
+
+    private static Territorio leer(NuevoTerritorio datos) {
+        return Territorio.de(datos.cargo(), datos.departamento(), datos.municipio(), datos.localidad());
     }
 }

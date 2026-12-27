@@ -9,15 +9,17 @@ package co.plataformaelectoral.dominio;
 public record Territorio(Cargo cargo, String departamento, String municipio, String localidad) {
 
     public enum Cargo {
-        EDIL("de edil"),
-        CONCEJO("al concejo"),
-        ALCALDIA("a la alcaldía"),
-        ASAMBLEA("a la asamblea"),
-        GOBERNACION("a la gobernación");
+        EDIL("Edil", "de edil"),
+        CONCEJO("Concejo", "al concejo"),
+        ALCALDIA("Alcaldía", "a la alcaldía"),
+        ASAMBLEA("Asamblea", "a la asamblea"),
+        GOBERNACION("Gobernación", "a la gobernación");
 
+        private final String nombre;
         private final String enPalabras;
 
-        Cargo(String enPalabras) {
+        Cargo(String nombre, String enPalabras) {
+            this.nombre = nombre;
             this.enPalabras = enPalabras;
         }
     }
@@ -30,6 +32,11 @@ public record Territorio(Cargo cargo, String departamento, String municipio, Str
                 Textos.nombreObligatorio(departamento, "del departamento"),
                 todoElDepartamento ? null : Textos.nombreObligatorio(municipio, "del municipio"),
                 cargo == Cargo.EDIL ? Textos.nombreObligatorio(localidad, "de la localidad") : null);
+    }
+
+    /** "Edil - Eva Gil": el mismo nombre que lleva la carpeta de sus listados. */
+    String nombreDeCampana(String candidato) {
+        return cargo.nombre + " - " + candidato;
     }
 
     /** "a la alcaldía de Cartagena" */

@@ -10,12 +10,20 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import co.plataformaelectoral.aplicacion.puertos.Campanas;
+import co.plataformaelectoral.dominio.Aval;
 import co.plataformaelectoral.dominio.Campana;
 import co.plataformaelectoral.dominio.EstadoCampana;
+import co.plataformaelectoral.dominio.Partido;
 import co.plataformaelectoral.dominio.Territorio;
 
 @Repository
 class CampanasPostgres implements Campanas {
+
+    private static final String CONSULTA = """
+            select campana.*, partido.nombre as partido_nombre, partido.color as partido_color,
+                   partido.nota as partido_nota
+            from campana left join partido on partido.codigo = campana.partido_codigo
+            """;
 
     private final JdbcClient jdbc;
 
@@ -42,42 +50,51 @@ class CampanasPostgres implements Campanas {
     }
 
     @Override
-    public void actualizarTerritorio(Campana campana) {
+    public void actualizarFicha(Campana campana) {
         Territorio t = campana.territorio();
+        Aval aval = campana.aval();
         jdbc.sql("""
-                update campana set cargo = :cargo, departamento = :departamento, municipio = :municipio,
-                                   localidad = :localidad
+                update campana set nombre = :nombre, candidato = :candidato, cargo = :cargo,
+                                   departamento = :departamento, municipio = :municipio, localidad = :localidad,
+                                   tipo_aval = :tipoAval, partido_codigo = :partido, agrupacion = :agrupacion,
+                                   color = :color
                 where id = :id
                 """)
+                .param("nombre", campana.nombre())
+                .param("candidato", campana.candidato())
                 .param("cargo", t.cargo().name())
                 .param("departamento", t.departamento())
                 .param("municipio", t.municipio())
                 .param("localidad", t.localidad())
+                .param("tipoAval", aval == null ? null : aval.tipo().name())
+                .param("partido", aval == null || aval.partido() == null ? null : aval.partido().codigo())
+                .param("agrupacion", aval == null ? null : aval.agrupacion())
+                .param("color", campana.color())
                 .param("id", campana.id())
                 .update();
     }
 
     @Override
     public Optional<Campana> buscar(UUID id) {
-        return jdbc.sql("select * from campana where id = :id").param("id", id).query(this::leer).optional();
+        return jdbc.sql(CONSULTA + "where campana.id = :id").param("id", id).query(this::leer).optional();
     }
 
     @Override
     public Optional<Campana> buscarParaEscribirEnElla(UUID id) {
         // "for share" deja que muchos registren apoyos a la vez, pero hace esperar a quien quiera cerrar la campaña.
-        return jdbc.sql("select * from campana where id = :id for share")
+        return jdbc.sql(CONSULTA + "where campana.id = :id for share of campana")
                 .param("id", id).query(this::leer).optional();
     }
 
     @Override
     public Optional<Campana> buscarParaCambiarEstado(UUID id) {
-        return jdbc.sql("select * from campana where id = :id for update")
+        return jdbc.sql(CONSULTA + "where campana.id = :id for update of campana")
                 .param("id", id).query(this::leer).optional();
     }
 
     @Override
     public List<Campana> listar() {
-        return jdbc.sql("select * from campana order by creada_en, id").query(this::leer).list();
+        return jdbc.sql(CONSULTA + "order by campana.creada_en, campana.id").query(this::leer).list();
     }
 
     private Campana leer(ResultSet fila, int numero) throws SQLException {
@@ -85,8 +102,24 @@ class CampanasPostgres implements Campanas {
                 fila.getObject("id", UUID.class),
                 fila.getString("nombre"),
                 EstadoCampana.valueOf(fila.getString("estado")),
+                fila.getString("candidato"),
                 leerTerritorio(fila),
+                leerAval(fila),
+                fila.getString("color"),
                 Fechas.leer(fila, "creada_en"));
+    }
+
+    private static Aval leerAval(ResultSet fila) throws SQLException {
+        String tipo = fila.getString("tipo_aval");
+        if (tipo == null) {
+            return null;
+        }
+        String codigo = fila.getString("partido_codigo");
+        return new Aval(
+                Aval.Tipo.valueOf(tipo),
+                codigo == null ? null : new Partido(codigo, fila.getString("partido_nombre"),
+                        fila.getString("partido_color"), fila.getString("partido_nota")),
+                fila.getString("agrupacion"));
     }
 
     /** También sirve para cualquier consulta que traiga las columnas de la campaña. */
