@@ -43,12 +43,6 @@ public class GestionLideres {
         return lider;
     }
 
-    /** Solo para quien administra la plataforma. */
-    @Transactional(readOnly = true)
-    public List<LiderEnDosCampanas> enDosCampanas() {
-        return lideres.enDosCampanas();
-    }
-
     @Transactional(readOnly = true)
     public List<Lider> listar(UUID campanaId) {
         campanas.exigirQueExista(campanaId);

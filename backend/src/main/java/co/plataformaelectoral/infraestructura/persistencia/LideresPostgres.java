@@ -9,9 +9,6 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import co.plataformaelectoral.aplicacion.LiderEnDosCampanas;
-import co.plataformaelectoral.aplicacion.LiderEnDosCampanas.Aparicion;
-import co.plataformaelectoral.aplicacion.LiderEnDosCampanas.Certeza;
 import co.plataformaelectoral.aplicacion.puertos.Lideres;
 import co.plataformaelectoral.dominio.Cedula;
 import co.plataformaelectoral.dominio.Lider;
@@ -57,26 +54,6 @@ class LideresPostgres implements Lideres {
                 .param("campanaId", lider.campanaId())
                 .param("id", lider.id())
                 .update();
-    }
-
-    @Override
-    public List<LiderEnDosCampanas> enDosCampanas() {
-        return jdbc.sql("""
-                select * from lider_en_campanas_rivales
-                order by misma_cedula desc, un_nombre, una_campana, otra_campana, un_lider_id, otro_lider_id
-                """)
-                .query((fila, numero) -> new LiderEnDosCampanas(
-                        fila.getBoolean("misma_cedula") ? Certeza.SEGURA : Certeza.POSIBLE,
-                        CampanasPostgres.leerTerritorio(fila),
-                        new Aparicion(
-                                fila.getObject("una_campana_id", UUID.class), fila.getString("una_campana"),
-                                fila.getObject("un_lider_id", UUID.class), fila.getString("un_nombre"),
-                                fila.getLong("unos_registros")),
-                        new Aparicion(
-                                fila.getObject("otra_campana_id", UUID.class), fila.getString("otra_campana"),
-                                fila.getObject("otro_lider_id", UUID.class), fila.getString("otro_nombre"),
-                                fila.getLong("otros_registros"))))
-                .list();
     }
 
     private static String numero(Lider lider) {

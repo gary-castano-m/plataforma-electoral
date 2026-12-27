@@ -1,44 +1,74 @@
 package co.plataformaelectoral.infraestructura.web;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import co.plataformaelectoral.aplicacion.GestionLideres;
-import co.plataformaelectoral.aplicacion.LiderEnDosCampanas;
+import co.plataformaelectoral.aplicacion.AlertaEntreRivales;
+import co.plataformaelectoral.aplicacion.GestionAlertas;
+import co.plataformaelectoral.aplicacion.PersonaEnComun;
 import co.plataformaelectoral.dominio.Territorio;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 
 /**
  * Lo que solo ve quien administra la plataforma, porque compara campañas entre sí. Por eso no cuelga de ninguna
- * campaña. Cuando haya usuarios, esta ruta debe quedar cerrada para todos los demás.
+ * campaña. Cuando haya usuarios, estas rutas deben quedar cerradas para todos los demás.
  */
 @RestController
 @RequestMapping("/api/alertas")
 @Tag(name = "7. Alertas internas")
 class AlertasController {
 
-    record Alerta(
-            LiderEnDosCampanas.Certeza certeza, Territorio eleccion, List<LiderEnDosCampanas.Aparicion> apariciones,
-            String explicacion) {
+    record Atencion(
+            @Size(max = 500) @Schema(nullable = true, example = "Hablé con ella: sigue solo con la primera campaña")
+            String nota) {
+    }
 
-        static Alerta de(LiderEnDosCampanas l) {
-            return new Alerta(l.certeza(), l.eleccion(), List.of(l.una(), l.otra()), l.explicacion());
+    record AlertaRespuesta(
+            AlertaEntreRivales.Tipo tipo, Territorio eleccion, AlertaEntreRivales.Aparicion una,
+            AlertaEntreRivales.Aparicion otra, long personasEnComun, String explicacion, boolean atendida, String nota,
+            Instant atendidaEn) {
+
+        static AlertaRespuesta de(AlertaEntreRivales a) {
+            return new AlertaRespuesta(a.tipo(), a.eleccion(), a.una(), a.otra(), a.personasEnComun(),
+                    a.explicacion(), a.atendida(), a.nota(), a.atendidaEn());
         }
     }
 
-    private final GestionLideres lideres;
+    private final GestionAlertas alertas;
 
-    AlertasController(GestionLideres lideres) {
-        this.lideres = lideres;
+    AlertasController(GestionAlertas alertas) {
+        this.alertas = alertas;
     }
 
-    @GetMapping("/lideres-en-dos-campanas")
-    @Operation(summary = "Ver los líderes con registros en dos campañas para la misma elección. No mostrar a los candidatos")
-    List<Alerta> lideresEnDosCampanas() {
-        return lideres.enDosCampanas().stream().map(Alerta::de).toList();
+    @GetMapping
+    @Operation(summary = "Ver qué líderes y personas comparten dos campañas para la misma elección. No mostrar a los candidatos")
+    List<AlertaRespuesta> listar(@RequestParam(defaultValue = "false") boolean tambienAtendidas) {
+        return alertas.listar(tambienAtendidas).stream().map(AlertaRespuesta::de).toList();
+    }
+
+    @GetMapping("/{unLiderId}/{otroLiderId}/personas")
+    @Operation(summary = "Ver las personas que entregaron los dos líderes de una alerta")
+    List<PersonaEnComun> personas(@PathVariable UUID unLiderId, @PathVariable UUID otroLiderId) {
+        return alertas.personas(unLiderId, otroLiderId);
+    }
+
+    @PostMapping("/{unLiderId}/{otroLiderId}/atencion")
+    @Operation(summary = "Marcar una alerta como atendida. Vuelve a salir si después empeora")
+    AlertaRespuesta atender(
+            @PathVariable UUID unLiderId, @PathVariable UUID otroLiderId, @Valid @RequestBody Atencion datos) {
+        return AlertaRespuesta.de(alertas.atender(unLiderId, otroLiderId, datos.nota()));
     }
 }
