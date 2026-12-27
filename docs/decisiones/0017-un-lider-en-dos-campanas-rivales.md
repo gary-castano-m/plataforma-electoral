@@ -11,6 +11,8 @@ La plataforma se le puede ofrecer a varios candidatos, incluso a dos que compite
 
 - **Misma elección** es el mismo cargo en el mismo territorio. Dos alcaldías de Cartagena compiten; una alcaldía y una gobernación no, ni dos ediles de localidades distintas. Una campaña cerrada ya no compite.
 - **Es inmediata.** Se calcula al consultar, así que existe desde que se registra al líder en la segunda campaña, sin esperar la validación.
+- **Si una campaña no dice a qué cargo aspira, también avisa,** y dice qué falta. Puede que no compitan, pero callarlo sería peor. Al anotar el cargo, la alerta se confirma o desaparece sola.
+- **Los registros de un líder incluyen los de sus sublíderes,** porque muchos no entregan nada a su propio nombre.
 - **Hay tres tipos**, del más grave al menos grave:
   - `MISMO_LIDER`: tiene la misma cédula en las dos.
   - `POSIBLE_MISMO_LIDER`: se llama igual y a alguno le falta la cédula. Con cédulas distintas son dos personas.
@@ -22,5 +24,4 @@ La plataforma se le puede ofrecer a varios candidatos, incluso a dos que compite
 ## Consecuencias
 
 - Hoy no hay inicio de sesión, así que quien abra la API en el computador puede verla. Cuando haya usuarios, la ruta debe quedar solo para quien administra.
-- Una campaña sin cargo ni territorio no se puede comparar y no genera alertas.
 - Si el nombre está escrito distinto y falta la cédula, el líder no se detecta por su nombre; sí por la gente en común.

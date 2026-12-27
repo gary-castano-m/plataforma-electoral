@@ -3,6 +3,7 @@ package co.plataformaelectoral.infraestructura.persistencia;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,7 +30,7 @@ class AlertasPostgres implements Alertas {
         return jdbc.sql("""
                 select * from alerta_entre_rivales
                 where :tambienAtendidas or not atendida
-                order by atendida, array_position(array['MISMO_LIDER', 'POSIBLE_MISMO_LIDER', 'PERSONAS_EN_COMUN'], tipo),
+                order by atendida, una_sin_cargo or otra_sin_cargo, array_position(array['MISMO_LIDER', 'POSIBLE_MISMO_LIDER', 'PERSONAS_EN_COMUN'], tipo),
                          personas desc, un_nombre, un_lider_id, otro_lider_id
                 """)
                 .param("tambienAtendidas", tambienAtendidas)
@@ -82,9 +83,17 @@ class AlertasPostgres implements Alertas {
     }
 
     private AlertaEntreRivales leer(ResultSet fila, int numero) throws SQLException {
+        List<String> faltaCargo = new ArrayList<>();
+        if (fila.getBoolean("una_sin_cargo")) {
+            faltaCargo.add(fila.getString("una_campana"));
+        }
+        if (fila.getBoolean("otra_sin_cargo")) {
+            faltaCargo.add(fila.getString("otra_campana"));
+        }
         return new AlertaEntreRivales(
                 AlertaEntreRivales.Tipo.valueOf(fila.getString("tipo")),
-                CampanasPostgres.leerTerritorio(fila),
+                faltaCargo.isEmpty() ? CampanasPostgres.leerTerritorio(fila) : null,
+                faltaCargo,
                 new Aparicion(
                         fila.getObject("una_campana_id", UUID.class), fila.getString("una_campana"),
                         fila.getObject("un_lider_id", UUID.class), fila.getString("un_nombre"),

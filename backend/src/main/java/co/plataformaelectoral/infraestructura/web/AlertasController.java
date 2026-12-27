@@ -37,12 +37,14 @@ class AlertasController {
     }
 
     record AlertaRespuesta(
-            AlertaEntreRivales.Tipo tipo, Territorio eleccion, AlertaEntreRivales.Aparicion una,
+            AlertaEntreRivales.Tipo tipo, Territorio eleccion,
+            @Schema(description = "Campañas que no dicen a qué cargo aspiran: puede que no compitan") List<String> faltaCargo,
+            AlertaEntreRivales.Aparicion una,
             AlertaEntreRivales.Aparicion otra, long personasEnComun, String explicacion, boolean atendida, String nota,
             Instant atendidaEn) {
 
         static AlertaRespuesta de(AlertaEntreRivales a) {
-            return new AlertaRespuesta(a.tipo(), a.eleccion(), a.una(), a.otra(), a.personasEnComun(),
+            return new AlertaRespuesta(a.tipo(), a.eleccion(), a.faltaCargo(), a.una(), a.otra(), a.personasEnComun(),
                     a.explicacion(), a.atendida(), a.nota(), a.atendidaEn());
         }
     }

@@ -17,19 +17,32 @@ create table alerta_atendida (
     primary key (un_lider_id, otro_lider_id)
 );
 
--- Cada par de lideres de campanas que compiten entre si (mismo cargo y mismo territorio) que son o pueden ser la misma
+-- Cada par de lideres de campanas que compiten entre si (mismo cargo y mismo territorio, o alguna no lo ha dicho) que son o pueden ser la misma
 -- persona, o que entregaron a la misma gente. Una campana cerrada ya no compite. Se calcula al consultar: una alerta
 -- existe desde el momento en que se registra lo que la causa.
 create view alerta_entre_rivales as
-with lideres as (
+with recursive rama as (
+    select id as cabeza_id, id, campana_id from lider
+    union all
+    select rama.cabeza_id, hijo.id, hijo.campana_id
+    from lider hijo join rama on hijo.lider_padre_id = rama.id and hijo.campana_id = rama.campana_id
+), por_lider as (
+    select campana_id, lider_id, count(*) as registros from apoyo where estado <> 'DESCARTADO' group by campana_id, lider_id
+), por_rama as (
+    -- Con los de su gente: el lider que solo trae sublideres tambien mueve registros.
+    select rama.cabeza_id, sum(p.registros) as registros
+    from rama join por_lider p on p.campana_id = rama.campana_id and p.lider_id = rama.id
+    group by rama.cabeza_id
+), lideres as (
     select l.id, l.nombre, l.cedula, clave_nombre(l.nombre) as clave, k.id as campana_id, k.nombre as campana,
            k.cargo, k.departamento, k.municipio, k.localidad,
-           concat_ws('|', k.cargo, clave_lugar(k.departamento), clave_lugar(k.municipio), clave_lugar(k.localidad))
-               as eleccion,
-           (select count(*) from apoyo a
-            where a.campana_id = l.campana_id and a.lider_id = l.id and a.estado <> 'DESCARTADO') as registros
+           case when k.cargo is not null then
+               concat_ws('|', k.cargo, clave_lugar(k.departamento), clave_lugar(k.municipio), clave_lugar(k.localidad))
+           end as eleccion,
+           coalesce(r.registros, 0) as registros
     from lider l
-    join campana k on k.id = l.campana_id and k.cargo is not null and k.estado <> 'CERRADA'
+    join campana k on k.id = l.campana_id and k.estado <> 'CERRADA'
+    left join por_rama r on r.cabeza_id = l.id
 ), en_comun as (
     -- Solo confirmados: una cedula por revisar puede estar mal leida.
     select a.lider_id as un_lider_id, b.lider_id as otro_lider_id, count(distinct a.cedula) as personas
@@ -39,6 +52,7 @@ with lideres as (
     group by a.lider_id, b.lider_id
 ), pares as (
     select una.cargo, una.departamento, una.municipio, una.localidad,
+           una.eleccion is null as una_sin_cargo, otra.eleccion is null as otra_sin_cargo,
            case
                when una.cedula = otra.cedula then 'MISMO_LIDER'
                -- Si estan las dos cedulas y son distintas, son dos personas aunque se llamen igual.
@@ -51,7 +65,9 @@ with lideres as (
            otra.campana_id as otra_campana_id, otra.campana as otra_campana, otra.id as otro_lider_id,
            otra.nombre as otro_nombre, otra.registros as otros_registros
     from lideres una
-    join lideres otra on otra.eleccion = una.eleccion and otra.campana_id > una.campana_id
+    join lideres otra on otra.campana_id > una.campana_id
+         -- Si una no dice a que cargo aspira, puede ser rival: se avisa hasta que se aclare.
+         and (otra.eleccion = una.eleccion or otra.eleccion is null or una.eleccion is null)
     left join en_comun c on c.un_lider_id = una.id and c.otro_lider_id = otra.id
 )
 select p.*, v.nota, v.atendida_en,
