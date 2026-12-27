@@ -477,9 +477,10 @@ class ApiTest {
         assertThat(sola.<String>leer("$[0].situacion")).isEqualTo("VALIDADO");
         assertThat(sola.<String>leer("$[0].advertencia"))
                 .startsWith("No se repite. En el censo: vota en COLEGIO DE PRUEBA, CARTAGENA (BOLIVAR), mesa 4. Consultada el ");
+        assertThat(sola.<Boolean>leer("$[0].censo.provisional")).isTrue();
         assertThat(sola.<String>leer("$[0].censo.puestoDeLaHoja")).isEqualTo("SIN_DATO");
         assertThat(get("/validacion/pendientes").<java.util.List<?>>leer("$")).isEmpty();
-        // Pasado el cierre de puestos, lo consultado antes se vuelve a preguntar.
+        // Con el censo definitivo, lo consultado antes se vuelve a preguntar.
         assertThat(consultas.pendientes(UUID.fromString(campana), 50, java.time.Instant.now().plusSeconds(60))).hasSize(2);
         // Una repetida sigue amarilla y roja aunque esté en el censo.
         assertThat(get("/apoyos").<Object>leer("$[*].situacion").toString())

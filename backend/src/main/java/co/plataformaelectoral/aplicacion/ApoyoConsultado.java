@@ -3,6 +3,7 @@ package co.plataformaelectoral.aplicacion;
 import java.util.List;
 
 import co.plataformaelectoral.dominio.Apoyo;
+import co.plataformaelectoral.dominio.CensoDefinitivo;
 import co.plataformaelectoral.dominio.ConsultaCenso;
 import co.plataformaelectoral.dominio.Origen;
 import co.plataformaelectoral.dominio.Procedencia;
@@ -21,7 +22,8 @@ import co.plataformaelectoral.dominio.Territorio;
  */
 public record ApoyoConsultado(
         Apoyo apoyo, String entregadoPor, Situacion situacion, Procedencia yaEstabaEn, List<String> otrosLideres,
-        ConsultaCenso censo, boolean faltaLocalidad, Territorio territorio) {
+        ConsultaCenso censo, boolean faltaLocalidad, Territorio territorio,
+        CensoDefinitivo censoDefinitivo) {
 
     /** Qué pasó con este registro, en palabras. Siempre hay una explicación. */
     public String explicacion() {
@@ -61,12 +63,19 @@ public record ApoyoConsultado(
                 ? " Como se leyó de una foto, compara antes el número con el de la hoja." : "";
     }
 
+    /** Se consultó antes del censo definitivo: hay que repetirla. */
+    public boolean esProvisional() {
+        return censo != null && !censoDefinitivo.rigeEn(censo.consultadoEn());
+    }
+
     private String dondeVota() {
-        String donde = "En el censo: vota en " + censo.puesto() + ", " + censo.municipio() + " (" + censo.departamento() + ")"
+        String donde = "En el censo: vota en " + censo.puesto() + ", " + censo.municipio()
+                + " (" + censo.departamento() + ")"
                 + (censo.mesa() == null ? "" : ", mesa " + censo.mesa())
                 + ". Consultada el " + Lugar.dia(censo.consultadoEn())
-                + (censo.esProvisional()
-                        ? "; es provisional, porque hasta el " + Lugar.dia(ConsultaCenso.CIERRE_DE_PUESTOS) + " se puede cambiar de puesto."
+                + (esProvisional()
+                        ? "; es provisional, porque los cambios de puesto entran al censo el "
+                                + Lugar.dia(censoDefinitivo.desde()) + "."
                         : ".");
         return donde + switch (contraste()) {
             case COINCIDE -> " Es el mismo puesto que dice la hoja.";

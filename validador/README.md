@@ -31,7 +31,7 @@ Eso importa por esto: si `1900000101` se leyó como `1900000107`, la consulta pu
 
 El territorio depende del cargo: edil, su localidad; concejo y alcaldía, el municipio; asamblea y gobernación, el departamento.
 
-Todo lo consultado hasta el 31 de agosto de 2027 queda como **provisional**, porque la gente todavía puede cambiar de puesto. Después de ese día, la plataforma vuelve a pedir todas las consultas.
+Todo lo consultado antes del 30 de septiembre de 2027 queda como **provisional**. La gente puede cambiar de puesto hasta el 31 de agosto, pero esos cambios [entran al censo definitivo el 30 de septiembre](https://www.registraduria.gov.co/Registraduria-Nacional-fijo-el-calendario-electoral-para-las-elecciones.html). Desde ese día, la plataforma vuelve a pedir todas las consultas. Si el calendario cambia, se ajusta con la variable `CENSO_DEFINITIVO_DESDE`.
 
 ## La práctica: un ensayo
 

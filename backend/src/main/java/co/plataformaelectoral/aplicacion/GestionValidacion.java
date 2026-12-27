@@ -10,8 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
 import co.plataformaelectoral.aplicacion.puertos.Consultas;
+import co.plataformaelectoral.dominio.CensoDefinitivo;
 import co.plataformaelectoral.dominio.ConsultaCenso;
-import co.plataformaelectoral.dominio.Procedencia;
 import co.plataformaelectoral.dominio.ReglaIncumplida;
 
 /** La única puerta por la que entra una respuesta de la Registraduría, venga del programa o de donde sea. */
@@ -22,21 +22,23 @@ public class GestionValidacion {
     private final GestionCampanas campanas;
     private final Apoyos apoyos;
     private final Consultas consultas;
+    private final CensoDefinitivo censoDefinitivo;
     private final Clock reloj;
 
-    public GestionValidacion(GestionCampanas campanas, Apoyos apoyos, Consultas consultas, Clock reloj) {
+    public GestionValidacion(GestionCampanas campanas, Apoyos apoyos, Consultas consultas,
+            CensoDefinitivo censoDefinitivo, Clock reloj) {
         this.campanas = campanas;
         this.apoyos = apoyos;
         this.consultas = consultas;
+        this.censoDefinitivo = censoDefinitivo;
         this.reloj = reloj;
     }
 
-    /** Después del cierre de puestos, las consultadas antes vuelven a faltar: es la validación definitiva. */
+    /** Con el censo definitivo, las consultadas antes vuelven a faltar: es la validación definitiva. */
     @Transactional(readOnly = true)
     public List<PersonaPorConsultar> pendientes(UUID campanaId, int cuantas) {
         campanas.exigirTerritorio(campanaId);
-        Instant desde = ConsultaCenso.yaCerro(reloj.instant())
-                ? ConsultaCenso.CIERRE_DE_PUESTOS.plusDays(1).atStartOfDay(Procedencia.COLOMBIA).toInstant() : null;
+        Instant desde = censoDefinitivo.rigeEn(reloj.instant()) ? censoDefinitivo.inicio() : null;
         return consultas.pendientes(campanaId, cuantas, desde);
     }
 

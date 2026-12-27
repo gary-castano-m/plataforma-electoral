@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -37,11 +38,12 @@ class ConsultaCensoTest {
     }
 
     @Test
-    void loConsultadoHastaElCierreDePuestosEsProvisional() {
-        // Las 11 de la noche del 31 de agosto en Colombia ya es 1 de septiembre en UTC.
-        assertThat(ConsultaCenso.yaCerro(Instant.parse("2027-09-01T04:00:00Z"))).isFalse();
-        assertThat(ConsultaCenso.yaCerro(Instant.parse("2027-09-01T05:00:00Z"))).isTrue();
-        assertThat(consulta(Resultado.EN_CENSO, "CARTAGENA", "COLEGIO").esProvisional()).isTrue();
+    void elCensoDefinitivoEmpiezaConElDiaEnColombia() {
+        CensoDefinitivo censo = new CensoDefinitivo(LocalDate.of(2027, 9, 30));
+
+        // Las 11 de la noche del 29 en Colombia ya es 30 en UTC.
+        assertThat(censo.rigeEn(Instant.parse("2027-09-30T04:00:00Z"))).isFalse();
+        assertThat(censo.rigeEn(Instant.parse("2027-09-30T05:00:00Z"))).isTrue();
     }
 
     private static ConsultaCenso consulta(Resultado resultado, String municipio, String puesto) {

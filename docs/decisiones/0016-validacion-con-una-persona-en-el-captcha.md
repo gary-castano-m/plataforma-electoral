@@ -20,12 +20,12 @@ Para saber si un apoyo sirve hay que consultar la cédula en la página de la Re
 **El territorio**
 
 - Cada campaña dice su cargo y su territorio: edil, la localidad; concejo y alcaldía, el municipio; asamblea y gobernación, el departamento. Quien vota fuera no cuenta, queda a la vista y se explica.
-- La localidad del puesto la dice una persona, una vez por puesto. Los listados oficiales de puestos (Divipole) la traen en la columna "comuna", así que más adelante se puede importar.
+- La localidad del puesto la dice una persona, una vez por puesto. Los listados oficiales de puestos (Divipole) la traen en la columna "comuna", así que más adelante se puede importar. Se puede corregir en cualquier momento: el Concejo de Cartagena aprobó en diciembre de 2026 pasar de tres a cinco localidades.
 - Un registro ya confirmado se puede corregir, por si la cédula se leyó mal y el "error" no es del líder.
 
 **Las fechas**
 
-- Lo consultado hasta el 31 de agosto de 2027 es provisional. Después se vuelve a consultar todo.
+- Lo consultado antes del 30 de septiembre de 2027 es provisional. Los cambios de puesto cierran el 31 de agosto, pero [entran al censo definitivo el 30 de septiembre](https://www.registraduria.gov.co/Registraduria-Nacional-fijo-el-calendario-electoral-para-las-elecciones.html). Desde ese día se vuelve a consultar todo. La fecha se puede cambiar sin tocar el código.
 
 ## Riesgo legal que queda
 

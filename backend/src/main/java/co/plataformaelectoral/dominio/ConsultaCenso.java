@@ -2,7 +2,6 @@ package co.plataformaelectoral.dominio;
 
 import java.text.Normalizer;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
@@ -45,9 +44,6 @@ public record ConsultaCenso(
         SIN_DATO
     }
 
-    /** Hasta este día se puede cambiar de puesto para las elecciones del 31 de octubre de 2027. */
-    public static final LocalDate CIERRE_DE_PUESTOS = LocalDate.of(2027, 8, 31);
-
     /** Palabras que tienen muchos puestos: que coincidan no dice nada. */
     private static final Set<String> COMUNES = Set.of(
             "colegio", "escuela", "institucion", "institucional", "educativa", "educativo", "inst", "ie", "sede",
@@ -67,15 +63,6 @@ public record ConsultaCenso(
             throw ReglaIncumplida.datoInvalido("Si está en el censo, faltan el departamento, el municipio o el puesto donde vota.");
         }
         return consulta;
-    }
-
-    /** Lo que se consulta antes del cierre sirve de prueba: la persona todavía puede cambiar de puesto. */
-    public boolean esProvisional() {
-        return !yaCerro(consultadoEn);
-    }
-
-    public static boolean yaCerro(Instant cuando) {
-        return LocalDate.ofInstant(cuando, Procedencia.COLOMBIA).isAfter(CIERRE_DE_PUESTOS);
     }
 
     /** Coinciden si al menos la mitad de las palabras propias que dice la hoja están en el puesto oficial. */

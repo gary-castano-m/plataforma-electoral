@@ -23,6 +23,7 @@ import co.plataformaelectoral.aplicacion.Totales;
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
 import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.Cedula;
+import co.plataformaelectoral.dominio.CensoDefinitivo;
 import co.plataformaelectoral.dominio.ConsultaCenso;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
@@ -135,9 +136,11 @@ class ApoyosPostgres implements Apoyos {
     private static final double PARTE_IGUAL = 0.8;
 
     private final JdbcClient jdbc;
+    private final CensoDefinitivo censoDefinitivo;
 
-    ApoyosPostgres(JdbcClient jdbc) {
+    ApoyosPostgres(JdbcClient jdbc, CensoDefinitivo censoDefinitivo) {
         this.jdbc = jdbc;
+        this.censoDefinitivo = censoDefinitivo;
     }
 
     @Override
@@ -427,7 +430,8 @@ class ApoyosPostgres implements Apoyos {
                 List.of((String[]) fila.getArray("otros_lideres").getArray()),
                 leerCenso(fila),
                 fila.getBoolean("falta_localidad"),
-                CampanasPostgres.leerTerritorio(fila));
+                CampanasPostgres.leerTerritorio(fila),
+                censoDefinitivo);
     }
 
     private static Procedencia leerDondeYaEstaba(ResultSet fila) throws SQLException {
