@@ -613,8 +613,8 @@ class ApiTest {
     @Test
     void estanLosPuestosDeTodosLosMunicipiosDeBolivar() {
         Respuesta todos = pedir(HttpMethod.GET, "/api/puestos", null);
-        assertThat(todos.<String>leer("$.eleccion")).isEqualTo("Territoriales 2023");
-        assertThat(todos.<java.util.List<String>>leer("$.puestos[*].codigoDane")).hasSize(622)
+        assertThat(todos.<String>leer("$.eleccion")).isEqualTo("Nacionales 2026");
+        assertThat(todos.<java.util.List<String>>leer("$.puestos[*].codigoDane")).hasSize(639)
                 .satisfies(codigos -> assertThat(new java.util.HashSet<>(codigos)).hasSize(46));
         assertThat(jdbc.sql("""
                 select distinct municipio from puesto_votacion
@@ -622,7 +622,9 @@ class ApiTest {
         assertThat(new java.util.HashSet<>(pedir(HttpMethod.GET, "/api/puestos?municipio=Mompós", null)
                 .<java.util.List<String>>leer("$.puestos[*].municipioRegistraduria"))).containsExactly("MOMPOS");
         assertThat(pedir(HttpMethod.GET, "/api/puestos?municipio=cartagena&nombre=arroyo de piedra", null)
-                .<java.util.List<String>>leer("$.puestos[*].nombre")).containsExactly("ARROYO DE PIEDRA");
+                .<java.util.List<String>>leer("$.puestos[*].nombre")).containsExactly("ARROYO DE PIEDRA", "ARROYO DE PIEDRA 2 ARROYO DE LAS CANOAS");
+        assertThat(jdbc.sql("select count(*) from puesto_votacion where eleccion = 'Territoriales 2023'")
+                .query(Integer.class).single()).isEqualTo(622);
     }
 
     @Test

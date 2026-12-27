@@ -4,7 +4,7 @@ La API de la plataforma: guarda campañas, líderes y apoyos, y aplica las regla
 
 ## Los puestos de votación
 
-`GET /api/puestos` trae los 622 puestos de los 46 municipios de Bolívar, de la lista de las elecciones territoriales de 2023. Se puede filtrar por `municipio` y por una parte del `nombre`. Son datos públicos, así que la lista es una sola para todas las campañas.
+`GET /api/puestos` trae los 639 puestos de los 46 municipios de Bolívar, de la lista de las elecciones nacionales de 2026. La de 2023 también está guardada, sin vigencia. Se puede filtrar por `municipio` y por una parte del `nombre`. Son datos públicos, así que la lista es una sola para todas las campañas.
 
 - **Los puestos cambian en cada elección.** Cada una trae su lista y solo una está vigente. La nueva entra en otra migración, que le quita la vigencia a la anterior sin borrarla.
 - **El mismo municipio se escribe de varias formas.** La Registraduría dice `MOMPOS` y el DANE, `SANTA CRUZ DE MOMPOX`. La plataforma sabe que son el mismo; si no, un voto válido saldría fuera del territorio.
