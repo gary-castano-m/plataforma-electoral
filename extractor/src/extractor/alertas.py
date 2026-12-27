@@ -14,12 +14,12 @@ from itertools import groupby
 from pathlib import Path
 
 from .campanas import campanas, cargo_de
+from .directorio import LEIDOS
 from .informe import fecha_larga, n_registros, tabla
 from .proceso import leer_csv
 from .reglas import normalizar
 
 ARCHIVO = "alertas.html"
-LEIDOS = ("cedulas.csv", "repetidas.csv", "mal_escritas.csv", "revision.csv")
 
 
 def revisar(raiz: Path) -> str:

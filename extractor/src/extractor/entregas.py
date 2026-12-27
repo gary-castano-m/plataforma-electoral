@@ -16,13 +16,14 @@ import hashlib
 import json
 import re
 import shutil
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
 from . import alertas
 from .campanas import buscar_campana, campanas, carpeta_de_campana, crear_campana
+from .directorio import parecidos
 from .informe import escribir_informe
 from .lote import cruzar, preparar
 from .modelos import Registro
@@ -46,12 +47,18 @@ class Recibido:
     repetidos: list[str] = field(default_factory=list)
     sin_campana: list[str] = field(default_factory=list)
     sin_lider: list[str] = field(default_factory=list)
+    por_confirmar: list[str] = field(default_factory=list)
     en_otra_campana: list[str] = field(default_factory=list)
     alerta: str = ""
 
 
-def recibir(raiz: Path, fecha: date | None = None) -> Recibido:
-    """Mueve lo que hay en "Por leer" al archivo de su campaña y su líder, listo para leer."""
+def recibir(raiz: Path, fecha: date | None = None, nuevos: Collection[str] = ()) -> Recibido:
+    """Mueve lo que hay en "Por leer" al archivo de su campaña y su líder, listo para leer.
+
+    Si un nombre se parece al de alguien que ya entregó, no se mueve: hay que preguntar si es la
+    misma persona. `nuevos` son los nombres que ya se confirmó que son de alguien más.
+    """
+    confirmados = {normalizar(n) for n in nuevos}
     ventanilla = raiz / POR_LEER
     ventanilla.mkdir(parents=True, exist_ok=True)
     ahora = datetime.now()
@@ -72,6 +79,15 @@ def recibir(raiz: Path, fecha: date | None = None) -> Recibido:
         if not campana or len(nombres) < 2:
             sueltos = [r.relative_to(ventanilla).as_posix() for r in archivos]
             (recibido.sin_lider if campana else recibido.sin_campana).extend(sueltos)
+            continue
+        dudas = [
+            f'"{nombre}" se parece a "{conocido}"'
+            for nombre, conocido in parecidos(raiz, campana, nombres[1:])
+            if normalizar(nombre) not in confirmados
+        ]
+        if dudas:
+            lugar = carpeta.relative_to(ventanilla).as_posix()
+            recibido.por_confirmar += [f"{lugar}: {duda}" for duda in dudas]
             continue
         base = raiz / campana
         destino = base
@@ -254,6 +270,13 @@ def main() -> None:
     paso.add_argument(
         "--fecha", type=date.fromisoformat, help="día en que entregaron, si no fue hoy: 2026-12-24"
     )
+    paso.add_argument(
+        "--nuevo",
+        action="append",
+        default=[],
+        metavar="NOMBRE",
+        help="ya se confirmó que no es quien se le parece; se puede repetir",
+    )
     paso = pasos.add_parser("pendientes", help="entregas archivadas y sin terminar de leer")
     paso.add_argument("raiz", type=Path)
     paso = pasos.add_parser("cerrar", help="cruza las lecturas y actualiza el acumulado")
@@ -275,7 +298,7 @@ def _correr(args: argparse.Namespace) -> None:
         print(f"Campaña lista: {crear_campana(raiz, args.nombre, POR_LEER)}")
         return
     if args.paso == "recibir":
-        recibido = recibir(raiz, args.fecha)
+        recibido = recibir(raiz, args.fecha, args.nuevo)
         if recibido.alerta:
             print(recibido.alerta)
         print(f"Entregas nuevas: {len(recibido.entregas)}")
@@ -283,6 +306,8 @@ def _correr(args: argparse.Namespace) -> None:
             print(f"Ya lo había entregado, no se lee otra vez: {texto}")
         for texto in recibido.en_otra_campana:
             print(f"El mismo archivo en dos campañas, confirma que no sea un error: {texto}")
+        for texto in recibido.por_confirmar:
+            print(f'¿Es la misma persona? Sigue en "{POR_LEER}". {texto}')
         for nombre in recibido.sin_campana:
             print(f'Sin una campaña ya creada, sigue en "{POR_LEER}": {nombre}')
         for nombre in recibido.sin_lider:
