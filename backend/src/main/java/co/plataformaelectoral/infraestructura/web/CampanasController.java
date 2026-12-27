@@ -16,11 +16,13 @@ import org.springframework.web.bind.annotation.RestController;
 import co.plataformaelectoral.aplicacion.GestionCampanas;
 import co.plataformaelectoral.dominio.Campana;
 import co.plataformaelectoral.dominio.EstadoCampana;
+import co.plataformaelectoral.dominio.Territorio;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping("/api/campanas")
@@ -31,6 +33,15 @@ class CampanasController {
     }
 
     record CambioDeEstado(@NotNull EstadoCampana estado) {
+    }
+
+    record NuevoTerritorio(
+            @NotNull Territorio.Cargo cargo,
+            @Size(max = 200) @Schema(example = "Bolívar") String departamento,
+            @Size(max = 200) @Schema(nullable = true, example = "Cartagena",
+                    description = "Para edil, concejo y alcaldía") String municipio,
+            @Size(max = 200) @Schema(nullable = true, example = "De la Virgen y Turística",
+                    description = "Solo para edil") String localidad) {
     }
 
     private final GestionCampanas campanas;
@@ -50,6 +61,13 @@ class CampanasController {
     @Operation(summary = "Ver las campañas")
     List<Campana> listar() {
         return campanas.listar();
+    }
+
+    @PutMapping("/{campanaId}/territorio")
+    @Operation(summary = "Decir a qué cargo aspira y dónde. Quien vote fuera de ahí no cuenta")
+    Campana definirTerritorio(@PathVariable UUID campanaId, @Valid @RequestBody NuevoTerritorio datos) {
+        return campanas.definirTerritorio(campanaId, Territorio.de(
+                datos.cargo(), datos.departamento(), datos.municipio(), datos.localidad()));
     }
 
     @PutMapping("/{campanaId}/estado")

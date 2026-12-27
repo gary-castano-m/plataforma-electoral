@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Ensayo: esta página es inventada</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 24px; }
+  .aviso { background: #ffe08a; padding: 12px 16px; border-radius: 8px; }
+  form { display: grid; gap: 16px; justify-items: start; margin: 24px 0; }
+  input[type=text], button { font: inherit; padding: 8px 12px; }
+  .captcha { border: 1px solid #999; border-radius: 8px; padding: 16px; }
+  td, th { border: 1px solid #999; padding: 8px; text-align: left; }
+  table { border-collapse: collapse; }
+</style>
+<p class="aviso"><strong>ENSAYO.</strong> Esta no es la Registraduría. Las respuestas son inventadas.</p>
+<h1>¿Dónde votar?</h1>
+<p>Si no aparece en el censo, acérquese a una oficina.</p>
+<form>
+  <label>Número de cédula <input type="text" id="numero" inputmode="numeric"></label>
+  <label class="captcha"><input type="checkbox" id="humano"> No soy un robot (de mentira)</label>
+  <button>Consultar</button>
+</form>
+<div id="respuesta" aria-live="polite"></div>
+<script>
+  // La última cifra decide: 0 no está, 8 vota en Turbaco, 9 en Bogotá, y las demás en Cartagena.
+  const LUGARES = {
+    8: ['BOLIVAR', 'TURBACO', 'ESCUELA INVENTADA DEL PARQUE', 'CALLE FALSA 8', '2'],
+    9: ['BOGOTA D.C.', 'BOGOTA. D.C.', 'COLEGIO INVENTADO DEL NORTE', 'CARRERA FALSA 9', '12'],
+  };
+  const EN_CARTAGENA = ['BOLIVAR', 'CARTAGENA', 'COLEGIO INVENTADO DE LA LOMA', 'CALLE FALSA 1', '4'];
+  const TITULOS = ['NUIP', 'DEPARTAMENTO', 'MUNICIPIO', 'PUESTO', 'DIRECCIÓN', 'MESA'];
+  const respuesta = document.querySelector('#respuesta');
+
+  const fila = (valores, celda) => {
+    const tr = document.createElement('tr');
+    for (const valor of valores) {
+      const td = document.createElement(celda);
+      td.textContent = valor;
+      tr.append(td);
+    }
+    return tr;
+  };
+
+  document.querySelector('form').addEventListener('submit', evento => {
+    evento.preventDefault();
+    const cedula = document.querySelector('#numero').value.replace(/\D/g, '');
+    if (!document.querySelector('#humano').checked) {
+      respuesta.textContent = 'Marque la casilla para continuar.';
+    } else if (cedula.endsWith('0')) {
+      respuesta.textContent = `El documento ${cedula} no se encuentra en el censo electoral.`;
+    } else {
+      const tabla = document.createElement('table');
+      tabla.append(fila(TITULOS, 'th'), fila([cedula, ...(LUGARES[cedula.at(-1)] ?? EN_CARTAGENA)], 'td'));
+      respuesta.replaceChildren(tabla);
+    }
+  });
+</script>
+</html>

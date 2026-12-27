@@ -3,7 +3,10 @@ package co.plataformaelectoral.aplicacion;
 import java.util.List;
 
 import co.plataformaelectoral.dominio.Apoyo;
+import co.plataformaelectoral.dominio.ConsultaCenso;
+import co.plataformaelectoral.dominio.Origen;
 import co.plataformaelectoral.dominio.Procedencia;
+import co.plataformaelectoral.dominio.Territorio;
 
 /**
  * Un apoyo junto con lo que resulta de compararlo con los demás. La situación no se guarda, se calcula al
@@ -12,15 +15,29 @@ import co.plataformaelectoral.dominio.Procedencia;
  * @param entregadoPor el nombre del líder o sublíder que lo entregó
  * @param yaEstabaEn   dónde la había entregado antes este mismo líder, o {@code null} si es la primera vez
  * @param otrosLideres quiénes más entregaron a esta persona, en orden de llegada
+ * @param censo        lo que respondió la Registraduría, o {@code null} si falta consultarla
+ * @param faltaLocalidad si vota en el municipio de una campaña de edil, pero no se sabe en qué localidad
+ * @param territorio   el de la campaña, o {@code null} si no se ha dicho
  */
 public record ApoyoConsultado(
-        Apoyo apoyo, String entregadoPor, Situacion situacion, Procedencia yaEstabaEn, List<String> otrosLideres) {
+        Apoyo apoyo, String entregadoPor, Situacion situacion, Procedencia yaEstabaEn, List<String> otrosLideres,
+        ConsultaCenso censo, boolean faltaLocalidad, Territorio territorio) {
 
     /** Qué pasó con este registro, en palabras. Siempre hay una explicación. */
     public String explicacion() {
         return switch (situacion) {
-            case SIN_VALIDAR -> "No se repite. Falta consultarla en la Registraduría.";
-            case REPETIDO_PRIMERO -> "Repetida: después también la entregó " + nombres() + ". Cuenta aquí.";
+            case VALIDADO -> "No se repite. " + dondeVota();
+            case SIN_VALIDAR -> faltaLocalidad
+                    ? "No se repite. " + dondeVota() + " Falta decir en qué localidad queda ese puesto."
+                    : "No se repite. Falta consultarla en la Registraduría.";
+            case REPETIDO_PRIMERO -> "Repetida: después también la entregó " + nombres() + ". Cuenta aquí."
+                    + (censo == null ? "" : " " + dondeVota());
+            case FUERA_DEL_CENSO -> "No cuenta: al consultarla el " + Lugar.dia(censo.consultadoEn())
+                    + ", la Registraduría no la encontró en el censo"
+                    + (censo.novedad() == null ? "." : " (\"" + censo.novedad() + "\").")
+                    + " El número está equivocado o esa persona no puede votar." + mirarLaHoja();
+            case FUERA_DEL_TERRITORIO -> "No cuenta: la campaña es " + territorio.enPalabras()
+                    + " y esta persona vota en otra parte. " + dondeVota() + mirarLaHoja();
             case REPETIDO_DESPUES -> "Repetida: también está en el listado de " + nombres()
                     + ". No cuenta aquí, porque otro líder la entregó primero.";
             case DUPLICADO_PROPIO -> "Duplicado: " + entregadoPor + " ya la había entregado el "
@@ -30,6 +47,32 @@ public record ApoyoConsultado(
                     + apoyo.defectoDeLaCedula() + ". Se puede corregir si el líder da el número correcto.";
             case DESCARTADO -> "No cuenta: se descartó"
                     + (apoyo.motivoDescarte() == null ? "." : " por este motivo: " + apoyo.motivoDescarte());
+        };
+    }
+
+    /** Si el puesto de la hoja y el oficial son el mismo. {@code null} mientras no se haya consultado. */
+    public ConsultaCenso.Contraste contraste() {
+        return censo == null ? null : censo.contrastar(apoyo.puestoReportado());
+    }
+
+    /** Un solo dígito mal leído es la cédula de otra persona: antes de descontársela al líder hay que descartarlo. */
+    private String mirarLaHoja() {
+        return apoyo.origen() == Origen.FOTO
+                ? " Como se leyó de una foto, compara antes el número con el de la hoja." : "";
+    }
+
+    private String dondeVota() {
+        String donde = "En el censo: vota en " + censo.puesto() + ", " + censo.municipio() + " (" + censo.departamento() + ")"
+                + (censo.mesa() == null ? "" : ", mesa " + censo.mesa())
+                + ". Consultada el " + Lugar.dia(censo.consultadoEn())
+                + (censo.esProvisional()
+                        ? "; es provisional, porque hasta el " + Lugar.dia(ConsultaCenso.CIERRE_DE_PUESTOS) + " se puede cambiar de puesto."
+                        : ".");
+        return donde + switch (contraste()) {
+            case COINCIDE -> " Es el mismo puesto que dice la hoja.";
+            case DISTINTO -> " Ojo: la hoja dice \"" + apoyo.puestoReportado() + "\". Mira si un dígito de la cédula "
+                    + "se leyó mal; si está bien, la persona cambió de puesto.";
+            case SIN_DATO -> "";
         };
     }
 

@@ -21,11 +21,12 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Lis
      * @param hojas          las hojas repetidas de estos líderes
      * @param entregadoAntes quiénes habían entregado antes a las personas repetidas, y cuántas
      * @param descartes      los motivos de descarte, y cuántos registros tiene cada uno
+     * @param dondeVotan     los municipios donde votan los que están fuera del territorio, y cuántos en cada uno
      * @param archivos       los que no se leyeron por ser idénticos a otro
      */
     static Explicacion de(
             Totales totales, List<HojaRepetida> hojas, Map<String, Long> entregadoAntes, Map<String, Long> descartes,
-            List<ArchivoRepetido> archivos) {
+            Map<String, Long> dondeVotan, List<ArchivoRepetido> archivos) {
         long enHojas = hojas.stream().mapToLong(HojaRepetida::registros).sum();
         List<Resta> restas = new ArrayList<>();
         agregar(restas, MotivoResta.HOJA_REPETIDA, enHojas,
@@ -41,6 +42,11 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Lis
                 "Todavía no cuentan: falta que una persona los revise.", List.of());
         agregar(restas, MotivoResta.CEDULA_MAL_ESCRITA, totales.malEscritos(),
                 "En la hoja está escrito un número que no puede ser una cédula. Cuentan si se corrigen.", List.of());
+        agregar(restas, MotivoResta.FUERA_DEL_CENSO, totales.fueraDelCenso(),
+                "La Registraduría no las encontró en el censo: el número está equivocado o esa persona no puede votar.",
+                List.of());
+        agregar(restas, MotivoResta.FUERA_DEL_TERRITORIO, totales.fueraDelTerritorio(),
+                "Están en el censo, pero votan donde el candidato no aspira.", conteos(dondeVotan));
         agregar(restas, MotivoResta.DESCARTADO, totales.descartados(),
                 "Se descartaron, cada uno con su motivo.", conteos(descartes));
         return new Explicacion(totales.entregados(), restas, totales.cuentan(),
@@ -92,6 +98,8 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Lis
             case OTRO_LIDER_LO_ENTREGO_ANTES -> "que otro líder entregó antes";
             case POR_REVISAR -> "por revisar";
             case CEDULA_MAL_ESCRITA -> "con la cédula mal escrita en la hoja";
+            case FUERA_DEL_CENSO -> "que la Registraduría no encontró en el censo";
+            case FUERA_DEL_TERRITORIO -> "que votan fuera del territorio de la campaña";
             case DESCARTADO -> "por descarte";
         };
     }

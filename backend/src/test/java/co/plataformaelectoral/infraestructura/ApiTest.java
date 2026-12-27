@@ -48,6 +48,9 @@ class ApiTest {
     @Autowired
     JdbcClient jdbc;
 
+    @Autowired
+    co.plataformaelectoral.aplicacion.puertos.Consultas consultas;
+
     private String campana;
     private String marta;
     private String julio;
@@ -457,6 +460,157 @@ class ApiTest {
 
     private Respuesta apoyo(String lider, String cedula, String origen) {
         return post("/apoyos", Map.of("liderId", lider, "cedula", cedula, "nombre", "Ana Prueba", "origen", origen));
+    }
+
+    @Test
+    void elVerdeEsParaQuienNoSeRepiteYEstaEnElCenso() {
+        territorio("ALCALDIA", "Cartagena de Indias", null);
+        apoyo(marta, CEDULA, "DIGITACION");
+        apoyo(marta, "1900000102", "DIGITACION");
+        apoyo(julio, "1900000102", "DIGITACION");
+        assertThat(get("/validacion/pendientes").<Object>leer("$[*].cedula").toString())
+                .isEqualTo("[\"1900000101\",\"1900000102\"]");
+
+        Respuesta sola = enCenso(CEDULA);
+        enCenso("1900000102");
+
+        assertThat(sola.<String>leer("$[0].situacion")).isEqualTo("VALIDADO");
+        assertThat(sola.<String>leer("$[0].advertencia"))
+                .startsWith("No se repite. En el censo: vota en COLEGIO DE PRUEBA, CARTAGENA (BOLIVAR), mesa 4. Consultada el ");
+        assertThat(sola.<String>leer("$[0].censo.puestoDeLaHoja")).isEqualTo("SIN_DATO");
+        assertThat(get("/validacion/pendientes").<java.util.List<?>>leer("$")).isEmpty();
+        // Pasado el cierre de puestos, lo consultado antes se vuelve a preguntar.
+        assertThat(consultas.pendientes(UUID.fromString(campana), 50, java.time.Instant.now().plusSeconds(60))).hasSize(2);
+        // Una repetida sigue amarilla y roja aunque esté en el censo.
+        assertThat(get("/apoyos").<Object>leer("$[*].situacion").toString())
+                .isEqualTo("[\"VALIDADO\",\"REPETIDO_PRIMERO\",\"REPETIDO_DESPUES\"]");
+        assertThat(get("/apoyos?situacion=VALIDADO").<java.util.List<?>>leer("$")).hasSize(1);
+        Map<String, Object> fila = fila(get("/resumen"), marta);
+        assertThat(JsonPath.<Integer>read(fila, "$.propio.validados.cantidad")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(fila, "$.propio.cuentan.cantidad")).isEqualTo(2);
+    }
+
+    @Test
+    void loQueLaRegistraduriaNoEncuentraDejaDeContarYSeExplica() {
+        territorio("ALCALDIA", "Cartagena de Indias", null);
+        apoyo(marta, CEDULA, "DIGITACION");
+
+        Respuesta fuera = post("/validacion", Map.of("cedula", CEDULA, "resultado", "FUERA_DEL_CENSO",
+                "novedad", "No se encuentra en el censo", "consultadoPor", "Gary"));
+
+        assertThat(fuera.<String>leer("$[0].situacion")).isEqualTo("FUERA_DEL_CENSO");
+        assertThat(fuera.<String>leer("$[0].advertencia")).contains("(\"No se encuentra en el censo\")");
+        assertThat(get("/explicacion").<String>leer("$.resumen")).isEqualTo(
+                "Se entregaron 1 y cuentan 0. No cuentan 1: 1 que la Registraduría no encontró en el censo.");
+
+        // Consultar otra vez reemplaza la respuesta.
+        assertThat(enCenso(CEDULA).<String>leer("$[0].situacion")).isEqualTo("VALIDADO");
+    }
+
+    @Test
+    void siElPuestoDeLaHojaEsOtroLoAdvierte() {
+        territorio("ALCALDIA", "Cartagena de Indias", null);
+        post("/apoyos", Map.of("liderId", marta, "cedula", CEDULA, "nombre", "Ana Prueba",
+                "puestoReportado", "Escuela Otro Barrio", "origen", "DIGITACION"));
+
+        Respuesta r = enCenso(CEDULA);
+
+        assertThat(r.<String>leer("$[0].censo.puestoDeLaHoja")).isEqualTo("DISTINTO");
+        assertThat(r.<String>leer("$[0].advertencia")).contains("Ojo: la hoja dice \"Escuela Otro Barrio\"");
+    }
+
+    @Test
+    void soloSeAnotanConsultasDePersonasDeLaCampana() {
+        territorio("ALCALDIA", "Cartagena de Indias", null);
+        apoyo(marta, CEDULA, "DIGITACION");
+        String otra = crearCampana("Campaña B");
+
+        assertThat(enCenso("1900000999").codigo()).isEqualTo(404);
+        // La otra campaña no ha dicho a qué cargo aspira: todavía no puede validar.
+        assertThat(pedir(HttpMethod.GET, "/api/campanas/" + otra + "/validacion/pendientes", null).codigo())
+                .isEqualTo(409);
+        assertThat(post("/validacion", Map.of("cedula", CEDULA, "resultado", "EN_CENSO", "consultadoPor", "Gary"))
+                .codigo()).isEqualTo(400);
+    }
+
+    @Test
+    void quienVotaFueraDelTerritorioSeDescuentaSegunElCargo() {
+        apoyo(marta, CEDULA, "DIGITACION");
+        apoyo(marta, "1900000102", "FOTO");
+        apoyo(marta, "1900000103", "DIGITACION");
+        String foto = get("/apoyos").leer("$[1].id");
+        post("/apoyos/" + foto + "/confirmacion", Map.of("cedula", "1900000102", "nombre", "Ana Prueba"));
+        territorio("ALCALDIA", "Cartagena", null);
+
+        enCenso(CEDULA);
+        Respuesta bogota = votaEn("1900000102", "BOGOTA D.C.", "BOGOTA. D.C.");
+        votaEn("1900000103", "BOLIVAR", "TURBACO");
+
+        assertThat(bogota.<String>leer("$[0].situacion")).isEqualTo("FUERA_DEL_TERRITORIO");
+        assertThat(bogota.<String>leer("$[0].advertencia"))
+                .startsWith("No cuenta: la campaña es a la alcaldía de Cartagena y esta persona vota en otra parte. ")
+                .endsWith("Como se leyó de una foto, compara antes el número con el de la hoja.");
+        Respuesta explicacion = get("/explicacion");
+        assertThat(explicacion.<String>leer("$.resumen")).isEqualTo(
+                "Se entregaron 3 y cuentan 1. No cuentan 2: 2 que votan fuera del territorio de la campaña.");
+        assertThat(explicacion.<Object>leer("$.restas[0].detalle").toString())
+                .isEqualTo("[\"BOGOTA. D.C. (BOGOTA D.C.): 1\",\"TURBACO (BOLIVAR): 1\"]");
+
+        // Para la gobernación, el de Turbaco sí sirve.
+        territorio("GOBERNACION", null, null);
+        assertThat(get("/apoyos").<Object>leer("$[*].situacion").toString())
+                .isEqualTo("[\"VALIDADO\",\"FUERA_DEL_TERRITORIO\",\"VALIDADO\"]");
+    }
+
+    @Test
+    void paraEdilHayQueSaberEnQueLocalidadQuedaElPuesto() {
+        apoyo(marta, CEDULA, "DIGITACION");
+        territorio("EDIL", "Cartagena", "De la Virgen y Turística");
+
+        Respuesta sinSaber = enCenso(CEDULA);
+        assertThat(sinSaber.<String>leer("$[0].situacion")).isEqualTo("SIN_VALIDAR");
+        assertThat(sinSaber.<String>leer("$[0].advertencia")).endsWith(" Falta decir en qué localidad queda ese puesto.");
+
+        ubicar("Localidad 2 DE LA VIRGEN Y TURISTICA");
+        assertThat(get("/apoyos").<String>leer("$[0].situacion")).isEqualTo("VALIDADO");
+        ubicar("Industrial y de la Bahía");
+        assertThat(get("/apoyos").<String>leer("$[0].situacion")).isEqualTo("FUERA_DEL_TERRITORIO");
+    }
+
+    @Test
+    void corregirUnaMalLeidaBorraLoConsultadoDeLaOtraPersona() {
+        territorio("ALCALDIA", "Cartagena", null);
+        String id = apoyo(marta, CEDULA, "DIGITACION").leer("$.id");
+        votaEn(CEDULA, "ANTIOQUIA", "MEDELLIN");
+
+        Respuesta corregido = post("/apoyos/" + id + "/correccion",
+                Map.of("cedula", "1900000107", "nombre", "Ana Prueba"));
+
+        assertThat(corregido.<String>leer("$.situacion")).isEqualTo("SIN_VALIDAR");
+        assertThat(jdbc.sql("select count(*) from consulta_censo where campana_id = cast(? as uuid)")
+                .param(campana).query(Integer.class).single()).isZero();
+        assertThat(get("/validacion/pendientes").<String>leer("$[0].cedula")).isEqualTo("1900000107");
+    }
+
+    private void territorio(String cargo, String municipio, String localidad) {
+        Map<String, String> datos = new java.util.HashMap<>(Map.of("cargo", cargo, "departamento", "Bolívar"));
+        datos.put("municipio", municipio);
+        datos.put("localidad", localidad);
+        assertThat(put("/territorio", datos).codigo()).isEqualTo(200);
+    }
+
+    private void ubicar(String localidad) {
+        assertThat(put("/validacion/puestos", Map.of(
+                "municipio", "CARTAGENA", "puesto", "COLEGIO DE PRUEBA", "localidad", localidad)).codigo()).isEqualTo(204);
+    }
+
+    private Respuesta enCenso(String cedula) {
+        return votaEn(cedula, "BOLIVAR", "CARTAGENA");
+    }
+
+    private Respuesta votaEn(String cedula, String departamento, String municipio) {
+        return post("/validacion", Map.of("cedula", cedula, "resultado", "EN_CENSO", "departamento", departamento,
+                "municipio", municipio, "puesto", "COLEGIO DE PRUEBA", "mesa", "4", "consultadoPor", "Gary"));
     }
 
     /** Una hoja inventada con personas de números seguidos, a partir de 1900000000 + desde. */

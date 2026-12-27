@@ -194,4 +194,4 @@ Borra **todos** los datos de desarrollo.
 - **No tiene inicio de sesión.** Cualquiera que llegue a la API puede ver todas las campañas, así que solo escucha en tu propio PC (`127.0.0.1`). No se publica hasta tener usuarios.
 - **No guarda quién hizo cada cambio**, por lo mismo. Sí guarda cuándo.
 - **El aislamiento entre campañas** hoy lo dan las consultas (siempre piden la campaña) y las llaves de la base (un apoyo no puede apuntar a un líder de otra campaña). La seguridad por filas de PostgreSQL se suma con el inicio de sesión, cuando la campaña salga del usuario y no de la dirección.
-- **No importa el CSV del extractor** ni guarda archivos: es del módulo de carga de documentos.
+- **No consulta la Registraduría por sí solo.** Lo hace una persona con el [validador](../validador/README.md); aquí se guarda la respuesta y se decide si cuenta.
