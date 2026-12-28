@@ -40,7 +40,10 @@ def validar(
                 continue
             registros = plataforma.anotar(campana, cedula, respuesta, quien)
             if any(r["censo"]["faltaLocalidad"] for r in registros):
-                registros = _ubicar(plataforma, campana, cedula, respuesta, quien, preguntar)
+                sugerida = registros[0]["censo"].get("localidadSugerida")
+                registros = _ubicar(
+                    plataforma, campana, cedula, respuesta, quien, preguntar, sugerida
+                )
             for registro in registros:
                 cuenta[registro["situacion"]] += 1
                 print(f"    {registro['entregadoPor']}: {registro['advertencia']}")
@@ -69,10 +72,16 @@ def _respuesta(pagina: Pagina, preguntar) -> Respuesta | None:
     return respuesta
 
 
-def _ubicar(plataforma, campana, cedula, respuesta, quien, preguntar) -> list[dict]:
+def _ubicar(
+    plataforma, campana, cedula, respuesta, quien, preguntar, sugerida: str | None
+) -> list[dict]:
     """Campaña de edil: la consulta no dice en qué localidad queda el puesto."""
     municipio, puesto = respuesta.datos["municipio"], respuesta.datos["puesto"]
+    if sugerida:
+        print(f"    Según la lista de puestos: {sugerida}. Escribe s si es esa.")
     localidad = preguntar(f"    ¿En qué localidad queda {puesto}? (Enter: decirlo después) ")
+    if sugerida and localidad.strip().lower() == "s":
+        localidad = sugerida
     if localidad.strip():
         plataforma.ubicar_puesto(campana, municipio, puesto, localidad)
     return plataforma.anotar(campana, cedula, respuesta, quien)

@@ -18,11 +18,12 @@ import co.plataformaelectoral.dominio.Territorio;
  * @param otrosLideres quiénes más entregaron a esta persona, en orden de llegada
  * @param censo        lo que respondió la Registraduría, o {@code null} si falta consultarla
  * @param faltaLocalidad si vota en el municipio de una campaña de edil, pero no se sabe en qué localidad
+ * @param localidadSugerida la que dice la lista de puestos para ese caso, por confirmar; {@code null} si no se sabe
  * @param territorio   el de la campaña, o {@code null} si no se ha dicho
  */
 public record ApoyoConsultado(
         Apoyo apoyo, String entregadoPor, Situacion situacion, Procedencia yaEstabaEn, List<String> otrosLideres,
-        ConsultaCenso censo, boolean faltaLocalidad, Territorio territorio,
+        ConsultaCenso censo, boolean faltaLocalidad, String localidadSugerida, Territorio territorio,
         CensoDefinitivo censoDefinitivo) {
 
     /** Qué pasó con este registro, en palabras. Siempre hay una explicación. */
@@ -31,6 +32,7 @@ public record ApoyoConsultado(
             case VALIDADO -> "No se repite. " + dondeVota();
             case SIN_VALIDAR -> faltaLocalidad
                     ? "No se repite. " + dondeVota() + " Falta decir en qué localidad queda ese puesto."
+                            + (localidadSugerida == null ? "" : " Según la lista de puestos, " + localidadSugerida + ": confírmalo.")
                     : "No se repite. Falta consultarla en la Registraduría.";
             case REPETIDO_PRIMERO -> "Repetida: después también la entregó " + nombres() + ". Cuenta aquí."
                     + (censo == null ? "" : " " + dondeVota());

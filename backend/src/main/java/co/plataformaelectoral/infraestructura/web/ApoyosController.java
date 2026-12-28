@@ -91,13 +91,16 @@ class ApoyosController {
             @Schema(description = "Si el puesto que dice la hoja es el oficial") ConsultaCenso.Contraste puestoDeLaHoja,
             @Schema(description = "En una campaña de edil: falta decir en qué localidad queda el puesto")
             boolean faltaLocalidad,
+            @Schema(description = "La que dice la lista de puestos, para que una persona la confirme")
+            String localidadSugerida,
             @Schema(description = "Se consultó antes del censo definitivo: hay que repetirla") boolean provisional) {
 
         static Censo de(ApoyoConsultado consultado) {
             ConsultaCenso c = consultado.censo();
             return c == null ? null : new Censo(
                     c.resultado(), c.departamento(), c.municipio(), c.puesto(), c.direccion(), c.mesa(), c.novedad(),
-                    c.consultadoPor(), c.consultadoEn(), consultado.contraste(), consultado.faltaLocalidad(), consultado.esProvisional());
+                    c.consultadoPor(), c.consultadoEn(), consultado.contraste(), consultado.faltaLocalidad(),
+                    consultado.localidadSugerida(), consultado.esProvisional());
         }
     }
 

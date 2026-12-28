@@ -14,7 +14,7 @@ from itertools import groupby
 from pathlib import Path
 
 from .campanas import campanas, cargo_de
-from .directorio import LEIDOS
+from .directorio import LEIDOS, nombre_y_codigo, sin_codigo
 from .informe import fecha_larga, n_registros, tabla
 from .proceso import leer_csv
 from .reglas import normalizar
@@ -31,7 +31,7 @@ def revisar(raiz: Path) -> str:
         rivales = list(grupo)
         if len(rivales) < 2:
             continue
-        lideres = _en_varias({c: _personas(raiz / c) for c in rivales})
+        lideres = _lideres_en_varias({c: _personas(raiz / c) for c in rivales})
         mismas = _en_varias({c: _cedulas(raiz / c) for c in rivales})
         personas += len(lideres)
         cedulas += len(mismas)
@@ -47,7 +47,10 @@ def revisar(raiz: Path) -> str:
                 for campana, d in apariciones.items()
             )
             partes.append("<h3>Líderes y sublíderes en más de una</h3>")
-            partes.append("<p>Se comparan por el nombre: confirma que sea la misma persona.</p>")
+            partes.append(
+                "<p>Se comparan por el código, si las dos carpetas lo tienen, o por el nombre: "
+                "confirma que sea la misma persona.</p>"
+            )
             partes.append(tabla(["Nombre", "Campaña", "Entregó"], filas, "detalle"))
         if mismas:
             filas = (
@@ -86,6 +89,31 @@ def _en_varias(por_campana: dict[str, dict[str, dict]]) -> dict[str, dict[str, d
     return {clave: d for clave, d in sorted(donde.items()) if len(d) > 1}
 
 
+def _lideres_en_varias(por_campana: dict[str, dict[str, dict]]) -> dict[str, dict[str, dict]]:
+    """Por nombre, salvo que los códigos digan que son distintos; y por código, aunque se escriban
+    distinto."""
+    por_nombre = {
+        nombre: apariciones
+        for nombre, apariciones in _en_varias(por_campana).items()
+        if not _son_distintos([d["codigos"] for d in apariciones.values()])
+    }
+    por_codigo = _en_varias(
+        {
+            campana: {codigo: d for d in personas.values() for codigo in d["codigos"]}
+            for campana, personas in por_campana.items()
+        }
+    )
+    return por_nombre | {
+        codigo: apariciones
+        for codigo, apariciones in por_codigo.items()
+        if len({normalizar(d["nombre"]) for d in apariciones.values()}) > 1
+    }
+
+
+def _son_distintos(codigos: list[set[str]]) -> bool:
+    return all(codigos) and len(set.union(*codigos)) == sum(map(len, codigos))
+
+
 def _personas(base: Path) -> dict[str, dict]:
     """Quién ha entregado, desde que llega el archivo y aunque falte leerlo.
 
@@ -97,14 +125,16 @@ def _personas(base: Path) -> dict[str, dict]:
         filas = [f for nombre in LEIDOS for f in leer_csv(entrega / nombre)]
         filas = [f for f in filas if f["cedula"] or f["nombre"]]
         cuantos = Counter({nombre: len(filas) for nombre in cadena})
-        en_la_carpeta = {normalizar(n) for n in cadena}
+        en_la_carpeta = {normalizar(sin_codigo(n)) for n in cadena}
         for f in filas:
             if f["sublider"] and normalizar(f["sublider"]) not in en_la_carpeta:
                 cuantos[f["sublider"]] += 1
         sin_leer = not (entrega / "cedulas.csv").exists() and (entrega / "trabajo").is_dir()
         for nombre, n in cuantos.items():
-            nueva = {"nombre": nombre, "registros": 0, "sin_leer": 0}
+            nombre, codigo = nombre_y_codigo(nombre)
+            nueva = {"nombre": nombre, "codigos": set(), "registros": 0, "sin_leer": 0}
             persona = personas.setdefault(normalizar(nombre), nueva)
+            persona["codigos"] |= {codigo} - {""}
             persona["registros"] += n
             persona["sin_leer"] += sin_leer
     return personas
@@ -122,7 +152,7 @@ def _cedulas(base: Path) -> dict[str, dict]:
     """Cada cédula que cuenta, con quién la entregó primero."""
     cedulas = {}
     for entrega in sorted(_entregas(base), key=lambda r: r.name):
-        cadena = [n.upper() for n in entrega.parent.relative_to(base).parts]
+        cadena = [sin_codigo(n).upper() for n in entrega.parent.relative_to(base).parts]
         for f in leer_csv(entrega / "cedulas.csv"):
             de_la_hoja = [f["sublider"]] if f["sublider"] not in ("", *cadena) else []
             quien = " / ".join(cadena + de_la_hoja)
