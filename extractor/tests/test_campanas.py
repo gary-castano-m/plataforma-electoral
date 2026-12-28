@@ -9,6 +9,7 @@ from extractor.campanas import buscar_campana, campanas, crear_campana, nombre_d
         ("Edil - Ana Ruiz", "Edil - Ana Ruiz"),
         ("consejo ana ruiz", "Concejo - ana ruiz"),
         ("GOBERNACION-Leo Paz", "Gobernación - Leo Paz"),
+        ("demostracion", "Demostración"),
         ("Marta Gómez", None),
         ("Edil", None),
         ("", None),

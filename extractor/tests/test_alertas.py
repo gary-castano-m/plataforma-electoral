@@ -66,3 +66,11 @@ def test_la_alerta_ve_todos_los_niveles_y_muestra_la_cadena(tmp_path):
     pagina = (tmp_path / "alertas.html").read_text("utf-8")
     assert "MARTA GÓMEZ / PEDRO RUIZ / SARA LEÓN / IVÁN TORO" in pagina
     assert "JULIO CASTRO / EVA MORA / SARA LEÓN" in pagina
+
+
+def test_la_demostracion_no_compite_con_nadie(tmp_path):
+    poner(tmp_path, "Demostración", "Marta Gómez", "Ana Ruiz;45000501")
+    poner(tmp_path, UNA, "Marta Gómez", "Ana Ruiz;45000501")
+    recibido = cerrar_todo(tmp_path)
+    assert len(recibido.entregas) == 2 and not recibido.sin_campana
+    assert revisar(tmp_path) == ""

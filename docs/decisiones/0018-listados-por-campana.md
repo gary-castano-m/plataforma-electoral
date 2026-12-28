@@ -16,11 +16,12 @@ Un mismo líder puede entregar un listado para un candidato a edil y otro para u
 - El mismo archivo en dos campañas se lee en las dos, pero se avisa, porque puede ser un error.
 - Un líder, un sublíder o una cédula en dos campañas para el mismo cargo da una alerta roja en `Listados/alertas.html`, solo para quien administra. Es la misma idea de la decisión 0017 de la plataforma. No descuenta registros ni aparece en los informes.
 - Cada campaña lleva su propio `entregas.csv`.
-- Al enviar a la plataforma, la campaña sale de la carpeta y no se escribe a mano.
+- Al enviar a la plataforma, la campaña sale de la carpeta y no se escribe a mano. En el primer envío se busca por su nombre; después, por su identificador, que queda en `campana.json`. El nombre cambia al editar la ficha del candidato y el identificador no.
+- `Demostración` es la única campaña sin cargo. Se usa para mostrar la plataforma y cambiar la ficha en vivo, y no participa en la alerta.
 
 ## Consecuencias
 
-- En la plataforma la campaña debe llamarse igual que la carpeta. El backend no cambia.
+- En la plataforma la campaña debe llamarse igual que la carpeta en el primer envío. El backend no cambia.
 - Un listado puesto en la carpeta de otra campaña no se detecta. El informe dice arriba para cuál es, y ahí se puede notar.
 - La carpeta no dice el territorio, así que la alerta sale con solo compartir el cargo. Dos ediles de localidades distintas también la activan, y el archivo lo advierte.
 - Los líderes se comparan por el nombre, sin contar tildes ni mayúsculas. Un nombre escrito distinto no se detecta, y dos personas pueden llamarse igual.
