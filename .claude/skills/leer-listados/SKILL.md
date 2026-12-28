@@ -22,7 +22,7 @@ Desde `extractor/`, con el entorno de Python activo:
 5. **Cierra la entrega.** `python -m extractor.entregas cerrar <Listados> <entrega>` crea `cedulas.csv` y `revision.csv` y actualiza el `acumulado.csv` de esa persona. Las que se leen bien pero tienen un largo imposible quedan en `mal_escritas.csv`, para la validación. Lo que ya había entregado queda en `repetidas.csv` y no se suma. También escribe `informe.html`, que explica qué pasó con cada registro. Cierra en orden de fecha, para que lo repetido quede en la entrega más nueva.
 6. **Informa solo totales** por campaña y líder, desde lo que presentó hasta lo que cuenta, con el motivo de cada resta: mal escritas en el listado, hojas, personas, listas, en revisión y por qué motivos, archivos, hojas y registros repetidos y los que quedaron sin líder.
 
-7. **Envía a la plataforma solo si lo piden.** Con el backend encendido, `python -m extractor.enviar <Listados> <entrega>`, en orden de fecha. La campaña sale de la carpeta y debe existir en la plataforma con el mismo nombre. Si dice que falta un líder o un sublíder, di cuántos faltan y dónde verlos en `informe.html`, y usa `--crear` solo cuando confirmen que están bien leídos.
+7. **Envía a la plataforma solo si lo piden.** Con el backend encendido, `python -m extractor.enviar <Listados> <entrega>`, en orden de fecha. La campaña sale de la carpeta y debe existir en la plataforma con el mismo nombre. Si dice que falta un líder o un sublíder, di cuántos faltan y dónde verlos en `informe.html`, y usa `--crear` solo cuando confirmen que están bien leídos. Si la plataforma dice que alguien se parece a otro, o que no encuentra un código (`L-0042`), pregúntale a Gary. No lo resuelvas usando solo el nombre.
 
 ## Las lecturas deben ser independientes
 

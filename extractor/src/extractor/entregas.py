@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import alertas
 from .campanas import buscar_campana, campanas, carpeta_de_campana, crear_campana
-from .directorio import parecidos
+from .directorio import parecidos, sin_codigo
 from .informe import escribir_informe
 from .lote import cruzar, preparar
 from .modelos import Registro
@@ -119,7 +119,7 @@ def recibir(raiz: Path, fecha: date | None = None, nuevos: Collection[str] = ())
             }
             _anotar(base / REGISTRO, fila)
         if hay_nuevos:
-            preparar(entrega / "originales", entrega / "trabajo", destino.name.upper())
+            preparar(entrega / "originales", entrega / "trabajo", sin_codigo(destino.name).upper())
             recibido.entregas.append(entrega)
         else:
             informar(raiz, entrega)
@@ -168,6 +168,7 @@ def _asignar(registro: Registro, cadena: tuple[str, ...]) -> None:
     Si la hoja trae arriba un nombre que no está en esa cadena, es alguien que trabaja con el
     último.
     """
+    cadena = tuple(map(sin_codigo, cadena))
     en_la_hoja = registro.sublider or registro.lider
     registro.lider = cadena[0].upper()
     if any(_misma_persona(en_la_hoja, nombre) for nombre in cadena):

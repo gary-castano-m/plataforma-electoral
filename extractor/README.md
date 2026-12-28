@@ -101,6 +101,8 @@ Listados/
 
 Antes de abrirle carpeta a alguien se busca entre los líderes y sublíderes que ya entregaron, incluidos los que solo aparecen escritos en las hojas. Si `Marta Gomes` se parece a `Marta Gómez`, no se archiva: el programa pregunta si es la misma persona ([decisión 0019](../docs/decisiones/0019-buscar-al-lider-antes-de-crearlo.md)). Si es la misma, se corrige el nombre de la carpeta en `Por leer`. Si es otra, se repite `recibir` con `--nuevo "Marta Gomes"`.
 
+Dos personas pueden llamarse igual. Para distinguirlas, la carpeta puede llevar al final el código que da la plataforma: `Marta Gómez L-0042`. Es opcional. Con el código, el programa ya no se guía por el nombre, y al enviar busca exactamente a esa persona.
+
 Un sublíder puede tener sus propios sublíderes, con los niveles que hagan falta: `Marta Gómez/Pedro Ruiz/Sara León/`. Los grupos no son carpetas: son opcionales y se asignan en la plataforma. Una carpeta con el nombre de un grupo se tomaría como un líder.
 
 Cada campaña se crea una vez, con el cargo (Edil, Concejo, Alcaldía, Asamblea o Gobernación) y el candidato:
@@ -142,6 +144,7 @@ python -m extractor.enviar "C:\ruta\Listados" "C:\ruta\Listados\Edil - Eva Gil\M
 - La campaña sale de la carpeta, y en la plataforma debe llamarse igual. Así un listado no termina en otra por escribir mal un nombre.
 - Sube cada archivo original y, amarrados a él, los registros que se leyeron ([decisión 0015](../docs/decisiones/0015-de-la-lectura-a-la-campana.md)).
 - Si el líder o un sublíder no existe, se detiene y dice cuál falta. Un nombre mal leído no debe volverse un líder nuevo sin que nadie lo note. Con `--crear` los crea.
+- Si alguien se parece a un líder que ya está, la plataforma pregunta y no lo crea. Si es la misma persona, se corrige la carpeta. Si es otra, se registra en la plataforma confirmando que lo es, y se repite el envío.
 - Se puede repetir: antes de subir pregunta qué hay, así que no duplica y sigue donde quedó si algo se cortó.
 - Las entregas de una persona se envían en orden de fecha.
 - Por ahora solo envía a `127.0.0.1`, porque la plataforma todavía no pide contraseña.

@@ -167,3 +167,18 @@ def test_crea_cada_nivel_debajo_del_anterior():
         {"nombre": "Pedro Ruiz", "liderPadreId": 1},
         {"nombre": "Sara León", "liderPadreId": 2},
     ]
+
+
+def test_el_codigo_de_la_carpeta_manda_y_si_no_aparece_se_detiene():
+    p = Plataforma()
+    p._json = lambda metodo, ruta, datos=None: [
+        {"id": 1, "codigo": "L-0042", "nombre": "MARTA GÓMEZ", "liderPadreId": None},
+        {"id": 2, "codigo": "L-0107", "nombre": "MARTA GÓMEZ", "liderPadreId": None},
+        {"id": 3, "codigo": "L-0110", "nombre": "PEDRO RUIZ", "liderPadreId": 1},
+    ]
+    assert p.lider("c", ("Marta Gómez L-0107",), crear=False) == (2, [])
+    assert p.lider("c", ("Marta Gómez L-0042", "Pedro Ruiz"), crear=False) == (3, [])
+    with pytest.raises(ErrorDeEnvio, match="nadie en la campaña tiene el código L-0999"):
+        p.lider("c", ("Marta Gómez L-0999",), crear=True)
+    with pytest.raises(ErrorDeEnvio, match="debajo de otra persona"):
+        p.lider("c", ("Marta Gómez L-0107", "Pedro Ruiz L-0110"), crear=True)

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .campanas import carpeta_de_campana
+from .directorio import nombre_y_codigo
 from .entregas import CARPETA_DE_ENTREGA
 from .proceso import leer_csv
 from .reglas import normalizar
@@ -70,7 +71,11 @@ class Plataforma:
         ruta = f"/api/campanas/{campana}/lideres"
         lideres = self._json("GET", ruta)
         padre, creados = None, []
-        for nombre in cadena:
+        for carpeta in cadena:
+            nombre, codigo = nombre_y_codigo(carpeta)
+            if codigo:
+                padre = _con_codigo(lideres, codigo, padre)
+                continue
             iguales = [
                 x
                 for x in lideres
@@ -179,6 +184,21 @@ def enviar(raiz: Path, entrega: Path, plataforma: Plataforma, crear: bool = Fals
                 f"{nombre}: es copia de una entrega que aún no se ha enviado. Envía también esa"
             )
     return enviado
+
+
+def _con_codigo(lideres: list[dict], codigo: str, padre: str | None) -> str:
+    """El código manda sobre el nombre. Si no cuadra, se pregunta: pudieron unirlo o separarlo."""
+    encontrado = next((x for x in lideres if x.get("codigo") == codigo), None)
+    if not encontrado:
+        raise ErrorDeEnvio(
+            f"nadie en la campaña tiene el código {codigo}. "
+            "Pudo cambiar al unir o separar líderes: revisa cuál es antes de enviar"
+        )
+    if encontrado["liderPadreId"] != padre:
+        raise ErrorDeEnvio(
+            f"en la plataforma, {codigo} está debajo de otra persona. Revisa la carpeta"
+        )
+    return encontrado["id"]
 
 
 def _buscar(
