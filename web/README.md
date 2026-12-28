@@ -25,6 +25,8 @@ Ahí mismo se arma la campaña. Lo que se agrega queda donde estás parado: en *
 
 **La ficha del candidato** se llena al crear la campaña y se cambia en **Toda la campaña**. Pregunta el cargo, el nombre, el lugar y el partido. El lugar depende del cargo: un edil pide hasta la localidad, y una gobernación solo el departamento. Hace falta para validar, porque solo cuenta quien vota donde el candidato aspira. Ejemplo: alguien que vota en Turbaco no le sirve a un candidato al concejo de Cartagena, pero sí a uno a la gobernación de Bolívar.
 
+**Al presentar** se puede cambiar la ficha sin salir de la presentación: el nombre, el color y los totales cambian enseguida. Los registros que ya se consultaron en la Registraduría se vuelven a comparar con el territorio nuevo. Los que no se han consultado siguen contando igual, porque todavía no se sabe dónde votan.
+
 **El color del partido** pinta la barra de arriba, los botones y los enlaces de esa campaña. No toca los colores de los registros ni las alertas. Si el partido no se sabe, todo queda neutro, y siempre se puede escoger otro color. El porqué está en la [decisión 0021](../docs/decisiones/0021-ficha-del-candidato-y-color-del-partido.md).
 
 En el listado, cada registro confirmado tiene **Corregir**, por si se leyó mal. En una campaña de edil también puede salir **Decir la localidad**: la Registraduría dice el puesto, pero no en qué localidad queda. Se dice una vez y sirve para todos los que votan en ese puesto.

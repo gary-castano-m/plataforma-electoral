@@ -99,7 +99,51 @@ Future<void> _llenar() async {
   await _apoyo(campana, luis, '190000?602', _nombre(602), 'FOTO', 1, 'foto de luis.jpg', 0);
   await _apoyo(campana, luis, '1900000603', '', 'FOTO', 1, 'foto de luis.jpg', 1);
 
+  // Unos ya se consultaron y otros no. Con las mismas personas, el total cambia según el cargo de la ficha.
+  for (final MapEntry(key: puesto, value: localidad) in _localidades.entries) {
+    await _enviar('PUT', '/$campana/validacion/puestos', {
+      'municipio': 'CARTAGENA',
+      'puesto': puesto,
+      'localidad': localidad,
+    });
+  }
+  for (final n in [..._rango(0, 160), ..._rango(700, 24), ..._rango(330, 18), ..._rango(400, 20)]) {
+    await _enviar('POST', '/$campana/validacion', {
+      'cedula': '${1900000000 + n}',
+      ..._respuesta(n),
+      'consultadoPor': 'Datos inventados',
+    });
+  }
+
   stdout.writeln('Listo. Ábrela en http://localhost:8100/#/campanas/$campana/resultados');
+}
+
+/// Los puestos inventados de Cartagena, uno por localidad.
+const _localidades = {
+  'COLEGIO DE PRUEBA DEL CENTRO': 'Histórica y del Caribe Norte',
+  'COLEGIO DE PRUEBA DE LA VIRGEN': 'De la Virgen y Turística',
+  'COLEGIO DE PRUEBA DE LA BAHIA': 'Industrial y de la Bahía',
+};
+
+/// Lo que habría respondido la Registraduría. De cada 10: 7 votan en Cartagena, 1 en Turbaco, 1 en Montería y 1 no
+/// está en el censo.
+Map<String, String> _respuesta(int n) {
+  Map<String, String> en(String departamento, String municipio, String puesto) => {
+    'resultado': 'EN_CENSO',
+    'departamento': departamento,
+    'municipio': municipio,
+    'puesto': puesto,
+    'mesa': '${n % 12 + 1}',
+  };
+  final puestos = _localidades.keys.toList();
+  return switch (n % 10) {
+    0 || 1 || 2 => en('BOLIVAR', 'CARTAGENA', puestos[0]),
+    3 || 4 => en('BOLIVAR', 'CARTAGENA', puestos[1]),
+    5 || 6 => en('BOLIVAR', 'CARTAGENA', puestos[2]),
+    7 => en('BOLIVAR', 'TURBACO', 'COLEGIO DE PRUEBA DE TURBACO'),
+    8 => en('CORDOBA', 'MONTERIA', 'COLEGIO DE PRUEBA DE MONTERIA'),
+    _ => {'resultado': 'FUERA_DEL_CENSO', 'novedad': 'No se encuentra en el censo (respuesta inventada)'},
+  };
 }
 
 List<int> _rango(int desde, int cuantos) => List.generate(cuantos, (i) => desde + i);
@@ -155,17 +199,21 @@ String _dia(int haceDias) => DateTime.now().subtract(Duration(days: haceDias)).t
 
 Future<Map<String, dynamic>> _crear(String ruta, Map<String, Object?> datos) => _pedir('POST', ruta, datos);
 
-Future<Map<String, dynamic>> _pedir(String metodo, String ruta, Map<String, Object?> datos) {
-  return _responder(
-    http.Request(metodo, Uri.parse('$_api$ruta'))
-      ..headers['Content-Type'] = 'application/json'
-      ..body = jsonEncode(datos),
-  );
-}
+Future<Map<String, dynamic>> _pedir(String metodo, String ruta, Map<String, Object?> datos) async =>
+    jsonDecode(await _enviar(metodo, ruta, datos)) as Map<String, dynamic>;
 
-Future<Map<String, dynamic>> _responder(http.Request pedido) async {
+Future<String> _enviar(String metodo, String ruta, Map<String, Object?> datos) => _texto(
+  http.Request(metodo, Uri.parse('$_api$ruta'))
+    ..headers['Content-Type'] = 'application/json'
+    ..body = jsonEncode(datos),
+);
+
+Future<Map<String, dynamic>> _responder(http.Request pedido) async =>
+    jsonDecode(await _texto(pedido)) as Map<String, dynamic>;
+
+Future<String> _texto(http.Request pedido) async {
   final respuesta = await http.Response.fromStream(await _cliente.send(pedido));
   final cuerpo = utf8.decode(respuesta.bodyBytes);
   if (respuesta.statusCode >= 400) throw HttpException('${pedido.method} ${pedido.url.path}: $cuerpo');
-  return jsonDecode(cuerpo) as Map<String, dynamic>;
+  return cuerpo;
 }

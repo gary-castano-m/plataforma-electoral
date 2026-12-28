@@ -15,6 +15,7 @@ class Acciones extends StatelessWidget {
     required this.estructura,
     required this.seleccion,
     required this.alCambiar,
+    this.soloFicha = false,
     super.key,
   });
 
@@ -24,12 +25,21 @@ class Acciones extends StatelessWidget {
   final Seleccion seleccion;
   final VoidCallback alCambiar;
 
+  /// Al presentar solo se puede cambiar la ficha, para mostrarle al candidato cómo queda con su cargo y su partido.
+  final bool soloFicha;
+
   String get campanaId => campana.id;
 
   @override
   Widget build(BuildContext context) {
     final lider = estructura.porId[seleccion.liderId];
     final grupo = estructura.grupo(seleccion.grupoId ?? '');
+    final ficha = _boton(
+      Icons.assignment_ind_outlined,
+      campana.candidato == null ? 'Completar la ficha del candidato' : 'Cambiar la ficha del candidato',
+      () => _cambiarFicha(context),
+    );
+    if (soloFicha) return Wrap(children: [ficha]);
     return Wrap(
       spacing: 12,
       runSpacing: 8,
@@ -39,12 +49,7 @@ class Acciones extends StatelessWidget {
         else
           _boton(Icons.person_add_alt, 'Agregar líder', () => _agregarLider(context, grupo: grupo)),
         if (seleccion.esCampana) _boton(Icons.group_add_outlined, 'Nuevo grupo', () => _agregarGrupo(context)),
-        if (seleccion.esCampana)
-          _boton(
-            Icons.assignment_ind_outlined,
-            campana.candidato == null ? 'Completar la ficha del candidato' : 'Cambiar la ficha del candidato',
-            () => _cambiarFicha(context),
-          ),
+        if (seleccion.esCampana) ficha,
         if (lider != null)
           _boton(
             Icons.badge_outlined,

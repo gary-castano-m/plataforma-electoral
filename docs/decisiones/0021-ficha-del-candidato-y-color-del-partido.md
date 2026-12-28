@@ -29,4 +29,5 @@ El color se midió en el logo de esa misma tabla. En los que tienen varios se es
 
 - Hay que revisar la lista antes de las inscripciones de 2027. Se actualiza con otra migración.
 - Si cambian el candidato o el cargo, cambia el nombre de la campaña, y su carpeta de listados debe llamarse igual ([decisión 0018](0018-listados-por-campana.md)). La ficha lo avisa.
-- El municipio y la localidad se siguen escribiendo a mano.
+- La ficha propone Bolívar y Cartagena, y se pueden cambiar. Los municipios de Bolívar y las localidades de Cartagena se sugieren al escribir. Los demás se escriben, y también una localidad nueva, porque faltan por confirmar las de 2027.
+- La ficha se puede cambiar durante la presentación, para mostrarle al candidato cómo queda con su cargo y su partido.

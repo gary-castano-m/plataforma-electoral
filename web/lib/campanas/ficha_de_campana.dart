@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../comun/dialogo_de_guardar.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import '../presentacion/presentacion.dart';
 import '../tema.dart';
+import 'lugares.dart';
 
 /// Lo que se le pregunta a un candidato para armar su campaña, o para cambiarla si se da [campana]. Devuelve la
 /// campaña guardada, o `null` si la persona cancela.
@@ -11,42 +13,6 @@ Future<Campana?> pedirFicha(BuildContext context, Api api, {Campana? campana}) =
   context: context,
   builder: (_) => _FichaDeCampana(api: api, campana: campana),
 );
-
-const _departamentos = [
-  'Amazonas',
-  'Antioquia',
-  'Arauca',
-  'Atlántico',
-  'Bogotá D.C.',
-  'Bolívar',
-  'Boyacá',
-  'Caldas',
-  'Caquetá',
-  'Casanare',
-  'Cauca',
-  'Cesar',
-  'Chocó',
-  'Córdoba',
-  'Cundinamarca',
-  'Guainía',
-  'Guaviare',
-  'Huila',
-  'La Guajira',
-  'Magdalena',
-  'Meta',
-  'Nariño',
-  'Norte de Santander',
-  'Putumayo',
-  'Quindío',
-  'Risaralda',
-  'San Andrés',
-  'Santander',
-  'Sucre',
-  'Tolima',
-  'Valle del Cauca',
-  'Vaupés',
-  'Vichada',
-];
 
 /// Para una coalición, para quien va por firmas o si el del partido no convence.
 const _otrosColores = {
@@ -75,9 +41,11 @@ class _FichaDeCampanaState extends State<_FichaDeCampana> {
   late final _antes = widget.campana;
   late Cargo? _cargo = _antes?.territorio?.cargo ?? Cargo.delNombre(_antes?.nombre ?? '');
   late final _candidato = TextEditingController(text: _antes?.candidato ?? _candidatoDelNombre(_antes?.nombre));
-  late String? _departamento = _antes?.territorio?.departamento;
+  late String? _departamento = _antes?.territorio?.departamento ?? 'Bolívar';
   late final _municipio = TextEditingController(text: _antes?.territorio?.municipio);
   late final _localidad = TextEditingController(text: _antes?.territorio?.localidad);
+  final _focoMunicipio = FocusNode();
+  final _focoLocalidad = FocusNode();
   late TipoAval? _tipoAval = _antes?.aval?.tipo;
   late Partido? _partido = _antes?.aval?.partido;
   late final _agrupacion = TextEditingController(text: _antes?.aval?.agrupacion);
@@ -98,7 +66,14 @@ class _FichaDeCampanaState extends State<_FichaDeCampana> {
     for (final campo in [_candidato, _municipio, _localidad, _agrupacion]) {
       campo.dispose();
     }
+    _focoMunicipio.dispose();
+    _focoLocalidad.dispose();
     super.dispose();
+  }
+
+  /// Casi todas las campañas son de Cartagena. Solo si está vacío: lo que ya se escribió no se toca.
+  void _proponerMunicipio() {
+    if (_departamento == 'Bolívar' && _municipio.text.trim().isEmpty) _municipio.text = 'Cartagena';
   }
 
   /// `null` mientras falte algo.
@@ -156,7 +131,10 @@ class _FichaDeCampanaState extends State<_FichaDeCampana> {
             initialSelection: _cargo,
             requestFocusOnTap: false,
             dropdownMenuEntries: [for (final c in Cargo.values) DropdownMenuEntry(value: c, label: c.nombre)],
-            onSelected: (elegido) => setState(() => _cargo = elegido),
+            onSelected: (elegido) => setState(() {
+              _cargo = elegido;
+              _proponerMunicipio();
+            }),
           ),
           _texto(_candidato, 'Nombre del candidato', guardar),
           DropdownMenu<String>(
@@ -166,13 +144,14 @@ class _FichaDeCampanaState extends State<_FichaDeCampana> {
             initialSelection: _departamento,
             requestFocusOnTap: false,
             dropdownMenuEntries: [
-              for (final d in {..._departamentos, ?_antes?.territorio?.departamento})
+              for (final d in {...departamentos, ?_antes?.territorio?.departamento})
                 DropdownMenuEntry(value: d, label: d),
             ],
             onSelected: (elegido) => setState(() => _departamento = elegido),
           ),
-          if (_cargo?.pideMunicipio ?? false) _texto(_municipio, 'Municipio', guardar),
-          if (_cargo == Cargo.edil) _texto(_localidad, 'Localidad', guardar),
+          if (_cargo?.pideMunicipio ?? false)
+            _lugar(_municipio, _focoMunicipio, 'Municipio', municipiosDe(_departamento)),
+          if (_cargo == Cargo.edil) _lugar(_localidad, _focoLocalidad, 'Localidad', localidadesDe(_municipio.text)),
           FutureBuilder(future: _partidos, builder: (context, foto) => _respaldo(foto)),
           if (_tipoAval == TipoAval.coalicion) _texto(_agrupacion, 'Nombre de la coalición', guardar),
           if (_tipoAval == TipoAval.firmas) _texto(_agrupacion, 'Nombre del grupo que recoge las firmas', guardar),
@@ -180,7 +159,8 @@ class _FichaDeCampanaState extends State<_FichaDeCampana> {
           if (_cargo != null && _candidato.text.trim().isNotEmpty)
             _Muestra(
               nombre: '${_cargo!.nombre} - ${_candidato.text.trim()}',
-              nombreAnterior: _antes?.nombre,
+              // El candidato no tiene por qué ver el aviso de las carpetas.
+              nombreAnterior: Presentacion.de(context).campanaId == null ? _antes?.nombre : null,
               color: ColorDeCampana.de(_color ?? _partido?.color),
             ),
         ],
@@ -195,6 +175,22 @@ class _FichaDeCampanaState extends State<_FichaDeCampana> {
     onEditingComplete: guardar,
     decoration: InputDecoration(labelText: nombre),
   );
+
+  /// Se escoge o se escribe: la lista no trae todos los lugares del país.
+  Widget _lugar(TextEditingController controlador, FocusNode foco, String nombre, List<String> opciones) =>
+      Autocomplete<String>(
+        key: ValueKey(controlador),
+        textEditingController: controlador,
+        focusNode: foco,
+        optionsBuilder: (escrito) => buscarLugar(opciones, escrito.text),
+        fieldViewBuilder: (_, controlador, foco, elegir) => TextField(
+          controller: controlador,
+          focusNode: foco,
+          textCapitalization: TextCapitalization.words,
+          onSubmitted: (_) => elegir(),
+          decoration: InputDecoration(labelText: nombre),
+        ),
+      );
 
   Widget _respaldo(AsyncSnapshot<List<Partido>> foto) {
     // El que ya tenía sigue ahí aunque haya perdido la personería y no salga en la lista.

@@ -53,6 +53,7 @@ class PantallaResultados extends StatelessWidget {
                   estructura: estructura,
                   seleccion: const Seleccion.campana(),
                   alCambiar: actualizar,
+                  soloFicha: Presentacion.de(context).campanaId != null,
                 )
               : null,
         );
@@ -185,6 +186,7 @@ class _DetalleState extends State<_Detalle> {
     }
     final angosto = MediaQuery.sizeOf(context).width < anchoDeDosPaneles;
     final lider = estructura.porId[seleccion.liderId];
+    final presentando = Presentacion.de(context).campanaId != null;
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: angosto ? 16 : 32, vertical: 24),
       child: Align(
@@ -211,7 +213,7 @@ class _DetalleState extends State<_Detalle> {
                 const SizedBox(height: 16),
                 _CambioDeVista(lider: lider, vista: seleccion.vista, alElegir: alElegir),
               ],
-              if (widget.campana.recibeCambios && Presentacion.de(context).campanaId == null) ...[
+              if (widget.campana.recibeCambios && (!presentando || seleccion.esCampana)) ...[
                 const SizedBox(height: 16),
                 Acciones(
                   api: api,
@@ -219,6 +221,7 @@ class _DetalleState extends State<_Detalle> {
                   estructura: estructura,
                   seleccion: seleccion,
                   alCambiar: widget.alCambiar,
+                  soloFicha: presentando,
                 ),
               ],
               const SizedBox(height: 20),
