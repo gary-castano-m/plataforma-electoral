@@ -58,7 +58,7 @@ class ApoyosPostgres implements Apoyos {
                    censo.municipio as censo_municipio, censo.puesto as censo_puesto,
                    censo.direccion as censo_direccion, censo.mesa as censo_mesa, censo.novedad as censo_novedad,
                    censo.consultado_por as censo_consultado_por, censo.consultado_en as censo_consultado_en,
-                   coalesce(censo.veredicto = 'FALTA_LOCALIDAD', false) as falta_localidad,
+                   coalesce(censo.veredicto = 'FALTA_LOCALIDAD', false) as falta_localidad, censo.localidad_sugerida,
                    campana.cargo, campana.departamento, campana.municipio, campana.localidad
             from (
             """;
@@ -430,6 +430,7 @@ class ApoyosPostgres implements Apoyos {
                 List.of((String[]) fila.getArray("otros_lideres").getArray()),
                 leerCenso(fila),
                 fila.getBoolean("falta_localidad"),
+                fila.getString("localidad_sugerida"),
                 CampanasPostgres.leerTerritorio(fila),
                 censoDefinitivo);
     }
