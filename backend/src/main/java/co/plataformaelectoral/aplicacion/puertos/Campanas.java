@@ -13,7 +13,8 @@ public interface Campanas {
 
     void actualizarEstado(Campana campana);
 
-    void actualizarTerritorio(Campana campana);
+    /** El nombre, el candidato, el territorio, el aval y el color. */
+    void actualizarFicha(Campana campana);
 
     Optional<Campana> buscar(UUID id);
 

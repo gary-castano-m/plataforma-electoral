@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import '../tema.dart';
 import 'estados.dart';
 
 /// Carga la campaña y su estructura, que es lo que necesitan todas sus pantallas.
@@ -49,7 +50,10 @@ class _DatosCampanaState extends State<DatosCampana> {
             accion: FilledButton(onPressed: () => context.go('/'), child: const Text('Ver las campañas')),
           );
         }
-        return widget.construir(campana, estructura, version, _actualizar);
+        return Theme(
+          data: temaClaro(ColorDeCampana.de(campana.color)),
+          child: widget.construir(campana, estructura, version, _actualizar),
+        );
       },
     ),
   );

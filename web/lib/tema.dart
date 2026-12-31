@@ -18,9 +18,43 @@ abstract final class Colores {
 /// Dígitos del mismo ancho, para que las cifras de una columna queden alineadas.
 const cifrasAlineadas = [FontFeature.tabularFigures()];
 
-ThemeData temaClaro() {
+/// El color de una campaña, por ejemplo el de su partido, puesto donde no confunda. Va en la barra de arriba, en los
+/// botones y en los enlaces; nunca en la situación de un registro ni en las alertas.
+class ColorDeCampana {
+  const ColorDeCampana(this.fondo);
+
+  /// `null` si la campaña no tiene, y entonces todo queda neutro.
+  static ColorDeCampana? de(String? hexadecimal) =>
+      hexadecimal == null ? null : ColorDeCampana(Color(0xFF000000 | int.parse(hexadecimal.substring(1), radix: 16)));
+
+  final Color fondo;
+
+  /// Blanco o negro, el que se lea bien encima. Uno de los dos siempre llega a [_contrasteMinimo].
+  Color get encima => contraste(fondo, Colores.papel) >= _contrasteMinimo ? Colores.papel : Colors.black;
+
+  /// El mismo color, oscurecido lo necesario para leerse como texto sobre las superficies claras. Un amarillo de
+  /// partido como letra sobre blanco no se vería.
+  Color get comoTexto {
+    var color = fondo;
+    while (contraste(color, Colores.fondo) < _contrasteMinimo) {
+      color = Color.lerp(color, Colors.black, .08)!;
+    }
+    return color;
+  }
+
+  /// El que piden las pautas de accesibilidad (WCAG AA) para un texto normal.
+  static const _contrasteMinimo = 4.5;
+
+  static double contraste(Color a, Color b) {
+    final (uno, otro) = (a.computeLuminance() + .05, b.computeLuminance() + .05);
+    return uno > otro ? uno / otro : otro / uno;
+  }
+}
+
+ThemeData temaClaro([ColorDeCampana? campana]) {
+  final acento = campana?.comoTexto ?? Colores.acento;
   final colores = ColorScheme.fromSeed(seedColor: Colores.acento).copyWith(
-    primary: Colores.acento,
+    primary: acento,
     onPrimary: Colores.papel,
     secondaryContainer: Colores.acentoSuave,
     onSecondaryContainer: Colores.acento,

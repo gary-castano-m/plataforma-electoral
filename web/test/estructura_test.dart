@@ -15,16 +15,6 @@ Future<void> _escribir(WidgetTester tester, String nombre, String accion) async 
 void main() {
   setUpAll(prepararIdioma);
 
-  testWidgets('crear una campaña lleva a ella', (tester) async {
-    final backend = BackendFalso();
-    await abrir(tester, backend, '/');
-    await tester.tap(find.text('Nueva campaña'));
-    await tester.pumpAndSettle();
-    await _escribir(tester, 'Campaña A', 'Crear');
-    expect(jsonDecode(backend.pedidos.firstWhere((p) => p.method == 'POST').body), {'nombre': 'Campaña A'});
-    expect(find.text('Toda la campaña'), findsWidgets);
-  });
-
   testWidgets('desde un líder se agrega un sublíder suyo', (tester) async {
     final backend = BackendFalso();
     await abrir(tester, backend, '/campanas/c1/resultados?lider=marta');

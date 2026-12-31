@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../alertas/panel_de_alertas.dart';
 import '../comun/estados.dart';
-import '../comun/pedir_nombre.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
+import 'ficha_de_campana.dart';
 
 /// La entrada: se elige con qué campaña trabajar. Todo lo demás pasa dentro de una sola.
 class PantallaCampanas extends StatefulWidget {
@@ -26,14 +26,17 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
   });
 
   Future<void> _crear() async {
-    final creada = await pedirNombre(
-      context,
-      titulo: 'Nueva campaña',
-      detalle: 'El cargo y el candidato, por ejemplo "Edil - Eva Gil". Así se distingue de las demás.',
-      accion: 'Crear',
-      guardar: widget.api.crearCampana,
-    );
+    final creada = await pedirFicha(context, widget.api);
     if (creada != null && mounted) context.go('/campanas/${creada.id}/resultados');
+  }
+
+  static Widget? _detalle(Campana campana) {
+    final partes = [
+      if (!campana.recibeCambios) 'Está ${campana.estado.name}',
+      ?campana.aval?.enPalabras,
+      ?campana.territorio?.enPalabras,
+    ];
+    return partes.isEmpty ? null : Text(partes.join(' · '));
   }
 
   @override
@@ -88,7 +91,7 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
                             if (i > 0) const Divider(),
                             ListTile(
                               title: Text(campana.nombre),
-                              subtitle: campana.recibeCambios ? null : Text('Está ${campana.estado.name}'),
+                              subtitle: _detalle(campana),
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () => context.go('/campanas/${campana.id}/resultados'),
                             ),

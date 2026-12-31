@@ -24,7 +24,7 @@ Marta trajo un listado hoy y vuelve en un mes. Ese día la recibe un asistente q
 
 ### Tres piezas
 
-Una **campaña** es de un candidato. Tiene **líderes**, que pueden tener **sublíderes**, y estos los suyos, sin límite de niveles. Cada uno trae **apoyos**: personas con nombre y cédula.
+Una **campaña** es de un candidato. Se crea con su ficha: nombre, cargo, territorio y quién lo avala, que se escoge de `GET /api/partidos`. Tiene **líderes**, que pueden tener **sublíderes**, y estos los suyos, sin límite de niveles. Cada uno trae **apoyos**: personas con nombre y cédula.
 
 ```
 Campaña A ── Marta (líder): 10 apoyos
