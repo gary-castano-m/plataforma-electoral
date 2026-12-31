@@ -229,7 +229,8 @@ class ReportePdf implements Imprenta {
     private static Paragraph subtotal(String deQue, Totales t, Calidad calidad) {
         Paragraph linea = new Paragraph(15);
         linea.add(new Chunk(deQue + ": " + cifra(t.entregados()) + ". ", letra(10, Font.BOLD, TINTA)));
-        linea.add(new Chunk((t.cuentan() == 1 ? "Cuenta " : "Cuentan ") + cifra(t.cuentan()) + ". ",
+        linea.add(new Chunk((t.sirven() == 1 ? "Sirve " : "Sirven ") + cifra(t.sirven())
+                        + (t.faltan() == 0 ? ". " : (t.faltan() == 1 ? " y falta " : " y faltan ") + cifra(t.faltan()) + " por comprobar. "),
                 letra(10, Font.NORMAL, TINTA)));
         linea.add(new Chunk("Aprovechamiento real: " + medidaEnTexto(t.aprovechamiento()) + (esParcial(t) ? ", por ahora" : "")
                 + ". ", letra(10, Font.BOLD, TINTA)));
@@ -392,7 +393,8 @@ class ReportePdf implements Imprenta {
             parte(tabla, color(resta.motivo()), nombre(resta.motivo()), resta.explicacion(),
                     cortar(resta.detalle(), MOTIVOS_EN_EL_RESUMEN), -resta.cantidad());
         }
-        total(tabla, "Cuentan", t.cuentan());
+        // Sin decirlo, este número no cuadra con los que sirven de arriba.
+        total(tabla, t.porComprobar() == 0 ? "Cuentan" : "Cuentan, con " + cifra(t.porComprobar()) + " por comprobar", t.cuentan());
         if (t.validados() > 0) {
             parte(tabla, VALIDADO, "Validados",
                     "No se repiten y la Registraduría confirma que votan en el territorio de la campaña.",
@@ -497,14 +499,14 @@ class ReportePdf implements Imprenta {
         return parrafo("Aprovechamiento real: de todo lo que entregó, cuántos le sirven a esta campaña. Calidad: cuántos están "
                 + "bien, voten donde voten. Quien trae gente de varias zonas puede tener calidad alta y aprovechamiento bajo: sus "
                 + "registros están bien, pero votan en otra parte."
-                + (faltan ? " Con *, faltan registros por comprobar y el número puede cambiar." : ""), 9, SUAVE, 8);
+                + (faltan ? " Faltan: los que no se sabe si sirven, por consultar o revisar. Con *, el número puede cambiar cuando se comprueben." : ""), 9, SUAVE, 8);
     }
 
     /** @param conDetalle los que van también cédula por cédula, o {@code null} si el reporte no trae cédulas */
     private static PdfPTable porLider(Reporte reporte, Set<UUID> conDetalle) {
-        PdfPTable tabla = tabla(7, 29, 11, 11, 11, 16, 11, 11);
-        for (String columna : List.of("Líder o sublíder", "Entregó", "No cuentan", "Cuentan", "Aprovecha-\nmiento real", "Calidad",
-                "Cuentan\ncon su\ngente")) {
+        PdfPTable tabla = tabla(8, 28, 9.5f, 9.5f, 9.5f, 9.5f, 14, 10, 10);
+        for (String columna : List.of("Líder o sublíder", "Entregó", "No sirven", "Faltan", "Sirven", "Aprovecha-\nmiento real", "Calidad",
+                "Sirven\ncon su\ngente")) {
             PdfPCell celda = celda(new Phrase(11, limpio(columna), letra(8.5f, Font.BOLD, SUAVE)));
             celda.setHorizontalAlignment(columna.startsWith("Líder") ? Element.ALIGN_LEFT : Element.ALIGN_RIGHT);
             celda.setVerticalAlignment(Element.ALIGN_BOTTOM);
@@ -519,7 +521,7 @@ class ReportePdf implements Imprenta {
             boolean abierto = conDetalle != null && !r.esGrupo() && conDetalle.contains(r.liderId());
             renglon(tabla, r.nivel(), r.nombre(), abierto ? r.liderId() : null,
                     r.esGrupo() ? "Grupo" : conDetalle != null && !abierto && t.entregados() > 0 ? "en resumen" : null, t, r.calidad(),
-                    r.esGrupo() || r.conSuGente() == null ? "" : cifra(r.conSuGente().cuentan()), r.esGrupo());
+                    r.esGrupo() || r.conSuGente() == null ? "" : cifra(r.conSuGente().sirven()), r.esGrupo());
         }
         renglon(tabla, 0, "Total", null, null, reporte.totales(), reporte.calidad(), "", true);
         return tabla;
@@ -542,13 +544,13 @@ class ReportePdf implements Imprenta {
         // Los niveles no tienen límite, pero la hoja sí: desde el sexto se quedan en el mismo margen.
         primera.setPaddingLeft(4 + 13f * Math.min(nivel, 6));
         List<PdfPCell> celdas = Stream.concat(Stream.of(primera),
-                Stream.of(cifra(t.entregados()), cifra(t.entregados() - t.cuentan()), cifra(t.cuentan()),
+                Stream.of(cifra(t.entregados()), cifra(t.entregados() - t.sirven() - t.faltan()), cifra(t.faltan()), cifra(t.sirven()),
                                 enCorto(t.aprovechamiento()) + (esParcial(t) ? "*" : ""),
                                 enCorto(calidad.porcentaje()) + (calidad.esEstimada() ? "*" : ""),
                                 conSuGente)
                         .map(texto -> aLaDerecha(texto, letra(10, estilo, TINTA)))).toList();
         // La columna que hay que mirar primero.
-        PdfPCell elReal = celdas.get(4);
+        PdfPCell elReal = celdas.get(5);
         elReal.setPhrase(new Phrase(13, elReal.getPhrase().getContent(), letra(12, Font.BOLD, TINTA)));
         elReal.setBackgroundColor(FONDO);
         for (PdfPCell celda : celdas) {
@@ -590,7 +592,7 @@ class ReportePdf implements Imprenta {
             tabla.setKeepTogether(true);
             PdfPCell nombre = celda(new Phrase(14, limpio(detalle.lider()), letra(11, Font.BOLD, TINTA)));
             PdfPCell cuenta = celda(new Phrase(13, "Entregó " + cifra(e.entregados()) + " y "
-                    + (e.cuentan() == 1 ? "cuenta " : "cuentan ") + cifra(e.cuentan()) + ".", letra(10, Font.NORMAL, TINTA)));
+                    + (e.entregados() - e.cuentan() == 1 ? "se le resta " : "se le restan ") + cifra(e.entregados() - e.cuentan()) + ".", letra(10, Font.NORMAL, TINTA)));
             for (PdfPCell celda : List.of(nombre, cuenta)) {
                 celda.setColspan(2);
                 tabla.addCell(celda);

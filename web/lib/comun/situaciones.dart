@@ -114,9 +114,6 @@ const situacionesQueNoCuentan = [
   Situacion.descartado,
 ];
 
-/// Las que salen de consultar a la Registraduría. Mientras no haya ninguna, su renglón en cero solo haría ruido.
-const situacionesDeLaConsulta = [Situacion.validado, Situacion.fueraDelCenso, Situacion.fueraDelTerritorio];
-
 class EtiquetaSituacion extends StatelessWidget {
   const EtiquetaSituacion(this.situacion, {super.key});
 

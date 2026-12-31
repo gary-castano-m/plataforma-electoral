@@ -17,11 +17,11 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 - **Individual** muestra solo lo que esa persona entregó. **Grupal** suma a todos los que tiene por debajo. Ejemplo: si Marta entregó 10, Sara 12 y Luis 5, y los dos están debajo de Marta, la vista individual de Marta dice 10 y la grupal 27.
 - **La cuenta completa**, de lo entregado a lo que cuenta. Si Juan entregó 225 y cuentan 195, ahí dice que los 30 que faltan venían en 2 hojas repetidas, cuáles son y de qué fecha. Ningún registro desaparece sin explicación.
 - **Los archivos que no se leyeron**, por ser idénticos a uno que ya estaba. Van aparte, debajo de la cuenta, porque lo que traían no está sumado en lo entregado.
-- **Lo que respondió la Registraduría.** Verde es lo validado: no se repite y vota en el territorio de la campaña. **Fuera del censo** y **Vota en otra parte** no cuentan. Estos tres renglones solo salen cuando ya se consultó alguna cédula.
+- **Lo que respondió la Registraduría.** Verde es lo validado: no se repite y vota en el territorio de la campaña. **Fuera del censo** y **Vota en otra parte** no cuentan. Un motivo que está en cero no sale.
 - **Un color a la vez.** Al tocar un renglón de la cuenta, o su tramo en la barra, el listado muestra solo esos registros. Se quita con **Ver todos**.
 - **El listado**, con el color y la explicación de cada registro, y de dónde salió: fecha, archivo, hoja y renglón, para buscarlo en el papel.
 
-El **aprovechamiento real** es el número grande del recuadro: de todo lo entregado, cuántos pueden votar por esta campaña. Rita entregó 40 y al concejo le sirven 10, porque casi toda su gente vota en los pueblos: 25 %. Debajo está, en cantidades, por qué no cuentan los otros 30. Si falta gente por consultar dice "por ahora" y hasta dónde puede subir ([decisión 0027](../docs/decisiones/0027-aprovechamiento-real.md)).
+El **aprovechamiento real** es el número grande del recuadro: de todo lo entregado, cuántos pueden votar por esta campaña. Rita entregó 40 y al concejo le sirven 10, porque casi toda su gente vota en los pueblos: 25 %. Debajo está, en cantidades, por qué no cuentan los otros 30. En la lista de líderes va con los números de donde sale: "37,5 %", "15 de 40" y "Faltan 20 por comprobar". Si falta gente por consultar dice "por ahora" y hasta dónde puede subir ([decisión 0027](../docs/decisiones/0027-aprovechamiento-real.md)).
 
 La **calidad** va más abajo y es otra pregunta: si los registros están bien, voten donde voten. La de Rita es 97,5 %, así que no es mala líder. Más abajo, **Dónde vota su gente** dice cuántos tiene en cada municipio, localidad y puesto, y al tocar un lugar el listado muestra solo esos.
 

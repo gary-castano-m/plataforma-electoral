@@ -7,7 +7,7 @@ import 'reevaluar.dart';
 import 'seleccion.dart';
 
 /// La lista de la izquierda: grupos, líderes y sublíderes, cada uno debajo de quien lo trae.
-/// A la derecha, cuántos registros le cuentan junto con su gente y, debajo, su aprovechamiento real.
+/// A la derecha, su aprovechamiento real junto con su gente y, debajo, los dos números de donde sale.
 class Arbol extends StatefulWidget {
   const Arbol({
     required this.estructura,
@@ -174,6 +174,11 @@ class _Renglon extends StatelessWidget {
                   children: [
                     Text(nombre, style: resaltado ? textos.titleSmall : textos.bodyMedium),
                     if (detalle != null) Text(detalle!, style: textos.bodySmall),
+                    if (totales.faltan > 0)
+                      Text(
+                        '${totales.faltan == 1 ? 'Falta' : 'Faltan'} ${cifra(totales.faltan)} por comprobar',
+                        style: textos.bodySmall,
+                      ),
                     if (porReevaluar) const EtiquetaPorReevaluar(),
                   ],
                 ),
@@ -182,16 +187,17 @@ class _Renglon extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    cifra(totales.cuentan),
-                    semanticsLabel: 'cuentan ${cifra(totales.cuentan)}',
-                    style: textos.titleSmall?.copyWith(fontFeatures: cifrasAlineadas),
-                  ),
                   if (totales.aprovechamiento case final parte?)
                     Text(
-                      totales.esParcial ? 'por ahora ${porcentaje(parte)}' : porcentaje(parte),
+                      porcentaje(parte),
                       semanticsLabel:
                           'aprovechamiento real${totales.esParcial ? ' por ahora' : ''} ${porcentaje(parte)}',
+                      style: textos.titleSmall?.copyWith(fontFeatures: cifrasAlineadas),
+                    ),
+                  if (totales.entregados > 0)
+                    Text(
+                      '${cifra(totales.sirven)} de ${cifra(totales.entregados)}',
+                      semanticsLabel: 'sirven ${cifra(totales.sirven)} de ${cifra(totales.entregados)} entregados',
                       style: textos.bodySmall?.copyWith(fontFeatures: cifrasAlineadas),
                     ),
                 ],
