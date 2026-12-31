@@ -2,10 +2,13 @@ package co.plataformaelectoral.aplicacion;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -23,6 +26,8 @@ import co.plataformaelectoral.dominio.Lider;
 import co.plataformaelectoral.dominio.Origen;
 import co.plataformaelectoral.dominio.Procedencia;
 import co.plataformaelectoral.dominio.ReglaIncumplida;
+import co.plataformaelectoral.dominio.UmbralCalidad;
+import co.plataformaelectoral.dominio.Usuario;
 
 @Service
 @Transactional
@@ -36,16 +41,18 @@ public class GestionApoyos {
     private final Apoyos apoyos;
     private final Documentos documentos;
     private final Consultas consultas;
+    private final UmbralCalidad umbral;
     private final Clock reloj;
 
     public GestionApoyos(GestionCampanas campanas, GestionLideres lideres, GestionGrupos grupos, Apoyos apoyos,
-            Documentos documentos, Consultas consultas, Clock reloj) {
+            Documentos documentos, Consultas consultas, UmbralCalidad umbral, Clock reloj) {
         this.campanas = campanas;
         this.lideres = lideres;
         this.grupos = grupos;
         this.apoyos = apoyos;
         this.documentos = documentos;
         this.consultas = consultas;
+        this.umbral = umbral;
         this.reloj = reloj;
     }
 
@@ -62,22 +69,22 @@ public class GestionApoyos {
         return LocalDate.ofInstant(reloj.instant(), Procedencia.COLOMBIA);
     }
 
-    public ApoyoConsultado confirmar(UUID campanaId, UUID id, DatosApoyo correctos) {
-        return revisar(campanaId, id, apoyo -> apoyo.confirmar(correctos, reloj.instant()));
+    public ApoyoConsultado confirmar(UUID campanaId, UUID id, DatosApoyo correctos, Usuario quien) {
+        return revisarElPapel(campanaId, id, apoyo -> apoyo.confirmar(correctos, reloj.instant()), quien);
     }
 
-    public ApoyoConsultado corregir(UUID campanaId, UUID id, DatosApoyo correctos) {
-        ApoyoConsultado corregido = revisar(campanaId, id, apoyo -> apoyo.corregir(correctos, reloj.instant()));
-        consultas.borrarSinApoyo(campanaId);
-        return corregido;
+    public ApoyoConsultado corregir(UUID campanaId, UUID id, DatosApoyo correctos, Usuario quien) {
+        return revisarElPapel(campanaId, id, apoyo -> apoyo.corregir(correctos, reloj.instant()), quien);
     }
 
+    /** Vale solo en esta campaña: el motivo puede ser de este candidato, y un descarte no se puede deshacer. */
     public ApoyoConsultado descartar(UUID campanaId, UUID id, String motivo) {
-        return revisar(campanaId, id, apoyo -> apoyo.descartar(motivo, reloj.instant()));
+        revisar(campanaId, id, apoyo -> apoyo.descartar(motivo, reloj.instant()));
+        return apoyos.consultar(campanaId, id);
     }
 
-    public ApoyoConsultado marcarMalEscrita(UUID campanaId, UUID id, String comoEstaEscrita) {
-        return revisar(campanaId, id, apoyo -> apoyo.marcarMalEscrita(comoEstaEscrita, reloj.instant()));
+    public ApoyoConsultado marcarMalEscrita(UUID campanaId, UUID id, String comoEstaEscrita, Usuario quien) {
+        return revisarElPapel(campanaId, id, apoyo -> apoyo.marcarMalEscrita(comoEstaEscrita, reloj.instant()), quien);
     }
 
     @Transactional(readOnly = true)
@@ -126,15 +133,7 @@ public class GestionApoyos {
      */
     @Transactional(readOnly = true)
     public Explicacion explicar(UUID campanaId, UUID liderId, boolean conSublideres, UUID grupoId) {
-        exigirQueExistan(campanaId, liderId, grupoId);
-        List<Lider> todos = lideres.listar(campanaId);
-        Map<UUID, Lider> porId = porId(todos);
-        Set<UUID> quienes = todos.stream()
-                .filter(lider -> liderId == null || lider.id().equals(liderId)
-                        || conSublideres && estaBajo(lider, liderId, porId))
-                .filter(lider -> grupoId == null || grupoId.equals(cabeza(lider, porId).grupoId()))
-                .map(Lider::id)
-                .collect(Collectors.toSet());
+        Set<UUID> quienes = quienes(campanaId, liderId, conSublideres, grupoId);
         if (quienes.isEmpty()) {
             return Explicacion.de(SIN_REGISTROS, List.of(), Map.of(), Map.of(), Map.of(), List.of());
         }
@@ -148,6 +147,51 @@ public class GestionApoyos {
                 totales.descartados() == 0 ? Map.of() : apoyos.motivosDeDescarte(campanaId, quienes),
                 totales.fueraDelTerritorio() == 0 ? Map.of() : apoyos.dondeVotanLosDeAfuera(campanaId, quienes),
                 documentos.repetidos(campanaId, quienes));
+    }
+
+    /** Qué tan correcto es lo que se entregó, y dónde vota esa gente. Los filtros son los mismos de {@link #explicar}. */
+    @Transactional(readOnly = true)
+    public Medicion medir(UUID campanaId, UUID liderId, boolean conSublideres, UUID grupoId) {
+        Set<UUID> quienes = quienes(campanaId, liderId, conSublideres, grupoId);
+        if (quienes.isEmpty()) {
+            return new Medicion(Calidad.NADA, List.of(), List.of());
+        }
+        Map<LocalDate, Calidad> porDia = new TreeMap<>();
+        apoyos.calidadPorLider(campanaId).forEach((lider, entregas) -> {
+            if (quienes.contains(lider)) {
+                entregas.forEach(e -> porDia.merge(e.entregadoEl(), e.calidad(), Calidad::mas));
+            }
+        });
+        List<CalidadDeEntrega> entregas = porDia.entrySet().stream()
+                .map(e -> new CalidadDeEntrega(e.getKey(), e.getValue())).toList();
+        return new Medicion(sumar(entregas), entregas, apoyos.dondeVotan(campanaId, quienes));
+    }
+
+    /** Los que tienen muchas fallas en lo que entregaron ellos mismos, el de menor calidad primero. */
+    @Transactional(readOnly = true)
+    public List<PorReevaluar> porReevaluar(UUID campanaId) {
+        Map<UUID, Lider> porId = porId(lideres.listar(campanaId));
+        return apoyos.calidadPorLider(campanaId).entrySet().stream()
+                .filter(e -> sumar(e.getValue()).porReevaluar(umbral))
+                .map(e -> PorReevaluar.de(porId.get(e.getKey()), sumar(e.getValue()), e.getValue(), umbral))
+                .sorted(Comparator.comparingDouble(PorReevaluar::calidad).thenComparing(PorReevaluar::nombre))
+                .toList();
+    }
+
+    private static Calidad sumar(Collection<CalidadDeEntrega> entregas) {
+        return entregas.stream().map(CalidadDeEntrega::calidad).reduce(Calidad.NADA, Calidad::mas);
+    }
+
+    private Set<UUID> quienes(UUID campanaId, UUID liderId, boolean conSublideres, UUID grupoId) {
+        exigirQueExistan(campanaId, liderId, grupoId);
+        List<Lider> todos = lideres.listar(campanaId);
+        Map<UUID, Lider> porId = porId(todos);
+        return todos.stream()
+                .filter(lider -> liderId == null || lider.id().equals(liderId)
+                        || conSublideres && estaBajo(lider, liderId, porId))
+                .filter(lider -> grupoId == null || grupoId.equals(cabeza(lider, porId).grupoId()))
+                .map(Lider::id)
+                .collect(Collectors.toSet());
     }
 
     private void exigirQueExistan(UUID campanaId, UUID liderId, UUID grupoId) {
@@ -194,11 +238,28 @@ public class GestionApoyos {
         return sumas;
     }
 
-    private ApoyoConsultado revisar(UUID campanaId, UUID id, UnaryOperator<Apoyo> decision) {
+    /**
+     * Lo que dice la hoja no depende del candidato: si el listado también se asignó a otra campaña, allá queda igual. Solo
+     * donde esta persona también trabaja, y si allá nadie lo había cambiado.
+     */
+    private ApoyoConsultado revisarElPapel(UUID campanaId, UUID id, UnaryOperator<Apoyo> decision, Usuario quien) {
+        Apoyo antes = revisar(campanaId, id, decision);
+        consultas.borrarSinApoyo(campanaId);
+        for (Apoyo otro : apoyos.delMismoRenglon(antes)) {
+            if (quien.alcanza(otro.campanaId()) && campanas.estaActiva(otro.campanaId()) && otro.diceLoMismoQue(antes)) {
+                apoyos.guardarRevision(decision.apply(otro), otro.estado());
+                consultas.borrarSinApoyo(otro.campanaId());
+            }
+        }
+        return apoyos.consultar(campanaId, id);
+    }
+
+    /** Devuelve cómo estaba. */
+    private Apoyo revisar(UUID campanaId, UUID id, UnaryOperator<Apoyo> decision) {
         campanas.exigirActiva(campanaId);
         Apoyo apoyo = apoyos.buscar(campanaId, id)
                 .orElseThrow(() -> ReglaIncumplida.noEncontrado("No existe ese apoyo en esta campaña."));
         apoyos.guardarRevision(decision.apply(apoyo), apoyo.estado());
-        return apoyos.consultar(campanaId, id);
+        return apoyo;
     }
 }

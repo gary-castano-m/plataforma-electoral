@@ -6,8 +6,10 @@ import '../comun/formatos.dart';
 import '../comun/pedir_motivo.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import '../presentacion/presentacion.dart';
 import '../sesion/sesion.dart';
 import '../tema.dart';
+import 'dialogo_asignar.dart';
 
 /// Los que ya llegaron, agrupados por entrega: lo que un líder trajo un mismo día.
 class DocumentosRecibidos extends StatefulWidget {
@@ -69,6 +71,20 @@ class _DocumentosRecibidosState extends State<DocumentosRecibidos> {
     try {
       await widget.api.retirarDocumento(widget.campana.id, documento.id, motivo: motivo);
       if (mounted) _irA(_pagina);
+    } on ErrorDeApi catch (error) {
+      mensajes.showSnackBar(SnackBar(content: Text(error.mensaje)));
+    }
+  }
+
+  Future<void> _asignar(Documento documento) async {
+    final mensajes = ScaffoldMessenger.of(context);
+    try {
+      final opciones = await widget.api.campanasParaAsignar(widget.campana.id, documento.id);
+      if (!mounted) return;
+      final destino = await asignarAOtraCampana(context, widget.api, widget.campana.id, documento, opciones);
+      if (destino != null) {
+        mensajes.showSnackBar(SnackBar(content: Text('${documento.nombre} quedó también en $destino.')));
+      }
     } on ErrorDeApi catch (error) {
       mensajes.showSnackBar(SnackBar(content: Text(error.mensaje)));
     }
@@ -169,12 +185,19 @@ class _DocumentosRecibidosState extends State<DocumentosRecibidos> {
           ),
           if (documento.estado != EstadoDocumento.retirado &&
               widget.campana.recibeCambios &&
-              Sesion.de(context).puede(Permiso.procesar))
+              Sesion.de(context).puede(Permiso.procesar)) ...[
+            if (Presentacion.de(context).campanaId == null)
+              IconButton(
+                tooltip: 'Asignar ${documento.nombre} a otra campaña',
+                onPressed: () => _asignar(documento),
+                icon: const Icon(Icons.call_split, size: 20),
+              ),
             IconButton(
               tooltip: 'Retirar ${documento.nombre}',
               onPressed: () => _retirar(documento),
               icon: const Icon(Icons.delete_outline, size: 20),
             ),
+          ],
         ],
       ),
     );

@@ -48,6 +48,7 @@ class PermisosTest {
     private static final List<String> LO_DEL_CANDIDATO = List.of(
             "GET /api/campanas",
             "GET /api/campanas/{campanaId}/apoyos",
+            "GET /api/campanas/{campanaId}/calidad",
             "GET /api/campanas/{campanaId}/explicacion",
             "GET /api/campanas/{campanaId}/grupos",
             "GET /api/campanas/{campanaId}/grupos/resumen",
@@ -242,6 +243,58 @@ class PermisosTest {
         assertThat(libro.<List<String>>leer("$[*].accion")).containsExactly(
                 "Subió un documento", "Inscribió a un líder o sublíder", "Cambió su contraseña", "Entró");
         assertThat(libro.<String>leer("$[0].campana")).isEqualTo("Campaña de Eva");
+    }
+
+    @Test
+    void asignarUnListadoAOtraCampanaNoLaRevelaAQuienNoLaTiene() {
+        territorio(deEva, "EDIL");
+        territorio(deLuis, "GOBERNACION");
+        MockHttpSession asistenteDeEva = entraUno("ASISTENTE_DE_CLIENTE", deEva);
+        String marta = pedir(gary, "POST", "/api/campanas/" + deEva + "/lideres", Map.of("nombre", "Marta Prueba")).leer("$.id");
+        String documentos = "/api/campanas/" + deEva + "/documentos/";
+        String documento = subir(asistenteDeEva, deEva, marta, "x").leer("$.id");
+        Map<String, Object> si = Map.of("autorizado", true);
+
+        // Quien solo trabaja en una ni ve la otra ni puede nombrarla; y el del candidato no asigna.
+        MockHttpSession soloEva = entraUno("ASISTENTE", deEva);
+        assertThat(pedir(soloEva, "GET", documentos + documento + "/campanas", null).<List<Object>>leer("$")).isEmpty();
+        assertThat(pedir(soloEva, "POST", documentos + documento + "/campanas/" + deLuis, si).codigo).isEqualTo(404);
+        assertThat(pedir(asistenteDeEva, "POST", documentos + documento + "/campanas/" + deLuis, si).codigo).isEqualTo(403);
+
+        MockHttpSession lasDos = primeraEntrada(crear("ASISTENTE", deEva, deLuis));
+        assertThat(pedir(lasDos, "POST", documentos + documento + "/campanas/" + deLuis, Map.of()).codigo).isEqualTo(400);
+        assertThat(pedir(lasDos, "POST", documentos + documento + "/campanas/" + deLuis, si).codigo).isEqualTo(204);
+        assertThat(pedir(lasDos, "GET", documentos + documento + "/campanas", null).<List<String>>leer("$[*].estado"))
+                .containsExactly("ASIGNADO");
+
+        // El asistente de Luis ve un listado más, sin el nombre del asistente de Eva.
+        String alla = "/api/campanas/" + deLuis;
+        Respuesta loDeLuis = pedir(entraUno("ASISTENTE_DE_CLIENTE", deLuis), "GET", alla + "/documentos", null);
+        assertThat(loDeLuis.<List<String>>leer("$[*].entregadoPor")).containsExactly("Marta Prueba");
+        assertThat(loDeLuis.cuerpo).doesNotContain("Persona de Prueba", "Eva", deEva, documento);
+
+        // Lee alguien que solo tiene la de Eva: los registros pasan a la de Luis, pero su revisión no.
+        Map<String, Object> dudoso = Map.of("resultado", "DUDOSO", "cedula", "1900000701", "nombre", "Ana Prueba");
+        assertThat(pedir(soloEva, "POST", documentos + documento + "/lectura", Map.of("renglones", List.of(dudoso, dudoso)))
+                .codigo).isEqualTo(201);
+        assertThat(estados(alla)).containsExactly("POR_REVISAR", "POR_REVISAR");
+        List<String> registros = pedir(gary, "GET", "/api/campanas/" + deEva + "/apoyos", null).leer("$[*].id");
+        Map<String, Object> correcto = Map.of("cedula", "1900000702", "nombre", "Ana Prueba");
+        String confirmar = "/api/campanas/" + deEva + "/apoyos/%s/confirmacion";
+        assertThat(pedir(soloEva, "POST", confirmar.formatted(registros.get(0)), correcto).codigo).isEqualTo(200);
+        assertThat(estados(alla)).containsExactly("POR_REVISAR", "POR_REVISAR");
+        // Con las dos asignadas, se revisa una sola vez.
+        assertThat(pedir(lasDos, "POST", confirmar.formatted(registros.get(1)), correcto).codigo).isEqualTo(200);
+        assertThat(estados(alla)).containsExactly("POR_REVISAR", "CONFIRMADO");
+    }
+
+    private List<String> estados(String campana) {
+        return pedir(gary, "GET", campana + "/apoyos", null).leer("$[*].estado");
+    }
+
+    private void territorio(String campana, String cargo) {
+        assertThat(pedir(gary, "PUT", "/api/campanas/" + campana + "/territorio", Map.of("cargo", cargo,
+                "departamento", "Bolívar", "municipio", "Cartagena", "localidad", "De la Virgen")).codigo).isEqualTo(200);
     }
 
     @Test

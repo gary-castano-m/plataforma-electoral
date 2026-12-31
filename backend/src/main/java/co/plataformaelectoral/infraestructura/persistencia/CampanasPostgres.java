@@ -97,6 +97,17 @@ class CampanasPostgres implements Campanas {
         return jdbc.sql(CONSULTA + "order by campana.creada_en, campana.id").query(this::leer).list();
     }
 
+    @Override
+    public boolean compiten(UUID unaId, UUID otraId) {
+        // La misma comparación de la vista alerta_entre_rivales.
+        return jdbc.sql("""
+                select count(distinct concat_ws('|', cargo, clave_lugar(departamento), clave_lugar(municipio),
+                                                clave_lugar(localidad))) = 1 and count(*) = 2
+                from campana where id in (:una, :otra) and cargo is not null
+                """)
+                .param("una", unaId).param("otra", otraId).query(Boolean.class).single();
+    }
+
     private Campana leer(ResultSet fila, int numero) throws SQLException {
         return new Campana(
                 fila.getObject("id", UUID.class),

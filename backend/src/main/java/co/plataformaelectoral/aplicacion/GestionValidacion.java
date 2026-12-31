@@ -55,6 +55,7 @@ public class GestionValidacion {
             throw ReglaIncumplida.noEncontrado("Esa cédula no está entre las confirmadas de esta campaña.");
         }
         consultas.guardar(consulta);
+        consultas.compartir(consulta);
         return apoyos.consultarConfirmados(campanaId, consulta.cedula());
     }
 

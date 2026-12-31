@@ -40,6 +40,15 @@ public record Lider(
                 Textos.opcional(apodo), liderPadreId, grupoId, creadoEn);
     }
 
+    /**
+     * La misma persona en otra campaña, con el mismo código.
+     *
+     * @param padreId el lugar de su líder en esa campaña, o {@code null}. El grupo no va: es de cada campaña
+     */
+    public Lider para(UUID otraCampanaId, UUID padreId, CodigoLider propio, Instant ahora) {
+        return new Lider(UUID.randomUUID(), otraCampanaId, codigo, propio, nombre, cedula, celular, apodo, padreId, null, ahora);
+    }
+
     /** Es la persona que ya tiene ese código. */
     public Lider conCodigo(CodigoLider otro) {
         return new Lider(id, campanaId, otro, codigoPropio, nombre, cedula, celular, apodo, liderPadreId, grupoId, creadoEn);

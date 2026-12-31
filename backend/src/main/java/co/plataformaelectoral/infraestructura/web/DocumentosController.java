@@ -23,9 +23,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import co.plataformaelectoral.aplicacion.CampanaParaAsignar;
 import co.plataformaelectoral.aplicacion.DocumentoConsultado;
 import co.plataformaelectoral.aplicacion.GestionDocumentos;
 import co.plataformaelectoral.aplicacion.GestionLecturas;
+import co.plataformaelectoral.aplicacion.GestionReparto;
 import co.plataformaelectoral.aplicacion.LecturaRegistrada;
 import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.Documento;
@@ -87,15 +89,23 @@ class DocumentosController {
             List<String> sublideresCreados) {
     }
 
+    record Asignacion(
+            @Schema(description = "La autorización de estas personas también cubre a ese candidato") Boolean autorizado,
+            @Schema(description = "true: los líderes que se parecen a uno de la otra campaña son otras personas")
+            Boolean esOtraPersona) {
+    }
+
     record Retiro(@Schema(example = "Era de otro líder") String motivo) {
     }
 
     private final GestionDocumentos documentos;
     private final GestionLecturas lecturas;
+    private final GestionReparto reparto;
 
-    DocumentosController(GestionDocumentos documentos, GestionLecturas lecturas) {
+    DocumentosController(GestionDocumentos documentos, GestionLecturas lecturas, GestionReparto reparto) {
         this.documentos = documentos;
         this.lecturas = lecturas;
+        this.reparto = reparto;
     }
 
     /** El archivo viaja solo, como bytes, y no en un formulario. */
@@ -165,6 +175,25 @@ class DocumentosController {
         return new LecturaRespuesta(
                 DocumentoRespuesta.de(r.documento()), r.confirmados(), r.porRevisar(), r.malEscritos(),
                 r.descartados(), r.sublideresCreados());
+    }
+
+    @GetMapping("/documentos/{documentoId}/campanas")
+    @Exige(Permiso.PROCESAR)
+    @Operation(summary = "Ver a cuáles de tus otras campañas se puede asignar este listado")
+    List<CampanaParaAsignar> opciones(
+            @PathVariable UUID campanaId, @PathVariable UUID documentoId, @RequestAttribute(Porteria.QUIEN) Usuario quien) {
+        return reparto.opciones(campanaId, documentoId, quien);
+    }
+
+    @PostMapping("/documentos/{documentoId}/campanas/{destinoId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Exige(value = Permiso.PROCESAR, anota = "Asignó un listado a otra campaña")
+    @Operation(summary = "Asignar el listado a otra campaña que no compite con esta. Si un líder se parece a uno de allá, responde 409")
+    void asignar(
+            @PathVariable UUID campanaId, @PathVariable UUID documentoId, @PathVariable UUID destinoId,
+            @RequestBody Asignacion datos, @RequestAttribute(Porteria.QUIEN) Usuario quien) {
+        reparto.asignar(campanaId, documentoId, destinoId, Boolean.TRUE.equals(datos.autorizado()),
+                Boolean.TRUE.equals(datos.esOtraPersona()), quien);
     }
 
     @PostMapping("/documentos/{documentoId}/retiro")

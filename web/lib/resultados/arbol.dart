@@ -3,18 +3,28 @@ import 'package:material_ui/material_ui.dart';
 import '../comun/formatos.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
+import 'reevaluar.dart';
 import 'seleccion.dart';
 
 /// La lista de la izquierda: grupos, líderes y sublíderes, cada uno debajo de quien lo trae.
 /// El número es cuántos registros le cuentan junto con su gente.
 class Arbol extends StatefulWidget {
-  const Arbol({required this.estructura, required this.seleccion, required this.alElegir, super.key});
+  const Arbol({
+    required this.estructura,
+    required this.seleccion,
+    required this.alElegir,
+    this.porReevaluar = const [],
+    super.key,
+  });
 
   final Estructura estructura;
 
   /// `null` si no hay nada marcado, como en un celular donde la lista ocupa toda la pantalla.
   final Seleccion? seleccion;
   final ValueChanged<Seleccion> alElegir;
+
+  /// Vacía si quien mira no debe saberlo.
+  final List<PorReevaluar> porReevaluar;
 
   @override
   State<Arbol> createState() => _ArbolState();
@@ -97,6 +107,7 @@ class _ArbolState extends State<Arbol> {
       alTocar: () => widget.alElegir(Seleccion.lider(lider.id)),
       plegado: lider.tieneSublideres ? _plegados.contains(lider.id) : null,
       alPlegar: () => _plegar(lider.id),
+      porReevaluar: widget.porReevaluar.any((p) => p.liderId == lider.id),
     );
     if (_plegados.contains(lider.id)) return;
     for (final sublider in lider.sublideres) {
@@ -116,6 +127,7 @@ class _Renglon extends StatelessWidget {
     this.resaltado = false,
     this.plegado,
     this.alPlegar,
+    this.porReevaluar = false,
   });
 
   final String nombre;
@@ -129,6 +141,7 @@ class _Renglon extends StatelessWidget {
   /// `null` si no tiene a nadie debajo.
   final bool? plegado;
   final VoidCallback? alPlegar;
+  final bool porReevaluar;
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +174,7 @@ class _Renglon extends StatelessWidget {
                   children: [
                     Text(nombre, style: resaltado ? textos.titleSmall : textos.bodyMedium),
                     if (detalle != null) Text(detalle!, style: textos.bodySmall),
+                    if (porReevaluar) const EtiquetaPorReevaluar(),
                   ],
                 ),
               ),

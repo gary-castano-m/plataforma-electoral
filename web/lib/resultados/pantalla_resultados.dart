@@ -14,6 +14,8 @@ import '../tema.dart';
 import 'acciones.dart';
 import 'arbol.dart';
 import 'listado.dart';
+import 'medicion.dart';
+import 'reevaluar.dart';
 import 'resumen.dart';
 import 'seleccion.dart';
 
@@ -24,6 +26,7 @@ class PantallaResultados extends StatelessWidget {
     required this.campanaId,
     required this.seleccion,
     this.situacion,
+    this.zona,
     super.key,
   });
 
@@ -33,6 +36,9 @@ class PantallaResultados extends StatelessWidget {
 
   /// Si no es `null`, el listado muestra solo los registros que quedaron así.
   final Situacion? situacion;
+
+  /// Si no es `null`, el listado muestra solo los que votan ahí.
+  final Zona? zona;
 
   @override
   Widget build(BuildContext context) => DatosCampana(
@@ -64,35 +70,47 @@ class PantallaResultados extends StatelessWidget {
               : null,
         );
       } else {
-        final detalle = _Detalle(
-          // Al cambiar de líder o actualizar empieza de cero: arriba y en la primera página.
-          key: ValueKey((seleccion, version)),
+        cuerpo = BuscarPorReevaluar(
+          key: ValueKey(version),
           api: api,
-          campana: campana,
-          estructura: estructura,
-          seleccion: seleccion,
-          situacion: situacion,
-          alElegir: elegir,
-          alCambiar: actualizar,
-        );
-        cuerpo = LayoutBuilder(
-          builder: (context, medidas) {
-            if (medidas.maxWidth < anchoDeDosPaneles) return detalle;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 320,
-                  child: Material(
-                    color: Colores.papel,
-                    child: Arbol(estructura: estructura, seleccion: seleccion, alElegir: elegir),
+          campanaId: campanaId,
+          construir: (porReevaluar) => LayoutBuilder(
+            builder: (context, medidas) {
+              final detalle = _Detalle(
+                // Al cambiar de líder o actualizar empieza de cero: arriba y en la primera página.
+                key: ValueKey((seleccion, version)),
+                api: api,
+                campana: campana,
+                estructura: estructura,
+                seleccion: seleccion,
+                situacion: situacion,
+                zona: zona,
+                porReevaluar: porReevaluar,
+                alElegir: elegir,
+                alCambiar: actualizar,
+              );
+              if (medidas.maxWidth < anchoDeDosPaneles) return detalle;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 320,
+                    child: Material(
+                      color: Colores.papel,
+                      child: Arbol(
+                        estructura: estructura,
+                        seleccion: seleccion,
+                        alElegir: elegir,
+                        porReevaluar: porReevaluar,
+                      ),
+                    ),
                   ),
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(child: detalle),
-              ],
-            );
-          },
+                  const VerticalDivider(width: 1),
+                  Expanded(child: detalle),
+                ],
+              );
+            },
+          ),
         );
       }
       return Marco(
@@ -116,6 +134,8 @@ class _Detalle extends StatefulWidget {
     required this.estructura,
     required this.seleccion,
     required this.situacion,
+    required this.zona,
+    required this.porReevaluar,
     required this.alElegir,
     required this.alCambiar,
     super.key,
@@ -126,6 +146,8 @@ class _Detalle extends StatefulWidget {
   final Estructura estructura;
   final Seleccion seleccion;
   final Situacion? situacion;
+  final Zona? zona;
+  final List<PorReevaluar> porReevaluar;
   final ValueChanged<Seleccion> alElegir;
   final VoidCallback alCambiar;
 
@@ -148,9 +170,19 @@ class _DetalleState extends State<_Detalle> {
     return widget.api.explicacion(widget.campanaId, widget.seleccion.filtro());
   }
 
-  void _filtrar(Situacion? situacion) {
-    context.go(widget.seleccion.ruta(widget.campanaId, 'resultados', situacion: situacion));
-    if (situacion == null) return;
+  /// También una vez por selección: es la misma para todas las zonas.
+  late Future<Medicion> _medicion = _pedirMedicion();
+
+  Future<Medicion> _pedirMedicion() => widget.api.medicion(widget.campanaId, widget.seleccion.filtro());
+
+  void _medirOtraVez() => setState(() {
+    _medicion = _pedirMedicion();
+  });
+
+  /// Uno u otro: la situación y la zona se reemplazan, para que la cantidad del listado siempre sea la que se tocó.
+  void _filtrar({Situacion? situacion, Zona? zona}) {
+    context.go(widget.seleccion.ruta(widget.campanaId, 'resultados', situacion: situacion, zona: zona));
+    if (situacion == null && zona == null) return;
     // El listado puede quedar fuera de la vista: sin esto, al tocar un color parecería que no pasó nada.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final titulo = _tituloDelListado.currentContext;
@@ -169,6 +201,7 @@ class _DetalleState extends State<_Detalle> {
           estructura: widget.estructura,
           seleccion: widget.seleccion,
           alElegir: (nueva) => Navigator.pop(hoja, nueva),
+          porReevaluar: widget.porReevaluar,
         ),
       ),
     );
@@ -177,7 +210,7 @@ class _DetalleState extends State<_Detalle> {
 
   @override
   Widget build(BuildContext context) {
-    final _Detalle(:api, :campanaId, :estructura, :seleccion, :situacion, :alElegir) = widget;
+    final _Detalle(:api, :campanaId, :estructura, :seleccion, :situacion, :zona, :alElegir) = widget;
     final totales = seleccion.totales(estructura);
     if (totales == null) {
       return Aviso(
@@ -194,6 +227,16 @@ class _DetalleState extends State<_Detalle> {
     final lider = estructura.porId[seleccion.liderId];
     final presentando = Presentacion.de(context).campanaId != null;
     final procesa = Sesion.de(context).puede(Permiso.procesar);
+    Widget listado(int total) => Listado(
+      // Con otro filtro se empieza en la primera página.
+      key: ValueKey((situacion, zona)),
+      api: api,
+      campana: widget.campana,
+      alCambiar: widget.alCambiar,
+      filtro: seleccion.filtro(situacion: situacion, zona: zona),
+      total: total,
+      mostrarQuienEntrego: lider == null || (lider.tieneSublideres && seleccion.vista == Vista.grupal),
+    );
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: angosto ? 16 : 32, vertical: 24),
       child: Align(
@@ -242,7 +285,7 @@ class _DetalleState extends State<_Detalle> {
                   }),
                   elegida: situacion,
                   // Tocar otra vez la misma quita el filtro.
-                  alElegir: (tocada) => _filtrar(tocada == situacion ? null : tocada),
+                  alElegir: (tocada) => _filtrar(situacion: tocada == situacion ? null : tocada),
                 ),
               ),
               if (procesa && totales.porRevisar + totales.malEscritos > 0) ...[
@@ -267,7 +310,30 @@ class _DetalleState extends State<_Detalle> {
                   ],
                 ),
               ],
+              if (widget.porReevaluar.where((p) => seleccion.incluye(estructura, p.liderId)).toList() case final suyos
+                  when suyos.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: AvisoPorReevaluar(
+                    suyos,
+                    elegido: seleccion.liderId,
+                    alElegir: (id) => alElegir(Seleccion.lider(id, vista: Vista.individual)),
+                  ),
+                ),
+              ],
               if (totales.entregados > 0) ...[
+                const SizedBox(height: 32),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: PanelMedicion(
+                    medicion: _medicion,
+                    alReintentar: _medirOtraVez,
+                    elegida: zona,
+                    // Tocar otra vez la misma quita el filtro.
+                    alElegir: (tocada) => _filtrar(zona: tocada == zona ? null : tocada),
+                  ),
+                ),
                 const SizedBox(height: 32),
                 Wrap(
                   key: _tituloDelListado,
@@ -276,31 +342,34 @@ class _DetalleState extends State<_Detalle> {
                   runSpacing: 8,
                   children: [
                     Text('Registros entregados', style: Theme.of(context).textTheme.titleMedium),
-                    if (situacion == null)
+                    if (situacion == null && zona == null)
                       Text(
-                        'Toca un color de la cuenta para ver solo esos.',
+                        'Toca un color de la cuenta o un lugar para ver solo esos.',
                         style: Theme.of(context).textTheme.bodySmall,
                       )
                     else ...[
-                      EtiquetaSituacion(situacion),
-                      TextButton(onPressed: () => _filtrar(null), child: const Text('Ver todos')),
+                      if (zona != null) Text('Votan en ${zona.nombre}') else EtiquetaSituacion(situacion!),
+                      TextButton(onPressed: _filtrar, child: const Text('Ver todos')),
                     ],
                   ],
                 ),
                 const SizedBox(height: 8),
               ],
-              if (situacion != null && totales.entregados > 0 && totales.de(situacion) == 0)
-                const Text('No hay registros en esta situación.'),
-              Listado(
-                // Con otro filtro se empieza en la primera página.
-                key: ValueKey(situacion),
-                api: api,
-                campana: widget.campana,
-                alCambiar: widget.alCambiar,
-                filtro: seleccion.filtro(situacion: situacion),
-                total: situacion == null ? totales.entregados : totales.de(situacion),
-                mostrarQuienEntrego: lider == null || (lider.tieneSublideres && seleccion.vista == Vista.grupal),
-              ),
+              if (zona != null)
+                Esperar(
+                  dato: _medicion,
+                  alReintentar: _medirOtraVez,
+                  construir: (_, medicion) {
+                    final registros = medicion.puestos
+                        .where(zona.contiene)
+                        .fold(0, (suma, puesto) => suma + puesto.registros);
+                    return registros == 0 ? const Text('Nadie de este listado vota ahí.') : listado(registros);
+                  },
+                )
+              else if (situacion != null && totales.entregados > 0 && totales.de(situacion) == 0)
+                const Text('No hay registros en esta situación.')
+              else
+                listado(situacion == null ? totales.entregados : totales.de(situacion)),
             ],
           ),
         ),

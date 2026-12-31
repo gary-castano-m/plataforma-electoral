@@ -97,6 +97,18 @@ public class GestionCampanas {
         campanas.buscarParaEscribirEnElla(id).orElseThrow(GestionCampanas::noExiste).exigirActiva();
     }
 
+    boolean estaActiva(UUID id) {
+        return campanas.buscarParaEscribirEnElla(id).filter(c -> c.estado() == EstadoCampana.ACTIVA).isPresent();
+    }
+
+    boolean leFaltaTerritorio(UUID id) {
+        return campanas.buscar(id).orElseThrow(GestionCampanas::noExiste).territorio() == null;
+    }
+
+    boolean compiten(UUID unaId, UUID otraId) {
+        return campanas.compiten(unaId, otraId);
+    }
+
     void exigirTerritorio(UUID id) {
         campanas.buscar(id).orElseThrow(GestionCampanas::noExiste).exigirTerritorio();
     }

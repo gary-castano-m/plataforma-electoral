@@ -23,7 +23,7 @@ class ErrorDeApi implements Exception {
 
 /// De quién se quieren ver los registros. Sin líder ni grupo, son los de toda la campaña.
 class FiltroApoyos {
-  const FiltroApoyos({this.liderId, this.conSublideres = false, this.grupoId, this.situacion});
+  const FiltroApoyos({this.liderId, this.conSublideres = false, this.grupoId, this.situacion, this.zona});
 
   final String? liderId;
   final bool conSublideres;
@@ -31,6 +31,9 @@ class FiltroApoyos {
 
   /// `null` para todas.
   final Situacion? situacion;
+
+  /// Solo los que votan ahí, según la Registraduría. `null` para todos.
+  final Zona? zona;
 
   Map<String, String> get parametros => {
     'liderId': ?liderId,
@@ -41,6 +44,7 @@ class FiltroApoyos {
       'estado': situacion!.codigo
     else
       'situacion': ?situacion?.codigo,
+    ...?zona?.parametros,
   };
 }
 
@@ -263,6 +267,15 @@ class Api {
     return Explicacion.deJson(respuesta as Map<String, dynamic>);
   }
 
+  /// La calidad y el aprovechamiento de lo que entregaron, y dónde vota esa gente.
+  Future<Medicion> medicion(String campanaId, FiltroApoyos filtro) async => Medicion.deJson(
+    await _pedir('GET', '/api/campanas/$campanaId/calidad', parametros: filtro.parametros) as Map<String, dynamic>,
+  );
+
+  /// Los que tienen muchas fallas. Es interno: no se le muestra a un candidato.
+  Future<List<PorReevaluar>> porReevaluar(String campanaId) async =>
+      _lista(await _pedir('GET', '/api/campanas/$campanaId/por-reevaluar')).map(PorReevaluar.deJson).toList();
+
   Future<Apoyo> confirmar(
     String campanaId,
     String apoyoId, {
@@ -342,6 +355,26 @@ class Api {
 
   Future<void> retirarDocumento(String campanaId, String documentoId, {required String motivo}) =>
       _pedir('POST', '/api/campanas/$campanaId/documentos/$documentoId/retiro', cuerpo: {'motivo': motivo});
+
+  /// Las otras campañas a las que podría servirles el mismo listado.
+  Future<List<CampanaParaAsignar>> campanasParaAsignar(String campanaId, String documentoId) async =>
+      _lista(await _pedir('GET', '/api/campanas/$campanaId/documentos/$documentoId/campanas'))
+          .map(CampanaParaAsignar.deJson)
+          .toList();
+
+  /// Si allá hay alguien parecido a los líderes del listado, el backend responde con un conflicto, y solo lo asigna con
+  /// [esOtraPersona].
+  Future<void> asignarDocumento(
+    String campanaId,
+    String documentoId,
+    String destinoId, {
+    required bool autorizado,
+    required bool esOtraPersona,
+  }) => _pedir(
+    'POST',
+    '/api/campanas/$campanaId/documentos/$documentoId/campanas/$destinoId',
+    cuerpo: {'autorizado': autorizado, 'esOtraPersona': esOtraPersona},
+  );
 
   /// La dirección para abrir el archivo en otra pestaña.
   Uri archivo(String campanaId, String documentoId) =>

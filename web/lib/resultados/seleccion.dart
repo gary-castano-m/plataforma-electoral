@@ -24,13 +24,14 @@ class Seleccion {
 
   bool get esCampana => liderId == null && grupoId == null;
 
-  /// Con [situacion] se ven solo los registros que quedaron así.
-  String ruta(String campanaId, String seccion, {Situacion? situacion}) {
+  /// Con [situacion] se ven solo los registros que quedaron así, y con [zona], solo los que votan ahí.
+  String ruta(String campanaId, String seccion, {Situacion? situacion, Zona? zona}) {
     final parametros = {
       'lider': ?liderId,
       'grupo': ?grupoId,
       if (liderId != null && vista == Vista.individual) 'vista': 'individual',
       'situacion': ?situacion?.codigo,
+      ...?zona?.parametros,
     };
     return Uri(
       path: '/campanas/$campanaId/$seccion',
@@ -38,12 +39,23 @@ class Seleccion {
     ).toString();
   }
 
-  FiltroApoyos filtro({Situacion? situacion}) => FiltroApoyos(
+  FiltroApoyos filtro({Situacion? situacion, Zona? zona}) => FiltroApoyos(
     liderId: liderId,
     conSublideres: liderId != null && vista == Vista.grupal,
     grupoId: grupoId,
     situacion: situacion,
+    zona: zona,
   );
+
+  /// Si lo que entregó ese líder es parte de lo que se está mirando.
+  bool incluye(Estructura estructura, String id) {
+    if (esCampana || id == liderId) return true;
+    final lider = estructura.porId[id];
+    if (lider == null || vista == Vista.individual) return false;
+    final encima = estructura.encimaDe(lider);
+    if (grupoId != null) return (encima.firstOrNull ?? lider).grupoId == grupoId;
+    return encima.any((l) => l.id == liderId);
+  }
 
   /// `null` si en esta campaña no existe lo que se eligió.
   Totales? totales(Estructura estructura) {

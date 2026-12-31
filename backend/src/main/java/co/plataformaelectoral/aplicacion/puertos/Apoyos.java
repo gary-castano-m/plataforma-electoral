@@ -8,14 +8,19 @@ import java.util.Set;
 import java.util.UUID;
 
 import co.plataformaelectoral.aplicacion.ApoyoConsultado;
+import co.plataformaelectoral.aplicacion.CalidadDeEntrega;
 import co.plataformaelectoral.aplicacion.FiltroApoyos;
 import co.plataformaelectoral.aplicacion.HojaRepetida;
 import co.plataformaelectoral.aplicacion.Totales;
+import co.plataformaelectoral.aplicacion.VotosEnPuesto;
 import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.Cedula;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 
-/** Puerto de salida. Toda búsqueda pide la campaña, para que una no pueda ver los apoyos de otra. */
+/**
+ * Puerto de salida. Toda búsqueda pide la campaña, para que una no pueda ver los apoyos de otra. La única que mira otras
+ * es {@link #delMismoRenglon}.
+ */
 public interface Apoyos {
 
     void guardar(Apoyo apoyo);
@@ -32,6 +37,12 @@ public interface Apoyos {
 
     Optional<Apoyo> buscar(UUID campanaId, UUID id);
 
+    /** Todos los que salieron de un documento, en el orden de la hoja. */
+    List<Apoyo> delDocumento(UUID campanaId, UUID documentoId);
+
+    /** Los que salieron del mismo renglón de papel, en las otras campañas a las que se asignó el listado. */
+    List<Apoyo> delMismoRenglon(Apoyo apoyo);
+
     /** El apoyo ya comparado con los demás de la campaña. */
     ApoyoConsultado consultar(UUID campanaId, UUID id);
 
@@ -42,6 +53,12 @@ public interface Apoyos {
 
     /** Lo que entregó cada líder directamente. Quien no ha entregado nada no aparece. */
     Map<UUID, Totales> totalesPorLider(UUID campanaId);
+
+    /** La calidad de lo que entregó cada líder directamente, día por día y del primero al último. */
+    Map<UUID, List<CalidadDeEntrega>> calidadPorLider(UUID campanaId);
+
+    /** Dónde vota la gente que trajeron estos líderes, según la Registraduría. Los puestos con más personas, primero. */
+    List<VotosEnPuesto> dondeVotan(UUID campanaId, Set<UUID> lideres);
 
     /**
      * Las hojas en las que casi todas las personas ya estaban juntas en otra hoja del mismo líder.

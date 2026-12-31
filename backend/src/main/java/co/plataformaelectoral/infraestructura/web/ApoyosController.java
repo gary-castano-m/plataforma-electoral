@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -22,6 +23,7 @@ import co.plataformaelectoral.aplicacion.GestionApoyos;
 import co.plataformaelectoral.aplicacion.ResumenLider;
 import co.plataformaelectoral.aplicacion.Situacion;
 import co.plataformaelectoral.aplicacion.Totales;
+import co.plataformaelectoral.aplicacion.Zona;
 import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.ConsultaCenso;
 import co.plataformaelectoral.dominio.DatosApoyo;
@@ -29,6 +31,7 @@ import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
 import co.plataformaelectoral.dominio.Permiso;
 import co.plataformaelectoral.dominio.Procedencia;
+import co.plataformaelectoral.dominio.Usuario;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -196,10 +199,18 @@ class ApoyosController {
             @RequestParam(required = false) UUID grupoId,
             @RequestParam(required = false) EstadoApoyo estado,
             @RequestParam(required = false) Situacion situacion,
+            @Parameter(description = "Solo los que votan ahí, según la Registraduría. Los demás datos de la zona lo acotan")
+            @RequestParam(required = false) String departamento,
+            @RequestParam(required = false) String municipio,
+            @RequestParam(required = false) String localidad,
+            @Parameter(description = "true: los puestos de los que no se sabe la localidad")
+            @RequestParam(defaultValue = "false") boolean sinLocalidad,
+            @RequestParam(required = false) String puesto,
             @RequestParam(defaultValue = "0") @Min(0) int pagina,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int tamano) {
+        Zona zona = departamento == null ? null : new Zona(departamento, municipio, localidad, sinLocalidad, puesto);
         return apoyos.listar(campanaId, new FiltroApoyos(
-                        liderId, conSublideres, grupoId, estado, situacion, pagina, tamano)).stream()
+                        liderId, conSublideres, grupoId, estado, situacion, zona, pagina, tamano)).stream()
                 .map(ApoyoRespuesta::de)
                 .toList();
     }
@@ -208,16 +219,18 @@ class ApoyosController {
     @Exige(value = Permiso.PROCESAR, anota = "Confirmó un registro")
     @Operation(summary = "Confirmar un apoyo por revisar o mal escrito, con los datos correctos")
     ApoyoRespuesta confirmar(
-            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos) {
-        return ApoyoRespuesta.de(apoyos.confirmar(campanaId, apoyoId, datos.datos()));
+            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos,
+            @RequestAttribute(Porteria.QUIEN) Usuario quien) {
+        return ApoyoRespuesta.de(apoyos.confirmar(campanaId, apoyoId, datos.datos(), quien));
     }
 
     @PostMapping("/apoyos/{apoyoId}/correccion")
     @Exige(value = Permiso.PROCESAR, anota = "Corrigió un registro")
     @Operation(summary = "Corregir uno ya confirmado que se leyó mal. Con otra cédula, hay que consultarla de nuevo")
     ApoyoRespuesta corregir(
-            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos) {
-        return ApoyoRespuesta.de(apoyos.corregir(campanaId, apoyoId, datos.datos()));
+            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos,
+            @RequestAttribute(Porteria.QUIEN) Usuario quien) {
+        return ApoyoRespuesta.de(apoyos.corregir(campanaId, apoyoId, datos.datos(), quien));
     }
 
     @PostMapping("/apoyos/{apoyoId}/descarte")
@@ -232,8 +245,9 @@ class ApoyosController {
     @Exige(value = Permiso.PROCESAR, anota = "Marcó una cédula como mal escrita")
     @Operation(summary = "Decir que el número imposible está escrito así en la hoja. No cuenta, y se puede corregir después")
     ApoyoRespuesta marcarMalEscrita(
-            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody MalEscrita datos) {
-        return ApoyoRespuesta.de(apoyos.marcarMalEscrita(campanaId, apoyoId, datos.cedula()));
+            @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody MalEscrita datos,
+            @RequestAttribute(Porteria.QUIEN) Usuario quien) {
+        return ApoyoRespuesta.de(apoyos.marcarMalEscrita(campanaId, apoyoId, datos.cedula(), quien));
     }
 
     @GetMapping("/resumen")
