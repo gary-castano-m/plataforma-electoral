@@ -4,12 +4,13 @@ import '../datos/modelos.dart';
 
 final _entero = NumberFormat.decimalPattern('es_CO');
 final _unDecimal = NumberFormat('0.0', 'es_CO');
+final _siHaceFalta = NumberFormat('0.#', 'es_CO');
 
 /// 1234 → 1.234
 String cifra(int numero) => _entero.format(numero);
 
-/// 86.66 → 86,7 %
-String porcentaje(double numero) => '${_unDecimal.format(numero)} %';
+/// 86.66 → 86,7 %, y 60 → 60 %
+String porcentaje(double numero) => '${_siHaceFalta.format(numero)} %';
 
 final _soloDia = DateFormat('d MMM y', 'es_CO');
 

@@ -5,8 +5,8 @@ import java.util.Locale;
 import co.plataformaelectoral.dominio.UmbralCalidad;
 
 /**
- * Separa dos preguntas que un solo porcentaje mezcla. La <b>calidad</b> habla del líder: si los registros son correctos,
- * voten donde voten. El <b>aprovechamiento</b> habla de dónde está su gente: cuántos votan en el territorio de esta campaña.
+ * Si los registros de un líder son correctos, voten donde voten. Cuántos le sirven a esta campaña es otra pregunta, y la
+ * responde {@link Totales#aprovechamiento()}: quien trae gente de varias zonas puede tener calidad alta y servir poco aquí.
  *
  * <p>No entra nada que no sea culpa suya o que todavía no se sepa: ni los que faltan por revisar, ni los descartados, ni
  * los que él mismo entregó dos veces.
@@ -15,23 +15,19 @@ import co.plataformaelectoral.dominio.UmbralCalidad;
  * @param fueraDelCenso los que no encontró
  * @param malEscritos   los que en la hoja tienen un número que no puede ser una cédula
  * @param porConsultar  los que falta preguntar
- * @param enTerritorio  de los del censo, los que votan donde el candidato aspira
- * @param sinLocalidad  de los del censo, los que votan en un puesto del que falta decir la localidad
  * @param repetidos     los que también trajo otro líder. Solo se informan: no siempre son culpa suya
  */
 public record Calidad(
-        long enCenso, long fueraDelCenso, long malEscritos, long porConsultar, long enTerritorio, long sinLocalidad,
-        long repetidos) {
+        long enCenso, long fueraDelCenso, long malEscritos, long porConsultar, long repetidos) {
 
-    public static final Calidad NADA = new Calidad(0, 0, 0, 0, 0, 0, 0);
+    public static final Calidad NADA = new Calidad(0, 0, 0, 0, 0);
 
     private static final Locale COLOMBIA = Locale.of("es", "CO");
 
     public Calidad mas(Calidad otra) {
         return new Calidad(
                 enCenso + otra.enCenso, fueraDelCenso + otra.fueraDelCenso, malEscritos + otra.malEscritos,
-                porConsultar + otra.porConsultar, enTerritorio + otra.enTerritorio, sinLocalidad + otra.sinLocalidad,
-                repetidos + otra.repetidos);
+                porConsultar + otra.porConsultar, repetidos + otra.repetidos);
     }
 
     public long consultados() {
@@ -59,12 +55,6 @@ public record Calidad(
         return porConsultar > 0 && consultados() > 0;
     }
 
-    /** De los correctos, qué parte vota donde el candidato aspira. {@code null} si todavía no se puede saber. */
-    public Double aprovechamiento() {
-        long conLugar = enCenso - sinLocalidad;
-        return conLugar == 0 ? null : redondear((double) enTerritorio / conLugar);
-    }
-
     public boolean porReevaluar(UmbralCalidad umbral) {
         return consultados() >= umbral.minimoConsultados() && porcentaje() < umbral.minima();
     }
@@ -84,16 +74,6 @@ public record Calidad(
                 ? "De " + cifra(consultados() + malEscritos) + ": " + (encontrados + malos).strip()
                 : "Se han consultado " + cifra(consultados()) + " de " + cifra(consultados() + porConsultar) + ": " + encontrados
                         + malos + " Es una estimación hasta consultar los que faltan.";
-    }
-
-    public String explicacionDelAprovechamiento() {
-        if (enCenso == 0) {
-            return "Se sabe cuando la Registraduría diga dónde votan.";
-        }
-        String falta = sinLocalidad == 0 ? ""
-                : " De " + cifra(sinLocalidad) + " falta decir en qué localidad queda el puesto, y no entran en la cuenta.";
-        return "De " + cifra(enCenso - sinLocalidad) + " que aparecen en el censo, "
-                + cuantos(enTerritorio, "vota", "votan") + " en el territorio de esta campaña." + falta;
     }
 
     public static String enPorcentaje(double numero) {

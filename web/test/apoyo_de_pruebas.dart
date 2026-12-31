@@ -382,7 +382,6 @@ const partidoRojo = {
 Map<String, dynamic> medicionDe({List<Map<String, dynamic>> puestos = const []}) => {
   'calidad': {'porcentaje': 90.0, 'explicacion': 'De 10: 9 aparecen en el censo, voten donde voten, y 1 no aparece.'},
   'estimada': false,
-  'aprovechamiento': {'porcentaje': 33.3, 'explicacion': 'De 9 que aparecen en el censo, 3 votan en el territorio.'},
   'repetidosConOtros': 2,
   'entregas': [
     for (final (dia, porcentaje) in [('2026-12-20', 80.0), ('2026-12-28', 95.0)])

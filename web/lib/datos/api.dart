@@ -267,7 +267,7 @@ class Api {
     return Explicacion.deJson(respuesta as Map<String, dynamic>);
   }
 
-  /// La calidad y el aprovechamiento de lo que entregaron, y dónde vota esa gente.
+  /// La calidad de lo que entregaron, y dónde vota esa gente.
   Future<Medicion> medicion(String campanaId, FiltroApoyos filtro) async => Medicion.deJson(
     await _pedir('GET', '/api/campanas/$campanaId/calidad', parametros: filtro.parametros) as Map<String, dynamic>,
   );

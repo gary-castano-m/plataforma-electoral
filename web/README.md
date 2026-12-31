@@ -21,7 +21,9 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 - **Un color a la vez.** Al tocar un renglón de la cuenta, o su tramo en la barra, el listado muestra solo esos registros. Se quita con **Ver todos**.
 - **El listado**, con el color y la explicación de cada registro, y de dónde salió: fecha, archivo, hoja y renglón, para buscarlo en el papel.
 
-**Calidad y aprovechamiento** son dos preguntas distintas. Rita entregó 40 y al concejo solo le cuentan 10, porque casi toda su gente vota en los pueblos. Su **calidad** es 97,5 %: los registros están bien, voten donde voten. Su **aprovechamiento** es 25,6 %: pocos le sirven a esta campaña. Con un solo porcentaje parecería mala líder. Más abajo, **Dónde vota su gente** dice cuántos tiene en cada municipio, localidad y puesto, y al tocar un lugar el listado muestra solo esos.
+El **aprovechamiento real** es el número grande del recuadro: de todo lo entregado, cuántos pueden votar por esta campaña. Rita entregó 40 y al concejo le sirven 10, porque casi toda su gente vota en los pueblos: 25 %. Debajo está, en cantidades, por qué no cuentan los otros 30. Si falta gente por consultar dice "por ahora" y hasta dónde puede subir ([decisión 0027](../docs/decisiones/0027-aprovechamiento-real.md)).
+
+La **calidad** va más abajo y es otra pregunta: si los registros están bien, voten donde voten. La de Rita es 97,5 %, así que no es mala líder. Más abajo, **Dónde vota su gente** dice cuántos tiene en cada municipio, localidad y puesto, y al tocar un lugar el listado muestra solo esos.
 
 **Reporte en PDF** abre en otra pestaña los totales por líder y el motivo de cada resta, de lo que esté elegido: la campaña, un grupo o un líder. Está para todos, también al presentar, y no necesita internet. El porqué está en la [decisión 0025](../docs/decisiones/0025-reporte-en-pdf.md).
 

@@ -144,7 +144,7 @@ Con `departamento`, y si se quiere `municipio`, `localidad` y `puesto`, se ven s
 
 ### Calidad y aprovechamiento
 
-`GET /calidad` responde dos preguntas sobre la campaña, un líder o un grupo. La **calidad**: ¿los registros están bien, voten donde voten? El **aprovechamiento**: de los que están bien, ¿cuántos votan en el territorio de esta campaña? También trae la calidad de cada entrega y cuánta gente vota en cada puesto.
+Son dos preguntas. El **aprovechamiento real**: de todo lo entregado, ¿cuántos pueden votar por esta campaña? Es `(cuentan − porComprobar) / entregados`, con los totales de `GET /resumen` ([decisión 0027](../docs/decisiones/0027-aprovechamiento-real.md)). La **calidad**: ¿los registros están bien, voten donde voten? La responde `GET /calidad` para la campaña, un líder o un grupo, y también trae la calidad de cada entrega y cuánta gente vota en cada puesto.
 
 `GET /por-reevaluar` trae a quienes tienen una calidad baja, con el motivo. Los límites son `plataforma.calidad` en `application.yaml`: 70 % y al menos 30 registros consultados. Para probar otros sin tocar el archivo están `CALIDAD_MINIMA` y `CALIDAD_MINIMO_CONSULTADOS`.
 

@@ -7,7 +7,7 @@ import 'reevaluar.dart';
 import 'seleccion.dart';
 
 /// La lista de la izquierda: grupos, líderes y sublíderes, cada uno debajo de quien lo trae.
-/// El número es cuántos registros le cuentan junto con su gente.
+/// A la derecha, cuántos registros le cuentan junto con su gente y, debajo, su aprovechamiento real.
 class Arbol extends StatefulWidget {
   const Arbol({
     required this.estructura,
@@ -179,10 +179,22 @@ class _Renglon extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                cifra(totales.cuentan),
-                semanticsLabel: 'cuentan ${cifra(totales.cuentan)}',
-                style: textos.titleSmall?.copyWith(fontFeatures: cifrasAlineadas),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    cifra(totales.cuentan),
+                    semanticsLabel: 'cuentan ${cifra(totales.cuentan)}',
+                    style: textos.titleSmall?.copyWith(fontFeatures: cifrasAlineadas),
+                  ),
+                  if (totales.aprovechamiento case final parte?)
+                    Text(
+                      totales.esParcial ? 'por ahora ${porcentaje(parte)}' : porcentaje(parte),
+                      semanticsLabel:
+                          'aprovechamiento real${totales.esParcial ? ' por ahora' : ''} ${porcentaje(parte)}',
+                      style: textos.bodySmall?.copyWith(fontFeatures: cifrasAlineadas),
+                    ),
+                ],
               ),
             ],
           ),

@@ -42,15 +42,13 @@ class CalidadController {
     record MedicionRespuesta(
             @Schema(description = "Qué parte de los registros es correcta, voten donde voten") Medida calidad,
             @Schema(description = "Faltan consultas: el número puede cambiar") boolean estimada,
-            @Schema(description = "De los correctos, qué parte vota en el territorio de esta campaña") Medida aprovechamiento,
             @Schema(description = "Los que también trajo otro líder. No bajan la calidad") long repetidosConOtros,
             List<DeEntrega> entregas, List<VotosEnPuesto> puestos) {
 
         static MedicionRespuesta de(Medicion m) {
             Calidad c = m.calidad();
             return new MedicionRespuesta(
-                    new Medida(c.porcentaje(), c.explicacion()), c.esEstimada(),
-                    new Medida(c.aprovechamiento(), c.explicacionDelAprovechamiento()), c.repetidos(),
+                    new Medida(c.porcentaje(), c.explicacion()), c.esEstimada(), c.repetidos(),
                     m.entregas().stream().map(DeEntrega::de).toList(), m.puestos());
         }
     }

@@ -374,7 +374,9 @@ class ApoyosPostgres implements Apoyos {
                        count(*) filter (where situacion = 'DESCARTADO') as descartados,
                        count(*) filter (where situacion = 'MAL_ESCRITA') as mal_escritos,
                        count(*) filter (where situacion = 'FUERA_DEL_CENSO') as fuera_del_censo,
-                       count(*) filter (where situacion = 'FUERA_DEL_TERRITORIO') as fuera_del_territorio
+                       count(*) filter (where situacion = 'FUERA_DEL_TERRITORIO') as fuera_del_territorio,
+                       count(*) filter (where situacion in ('SIN_VALIDAR', 'REPETIDO_PRIMERO')
+                                          and veredicto is distinct from 'SIRVE') as por_comprobar
                 from clasificados
                 group by lider_id
                 """)
@@ -390,7 +392,8 @@ class ApoyosPostgres implements Apoyos {
                             fila.getLong("descartados"),
                             fila.getLong("mal_escritos"),
                             fila.getLong("fuera_del_censo"),
-                            fila.getLong("fuera_del_territorio")));
+                            fila.getLong("fuera_del_territorio"),
+                            fila.getLong("por_comprobar")));
                 });
         return totales;
     }
@@ -404,8 +407,6 @@ class ApoyosPostgres implements Apoyos {
                        count(*) filter (where veredicto = 'FUERA_DEL_CENSO') as fuera_del_censo,
                        count(*) filter (where estado = 'MAL_ESCRITA') as mal_escritos,
                        count(*) filter (where estado = 'CONFIRMADO' and veredicto is null) as por_consultar,
-                       count(*) filter (where veredicto = 'SIRVE') as en_territorio,
-                       count(*) filter (where veredicto = 'FALTA_LOCALIDAD') as sin_localidad,
                        count(*) filter (where estado = 'CONFIRMADO' and varios) as repetidos
                 from clasificados
                 where estado = 'MAL_ESCRITA' or estado = 'CONFIRMADO' and entrega = 1
@@ -418,7 +419,6 @@ class ApoyosPostgres implements Apoyos {
                             .add(new CalidadDeEntrega(fila.getObject("entregado_el", LocalDate.class), new Calidad(
                                     fila.getLong("en_censo"), fila.getLong("fuera_del_censo"),
                                     fila.getLong("mal_escritos"), fila.getLong("por_consultar"),
-                                    fila.getLong("en_territorio"), fila.getLong("sin_localidad"),
                                     fila.getLong("repetidos"))));
                 });
         return porLider;

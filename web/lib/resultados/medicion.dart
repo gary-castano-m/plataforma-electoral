@@ -4,8 +4,8 @@ import '../comun/formatos.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
 
-/// Dos preguntas que un solo porcentaje mezclaría: si los registros están bien (el líder) y cuántos votan donde esta
-/// campaña los necesita (la campaña). Debajo, dónde vota la gente, que además sirve para filtrar el listado.
+/// Si los registros están bien, voten donde voten. Va más pequeño que el aprovechamiento real (resumen.dart), porque habla
+/// de cómo trabaja el líder y no de cuántos le sirven a esta campaña. Debajo, dónde vota la gente, que además sirve para filtrar el listado.
 class PanelMedicion extends StatelessWidget {
   const PanelMedicion({
     required this.medicion,
@@ -49,32 +49,14 @@ class PanelMedicion extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, medidas) {
-              final cifras = [
-                _Cifra(
-                  nombre: medido.estimada ? 'Calidad (estimada)' : 'Calidad',
-                  pregunta: '¿Los registros están bien, voten donde voten?',
-                  medida: medido.calidad,
-                  nota: medido.repetidosConOtros == 0
-                      ? null
-                      : '${contar(medido.repetidosConOtros, 'también lo trajo', 'también los trajo')} otro líder. '
-                            'Eso no baja la calidad.',
-                ),
-                _Cifra(
-                  nombre: 'Aprovechamiento',
-                  pregunta: '¿Cuántos de los que están bien le sirven a esta campaña?',
-                  medida: medido.aprovechamiento,
-                ),
-              ];
-              return medidas.maxWidth < 560
-                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 20, children: cifras)
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 32,
-                      children: [for (final cifra in cifras) Expanded(child: cifra)],
-                    );
-            },
+          _Cifra(
+            nombre: medido.estimada ? 'Calidad (estimada)' : 'Calidad',
+            pregunta: '¿Los registros están bien, voten donde voten?',
+            medida: medido.calidad,
+            nota: medido.repetidosConOtros == 0
+                ? null
+                : '${contar(medido.repetidosConOtros, 'también lo trajo', 'también los trajo')} otro líder. '
+                      'Eso no baja la calidad.',
           ),
           if (entregas.length > 1) ...[
             const SizedBox(height: 20),
@@ -128,7 +110,7 @@ class _Cifra extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             medida.porcentaje == null ? 'Aún no se sabe' : porcentaje(medida.porcentaje!),
-            style: medida.porcentaje == null ? textos.titleLarge : textos.headlineMedium,
+            style: medida.porcentaje == null ? textos.titleSmall : textos.titleLarge,
           ),
           const SizedBox(height: 4),
           Text(medida.explicacion, style: textos.bodySmall),
