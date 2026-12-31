@@ -6,6 +6,7 @@ import '../comun/pedir_nombre.dart';
 import '../comun/situaciones.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import '../sesion/sesion.dart';
 import '../tema.dart';
 import 'corregir.dart';
 
@@ -85,6 +86,7 @@ class _ListadoState extends State<Listado> {
   /// Lo que se puede hacer con un registro ya confirmado.
   Widget? _botones(Apoyo apoyo) {
     if (!widget.campana.recibeCambios || !apoyo.estaConfirmado) return null;
+    if (!Sesion.de(context).puede(Permiso.procesar)) return null;
     final estilo = TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36));
     return Wrap(
       spacing: 16,

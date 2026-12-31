@@ -16,6 +16,7 @@ import co.plataformaelectoral.aplicacion.AlertaEntreRivales;
 import co.plataformaelectoral.aplicacion.GestionAlertas;
 import co.plataformaelectoral.aplicacion.Parecido;
 import co.plataformaelectoral.aplicacion.PersonaEnComun;
+import co.plataformaelectoral.dominio.Permiso;
 import co.plataformaelectoral.dominio.Territorio;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -25,7 +26,7 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Lo que solo ve quien administra la plataforma, porque compara campañas entre sí. Por eso no cuelga de ninguna
- * campaña. Cuando haya usuarios, estas rutas deben quedar cerradas para todos los demás.
+ * campaña.
  */
 @RestController
 @RequestMapping("/api/alertas")
@@ -57,18 +58,21 @@ class AlertasController {
     }
 
     @GetMapping
+    @Exige(Permiso.ADMINISTRAR)
     @Operation(summary = "Ver qué líderes y personas comparten dos campañas para la misma elección. No mostrar a los candidatos")
     List<AlertaRespuesta> listar(@RequestParam(defaultValue = "false") boolean tambienAtendidas) {
         return alertas.listar(tambienAtendidas).stream().map(AlertaRespuesta::de).toList();
     }
 
     @GetMapping("/{unLiderId}/{otroLiderId}/personas")
+    @Exige(Permiso.ADMINISTRAR)
     @Operation(summary = "Ver las personas que entregaron los dos líderes de una alerta")
     List<PersonaEnComun> personas(@PathVariable UUID unLiderId, @PathVariable UUID otroLiderId) {
         return alertas.personas(unLiderId, otroLiderId);
     }
 
     @PostMapping("/{unLiderId}/{otroLiderId}/atencion")
+    @Exige(value = Permiso.ADMINISTRAR, anota = "Marcó una alerta como atendida")
     @Operation(summary = "Marcar una alerta como atendida. Vuelve a salir si después empeora")
     AlertaRespuesta atender(
             @PathVariable UUID unLiderId, @PathVariable UUID otroLiderId, @Valid @RequestBody Atencion datos) {

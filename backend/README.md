@@ -138,6 +138,22 @@ Una hoja es **repetida** si al menos 3 de sus personas, y el 80 % de las que tra
 
 El listado de registros también se puede ver de las dos formas, para cualquier líder o sublíder: solo lo suyo, o con `conSublideres=true` lo suyo y lo de todos los que tiene por debajo. Con `grupoId` se ve el listado de un grupo completo. Cada registro dice quién lo entregó (`entregadoPor`). Con `situacion` se ven solo los de un color, por ejemplo `REPETIDO_DESPUES`.
 
+### Quién puede hacer qué
+
+Hay cuatro tipos de usuario: administrador, asistente administrativo, asistente del candidato y candidato. Ejemplo: Luis es asistente de la candidata Eva. Puede subir un listado a la campaña de Eva, pero si pide la de Leo recibe "No existe esa campaña", la misma respuesta que para una inventada.
+
+Son dos preguntas distintas. **Autenticar** es saber quién eres (usuario y contraseña). **Autorizar** es decidir qué puedes hacer (tu tipo y tus campañas). Las dos se responden en `Porteria`, antes de que la operación empiece:
+
+| Respuesta | Qué pasó |
+|---|---|
+| 401 | No has entrado, o tu sesión terminó |
+| 403 | Entraste, pero tu tipo de usuario no puede hacer eso |
+| 404 | Esa campaña no existe, o no es tuya. No se dice cuál de las dos |
+
+Cada operación lleva su permiso escrito encima, con `@Exige`. Si alguien agrega una y lo olvida, queda cerrada para todos. `PermisosTest` recorre todas las rutas con cada tipo de usuario.
+
+La tabla completa y el porqué están en la [decisión 0023](../docs/decisiones/0023-usuarios-y-permisos-por-campana.md).
+
 ### Por qué hexagonal
 
 Las reglas de arriba no dependen de si los datos llegan por HTTP ni de si se guardan en PostgreSQL. La arquitectura hexagonal pone eso por escrito: las reglas van en el centro, y lo demás se conecta desde afuera.
@@ -173,11 +189,24 @@ Necesitas el JDK 21 y **Docker Desktop abierto**. En PowerShell, dentro de `back
 
 La primera vez descarga Maven y las dependencias. El comando también levanta PostgreSQL y crea las tablas. Está listo cuando dice `Started BackendApplication`. Se apaga con `Ctrl + C`; los datos quedan guardados.
 
+### Entrar por primera vez
+
+La consola muestra un recuadro con el usuario `gary` y una contraseña temporal. Entra con ella en la web, que te pide escoger la tuya. Mientras no la escojas, cada vez que enciendas el backend sale una nueva. Los demás usuarios se crean en la web.
+
+**Si olvidas la tuya**, enciéndelo una vez así, y la consola muestra otra temporal:
+
+```powershell
+$env:RECUPERAR_ADMINISTRADOR = "true"
+.\mvnw.cmd spring-boot:run
+```
+
+Después cierra esa terminal: la variable se olvida con ella.
+
 Si dice `Port 8090 was already in use`, otro programa usa ese puerto. Elige otro solo para esa ventana y abre ese mismo número en el navegador: `$env:SERVER_PORT = "8091"`.
 
 ### Probarlo en el navegador
 
-Abre <http://localhost:8090>. En cada operación: clic en ella, **Try it out**, llena los datos, **Execute**. La respuesta sale debajo, en *Server response*.
+Primero escoge tu contraseña en la web. Después abre <http://localhost:8090> y ejecuta **Entrar** con tu usuario. En cada operación: clic en ella, **Try it out**, llena los datos, **Execute**. La respuesta sale debajo, en *Server response*.
 
 1. **Crear una campaña.** Copia el `id` que devuelve: es el `campanaId` de todo lo demás.
 2. **Crear un líder** dos veces, "Marta Prueba" y "Julio Prueba". Copia los dos `id`.
@@ -209,7 +238,6 @@ Borra **todos** los datos de desarrollo.
 
 ## Lo que todavía no hace
 
-- **No tiene inicio de sesión.** Cualquiera que llegue a la API puede ver todas las campañas, así que solo escucha en tu propio PC (`127.0.0.1`). No se publica hasta tener usuarios.
-- **No guarda quién hizo cada cambio**, por lo mismo. Sí guarda cuándo.
-- **El aislamiento entre campañas** hoy lo dan las consultas (siempre piden la campaña) y las llaves de la base (un apoyo no puede apuntar a un líder de otra campaña). La seguridad por filas de PostgreSQL se suma con el inicio de sesión, cuando la campaña salga del usuario y no de la dirección.
+- **No se puede abrir a la red.** Falta HTTPS: sin él, la contraseña viajaría legible. Por eso solo escucha en tu propio PC (`127.0.0.1`).
+- **No hace reportes para el candidato.** Por ahora mira sus resultados en la plataforma.
 - **No consulta la Registraduría por sí solo.** Lo hace una persona con el [validador](../validador/README.md); aquí se guarda la respuesta y se decide si cuenta.

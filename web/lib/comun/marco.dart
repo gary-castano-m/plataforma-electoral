@@ -6,6 +6,8 @@ import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../presentacion/presentacion.dart';
 import '../resultados/seleccion.dart';
+import '../sesion/menu_de_usuario.dart';
+import '../sesion/sesion.dart';
 import '../tema.dart';
 import 'formatos.dart';
 
@@ -44,9 +46,12 @@ class Marco extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final presentando = Presentacion.de(context).campanaId != null;
+    final sesion = Sesion.de(context);
     final color = ColorDeCampana.de(campana.color);
     final fondo = color?.fondo ?? Colores.papel;
     final angosto = MediaQuery.sizeOf(context).width < 720;
+    // Quien solo puede ver los resultados no necesita pestañas.
+    final conSecciones = sesion.puede(Permiso.recibir);
     final secciones = Wrap(
       spacing: 4,
       children: [
@@ -56,13 +61,14 @@ class Marco extends StatelessWidget {
           activa: seccion == Seccion.resultados,
           alTocar: () => context.go(seleccion.ruta(campana.id, 'resultados')),
         ),
-        _Pestana(
-          texto: 'Por revisar',
-          cantidad: porRevisar,
-          color: color,
-          activa: seccion == Seccion.revision,
-          alTocar: () => context.go(seleccion.ruta(campana.id, 'revision')),
-        ),
+        if (sesion.puede(Permiso.procesar))
+          _Pestana(
+            texto: 'Por revisar',
+            cantidad: porRevisar,
+            color: color,
+            activa: seccion == Seccion.revision,
+            alTocar: () => context.go(seleccion.ruta(campana.id, 'revision')),
+          ),
         _Pestana(
           texto: 'Documentos',
           color: color,
@@ -83,7 +89,7 @@ class Marco extends StatelessWidget {
                   data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: color?.encima)),
                   child: Row(
                     children: [
-                      if (!presentando)
+                      if (!presentando && !sesion.deUnaSolaCampana)
                         IconButton(
                           tooltip: 'Cambiar de campaña',
                           onPressed: () => context.go('/'),
@@ -97,20 +103,21 @@ class Marco extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(color: color?.encima),
                         ),
                       ),
-                      if (!presentando)
+                      if (!presentando && sesion.puede(Permiso.administrar))
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: BotonDeAlertas(api: api, version: version),
                         ),
-                      if (!angosto) secciones,
-                      BotonDePresentacion(campanaId: campana.id),
+                      if (!angosto && conSecciones) secciones,
+                      if (sesion.puede(Permiso.procesar)) BotonDePresentacion(campanaId: campana.id),
                       IconButton(tooltip: 'Actualizar', onPressed: alActualizar, icon: const Icon(Icons.refresh)),
+                      if (!presentando) const MenuDeUsuario(),
                     ],
                   ),
                 ),
               ),
             ),
-            if (angosto)
+            if (angosto && conSecciones)
               Material(
                 color: fondo,
                 child: Padding(

@@ -27,6 +27,7 @@ import co.plataformaelectoral.dominio.ConsultaCenso;
 import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.EstadoApoyo;
 import co.plataformaelectoral.dominio.Origen;
+import co.plataformaelectoral.dominio.Permiso;
 import co.plataformaelectoral.dominio.Procedencia;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -175,6 +176,7 @@ class ApoyosController {
 
     @PostMapping("/apoyos")
     @ResponseStatus(HttpStatus.CREATED)
+    @Exige(value = Permiso.PROCESAR, anota = "Registró un apoyo")
     @Operation(summary = "Registrar un apoyo")
     ApoyoRespuesta registrar(@PathVariable UUID campanaId, @Valid @RequestBody NuevoApoyo datos) {
         Procedencia procedencia = Procedencia.de(
@@ -184,6 +186,7 @@ class ApoyosController {
     }
 
     @GetMapping("/apoyos")
+    @Exige(Permiso.VER)
     @Operation(summary = "Ver los apoyos de toda la campaña, de un líder (solo o con su gente) o de un grupo, en orden de llegada")
     List<ApoyoRespuesta> listar(
             @PathVariable UUID campanaId,
@@ -202,6 +205,7 @@ class ApoyosController {
     }
 
     @PostMapping("/apoyos/{apoyoId}/confirmacion")
+    @Exige(value = Permiso.PROCESAR, anota = "Confirmó un registro")
     @Operation(summary = "Confirmar un apoyo por revisar o mal escrito, con los datos correctos")
     ApoyoRespuesta confirmar(
             @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos) {
@@ -209,6 +213,7 @@ class ApoyosController {
     }
 
     @PostMapping("/apoyos/{apoyoId}/correccion")
+    @Exige(value = Permiso.PROCESAR, anota = "Corrigió un registro")
     @Operation(summary = "Corregir uno ya confirmado que se leyó mal. Con otra cédula, hay que consultarla de nuevo")
     ApoyoRespuesta corregir(
             @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody DatosCorrectos datos) {
@@ -216,6 +221,7 @@ class ApoyosController {
     }
 
     @PostMapping("/apoyos/{apoyoId}/descarte")
+    @Exige(value = Permiso.PROCESAR, anota = "Descartó un registro")
     @Operation(summary = "Descartar un apoyo por revisar o mal escrito, diciendo por qué")
     ApoyoRespuesta descartar(
             @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody Descarte datos) {
@@ -223,6 +229,7 @@ class ApoyosController {
     }
 
     @PostMapping("/apoyos/{apoyoId}/mal-escrita")
+    @Exige(value = Permiso.PROCESAR, anota = "Marcó una cédula como mal escrita")
     @Operation(summary = "Decir que el número imposible está escrito así en la hoja. No cuenta, y se puede corregir después")
     ApoyoRespuesta marcarMalEscrita(
             @PathVariable UUID campanaId, @PathVariable UUID apoyoId, @Valid @RequestBody MalEscrita datos) {
@@ -230,12 +237,14 @@ class ApoyosController {
     }
 
     @GetMapping("/resumen")
+    @Exige(Permiso.VER)
     @Operation(summary = "Ver los totales de cada líder y sublíder, con porcentajes")
     List<ResumenRespuesta> resumir(@PathVariable UUID campanaId) {
         return apoyos.resumirPorLider(campanaId).stream().map(ResumenRespuesta::de).toList();
     }
 
     @GetMapping("/explicacion")
+    @Exige(Permiso.VER)
     @Operation(summary = "Ver por qué no cuenta todo lo que entregó la campaña, un líder (solo o con su gente) o un grupo")
     Explicacion explicar(
             @PathVariable UUID campanaId,

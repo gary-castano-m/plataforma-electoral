@@ -20,4 +20,9 @@ class ErroresHttp {
         };
         return ProblemDetail.forStatusAndDetail(codigo, error.getMessage());
     }
+
+    @ExceptionHandler
+    ProblemDetail accesoNegado(AccesoNegado error) {
+        return ProblemDetail.forStatusAndDetail(error.codigo(), error.getMessage());
+    }
 }

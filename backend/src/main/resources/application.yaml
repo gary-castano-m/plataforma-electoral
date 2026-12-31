@@ -5,24 +5,45 @@ spring:
     compose:
       # Al cerrar el backend la base queda apagada, pero sus datos se conservan.
       lifecycle-management: start-and-stop
+  autoconfigure:
+    # Crea un usuario de ejemplo en memoria. Aqui los usuarios estan en la base.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   mvc:
     problemdetails:
       enabled: true
 
 server:
-  # Todavia no hay inicio de sesion: por eso el backend solo escucha en tu propio PC.
-  # No se abre a la red hasta el modulo de usuarios.
+  # Solo escucha en tu propio PC. Para abrirlo a la red falta el modulo de publicacion: HTTPS y COOKIE_SEGURA=true.
   address: 127.0.0.1
   # No es el 8080: en Windows lo ocupa el Apache que se instala con las herramientas de PostgreSQL.
   port: 8090
+  servlet:
+    session:
+      # Sin usarla. Con la web abierta como administrador no se vence: pregunta por las alertas cada minuto.
+      timeout: 2h
+      tracking-modes: cookie
+      cookie:
+        name: SESION
+        # El codigo de la pagina no la puede leer, y no viaja si el pedido nace en otra pagina.
+        http-only: true
+        same-site: strict
+        # Solo por HTTPS. En tu PC no hay, asi que se enciende al publicar.
+        secure: ${COOKIE_SEGURA:false}
 
 springdoc:
   swagger-ui:
     path: /
-    # En el orden de los pasos: 1. Campañas, 2. Líderes...
+    # En el orden de los pasos: 0. Entrar, 1. Campañas, 2. Líderes...
     tags-sorter: alpha
+    csrf:
+      enabled: true
 
 plataforma:
+  administrador:
+    # Con lo que entra el dueno la primera vez. Despues se cambia en la web.
+    usuario: ${ADMINISTRADOR_USUARIO:gary}
+    # Si olvida su contrasena: se enciende una vez con esto en true, y la consola muestra una temporal.
+    recuperar: ${RECUPERAR_ADMINISTRADOR:false}
   documentos:
     # Solo para desarrollo, dentro de backend/ y fuera de Git. En la nube van a Cloud Storage.
     carpeta: ${DOCUMENTOS_CARPETA:documentos-locales}

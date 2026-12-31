@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -30,6 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** Todo el recorrido, de la petición HTTP a un PostgreSQL de verdad. Cada prueba crea sus propias campañas. */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(EntraElAdministrador.class)
 @Testcontainers
 class ApiTest {
 
@@ -579,7 +581,7 @@ class ApiTest {
         apoyo(marta, CEDULA, "DIGITACION");
 
         Respuesta fuera = post("/validacion", Map.of("cedula", CEDULA, "resultado", "FUERA_DEL_CENSO",
-                "novedad", "No se encuentra en el censo", "consultadoPor", "Gary"));
+                "novedad", "No se encuentra en el censo"));
 
         assertThat(fuera.<String>leer("$[0].situacion")).isEqualTo("FUERA_DEL_CENSO");
         assertThat(fuera.<String>leer("$[0].advertencia")).contains("(\"No se encuentra en el censo\")");
@@ -612,7 +614,7 @@ class ApiTest {
         // La otra campaña no ha dicho a qué cargo aspira: todavía no puede validar.
         assertThat(pedir(HttpMethod.GET, "/api/campanas/" + otra + "/validacion/pendientes", null).codigo())
                 .isEqualTo(409);
-        assertThat(post("/validacion", Map.of("cedula", CEDULA, "resultado", "EN_CENSO", "consultadoPor", "Gary"))
+        assertThat(post("/validacion", Map.of("cedula", CEDULA, "resultado", "EN_CENSO"))
                 .codigo()).isEqualTo(400);
     }
 
@@ -677,7 +679,7 @@ class ApiTest {
         apoyo(marta, CEDULA, "DIGITACION");
         territorio("EDIL", "Cartagena", "De la Virgen y Turística");
         Map<String, Object> respuesta = new java.util.HashMap<>(Map.of("cedula", CEDULA, "resultado", "EN_CENSO",
-                "departamento", "BOLIVAR", "municipio", "CARTAGENA", "puesto", "Arroyo de Piedra", "consultadoPor", "Gary"));
+                "departamento", "BOLIVAR", "municipio", "CARTAGENA", "puesto", "Arroyo de Piedra"));
 
         Respuesta sugerida = post("/validacion", respuesta);
         assertThat(sugerida.<String>leer("$[0].censo.localidadSugerida")).isEqualTo("LOC. 2 LA VIRGEN Y TURISTICA");
@@ -1036,7 +1038,7 @@ class ApiTest {
 
     private Respuesta votaEn(String cedula, String departamento, String municipio) {
         return post("/validacion", Map.of("cedula", cedula, "resultado", "EN_CENSO", "departamento", departamento,
-                "municipio", municipio, "puesto", "COLEGIO DE PRUEBA", "mesa", "4", "consultadoPor", "Gary"));
+                "municipio", municipio, "puesto", "COLEGIO DE PRUEBA", "mesa", "4"));
     }
 
     /** Una hoja inventada con personas de números seguidos, a partir de 1900000000 + desde. */

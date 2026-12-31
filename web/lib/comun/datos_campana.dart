@@ -32,7 +32,8 @@ class _DatosCampanaState extends State<DatosCampana> {
 
   void _actualizar() => setState(() {
     _version++;
-    _datos = _pedir();
+    // Si la sesión terminó, la pantalla se cierra antes de poder mostrar el error, y no es una falla.
+    _datos = _pedir()..ignore();
   });
 
   @override

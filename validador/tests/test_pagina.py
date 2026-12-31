@@ -94,7 +94,7 @@ class PlataformaDePrueba:
     def pendientes(self, campana, cuantas):
         return [{"cedula": c, "nombres": ["Ana Prueba"], "puestos": []} for c in self.cedulas]
 
-    def anotar(self, campana, cedula, respuesta, quien):
+    def anotar(self, campana, cedula, respuesta):
         self.anotadas[cedula] = respuesta.resultado
         return [
             {
@@ -122,6 +122,6 @@ class PaginaConPersona(Pagina):
 def test_que_no_este_en_el_censo_lo_confirma_la_persona(ventana, direccion, contesta, anotadas):
     plataforma = PlataformaDePrueba("1900000101", "1900000110")
 
-    validar(plataforma, "x", PaginaConPersona(ventana, direccion), "Gary", 20, lambda _: contesta)
+    validar(plataforma, "x", PaginaConPersona(ventana, direccion), 20, lambda _: contesta)
 
     assert plataforma.anotadas == anotadas

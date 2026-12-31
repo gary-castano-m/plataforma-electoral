@@ -143,6 +143,7 @@ Los CSV se quedan en la carpeta. Para ver esos registros en la web hay que envia
 python -m extractor.enviar "C:\ruta\Listados" "C:\ruta\Listados\Edil - Eva Gil\Marta Gómez\2026-12-24"
 ```
 
+- Pide tu usuario y tu contraseña de la plataforma. La contraseña no se ve mientras la escribes ni queda guardada. Sirve el usuario del administrador o el de un asistente administrativo con esa campaña asignada.
 - La campaña sale de la carpeta. La primera vez, en la plataforma debe llamarse igual. Así un listado no termina en otra por escribir mal un nombre.
 - Después de ese primer envío queda anotado cuál es en `campana.json`. Si allá cambian la ficha y con ella el nombre, los envíos siguen llegando a la misma campaña, con un aviso.
 - Sube cada archivo original y, amarrados a él, los registros que se leyeron ([decisión 0015](../docs/decisiones/0015-de-la-lectura-a-la-campana.md)).
@@ -150,7 +151,7 @@ python -m extractor.enviar "C:\ruta\Listados" "C:\ruta\Listados\Edil - Eva Gil\M
 - Si alguien se parece a un líder que ya está, la plataforma pregunta y no lo crea. Si es la misma persona, se corrige la carpeta. Si es otra, se registra en la plataforma confirmando que lo es, y se repite el envío.
 - Se puede repetir: antes de subir pregunta qué hay, así que no duplica y sigue donde quedó si algo se cortó.
 - Las entregas de una persona se envían en orden de fecha.
-- Por ahora solo envía a `127.0.0.1`, porque la plataforma todavía no pide contraseña.
+- Por ahora solo envía a `127.0.0.1`: sin HTTPS, la contraseña y los datos viajarían legibles por la red.
 
 **Las imágenes de las hojas sí llegan a Claude**, o sea a los servidores de Anthropic. Úsalo solo con listados que tengas autorización para tratar.
 

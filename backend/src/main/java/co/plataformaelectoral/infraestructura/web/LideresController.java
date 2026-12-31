@@ -19,6 +19,7 @@ import co.plataformaelectoral.aplicacion.GestionLideres;
 import co.plataformaelectoral.aplicacion.LiderEncontrado;
 import co.plataformaelectoral.aplicacion.Parecido;
 import co.plataformaelectoral.dominio.Lider;
+import co.plataformaelectoral.dominio.Permiso;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -79,6 +80,7 @@ class LideresController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Exige(value = Permiso.RECIBIR, anota = "Inscribió a un líder o sublíder")
     @Operation(summary = "Crear un líder o un sublíder. Si alguien de la campaña se parece, responde 409 y dice quién")
     LiderRespuesta crear(@PathVariable UUID campanaId, @Valid @RequestBody NuevoLider datos) {
         return LiderRespuesta.de(lideres.inscribir(campanaId, datos.nombre(), datos.liderPadreId(), datos.cedula(),
@@ -86,6 +88,7 @@ class LideresController {
     }
 
     @GetMapping("/directorio")
+    @Exige(Permiso.RECIBIR)
     @Operation(summary = "Buscar a un líder o sublíder de la campaña por cédula, celular o nombre, antes de crearlo")
     List<EncontradoRespuesta> buscar(
             @PathVariable UUID campanaId, @RequestParam(required = false) String cedula,
@@ -95,6 +98,7 @@ class LideresController {
     }
 
     @PutMapping("/{liderId}/cedula")
+    @Exige(value = Permiso.PROCESAR, anota = "Cambió la cédula de un líder")
     @Operation(summary = "Anotar la cédula de un líder o sublíder. Opcional: distingue a dos que se llaman igual")
     LiderRespuesta anotarCedula(
             @PathVariable UUID campanaId, @PathVariable UUID liderId, @RequestBody CedulaDelLider datos) {
@@ -102,6 +106,7 @@ class LideresController {
     }
 
     @PutMapping("/{liderId}/contacto")
+    @Exige(value = Permiso.PROCESAR, anota = "Cambió el celular o el apodo de un líder")
     @Operation(summary = "Anotar el celular y el apodo de un líder o sublíder. Son opcionales y ayudan a reconocerlo")
     LiderRespuesta anotarContacto(
             @PathVariable UUID campanaId, @PathVariable UUID liderId, @Valid @RequestBody ContactoDelLider datos) {
@@ -109,6 +114,7 @@ class LideresController {
     }
 
     @GetMapping
+    @Exige(Permiso.VER)
     @Operation(summary = "Ver los líderes de la campaña")
     List<LiderRespuesta> listar(@PathVariable UUID campanaId) {
         return lideres.listar(campanaId).stream().map(LiderRespuesta::de).toList();

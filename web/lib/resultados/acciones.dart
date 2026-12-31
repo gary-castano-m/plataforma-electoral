@@ -5,6 +5,7 @@ import '../comun/pedir_nombre.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../lideres/dialogo_lider.dart';
+import '../sesion/sesion.dart';
 import 'seleccion.dart';
 
 /// Lo que se puede hacer según lo que se está mirando: en la campaña, cambiar su ficha y agregar líderes y grupos;
@@ -33,6 +34,7 @@ class Acciones extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final conFicha = Sesion.de(context).puede(Permiso.administrar);
     final lider = estructura.porId[seleccion.liderId];
     final grupo = estructura.grupo(seleccion.grupoId ?? '');
     final ficha = _boton(
@@ -40,7 +42,7 @@ class Acciones extends StatelessWidget {
       campana.candidato == null ? 'Completar la ficha del candidato' : 'Cambiar la ficha del candidato',
       () => _cambiarFicha(context),
     );
-    if (soloFicha) return Wrap(children: [ficha]);
+    if (soloFicha) return Wrap(children: [if (conFicha) ficha]);
     return Wrap(
       spacing: 12,
       runSpacing: 8,
@@ -50,7 +52,7 @@ class Acciones extends StatelessWidget {
         else
           _boton(Icons.person_add_alt, 'Agregar líder', () => _agregarLider(context, grupo: grupo)),
         if (seleccion.esCampana) _boton(Icons.group_add_outlined, 'Nuevo grupo', () => _agregarGrupo(context)),
-        if (seleccion.esCampana) ficha,
+        if (seleccion.esCampana && conFicha) ficha,
         if (lider != null) _boton(Icons.badge_outlined, 'Sus datos', () => _completarDatos(context, lider)),
         // Un sublíder está en el grupo de su líder, así que el suyo no se elige.
         if (lider != null && lider.padreId == null && estructura.grupos.isNotEmpty)

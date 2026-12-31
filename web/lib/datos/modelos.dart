@@ -748,3 +748,108 @@ class PosibleMismo {
   final String otroLiderId;
   final String pregunta;
 }
+
+/// Lo que se puede hacer. Son los mismos del backend, que es quien los hace cumplir.
+enum Permiso { ver, recibir, procesar, administrar }
+
+enum Rol {
+  asistente('ASISTENTE', 'Asistente administrativo', 'Trabaja contigo en las campañas que le asignes.'),
+  asistenteDeCliente(
+    'ASISTENTE_DE_CLIENTE',
+    'Asistente del candidato',
+    'Sube listados e inscribe líderes en su campaña. No borra ni valida.',
+    deUnaSolaCampana: true,
+  ),
+  cliente('CLIENTE', 'Candidato', 'Solo mira los resultados de su campaña.', deUnaSolaCampana: true),
+  administrador('ADMINISTRADOR', 'Administrador', 'Puede todo, en todas las campañas.');
+
+  const Rol(this.codigo, this.nombre, this.explicacion, {this.deUnaSolaCampana = false});
+
+  factory Rol.deCodigo(Object? codigo) => values.firstWhere((rol) => rol.codigo == codigo);
+
+  final String codigo;
+  final String nombre;
+  final String explicacion;
+  final bool deUnaSolaCampana;
+}
+
+/// Quien entró.
+class UsuarioActual {
+  const UsuarioActual({
+    required this.nombre,
+    required this.rol,
+    required this.permisos,
+    required this.debeCambiarClave,
+  });
+
+  factory UsuarioActual.deJson(Map<String, dynamic> json) => UsuarioActual(
+    nombre: json['nombre'] as String,
+    rol: Rol.deCodigo(json['rol']),
+    permisos: {for (final p in json['permisos'] as List) Permiso.values.byName((p as String).toLowerCase())},
+    debeCambiarClave: json['debeCambiarClave'] as bool,
+  );
+
+  final String nombre;
+  final Rol rol;
+  final Set<Permiso> permisos;
+
+  /// Entró con una temporal: no puede hacer nada más hasta escoger la suya.
+  final bool debeCambiarClave;
+}
+
+/// Uno de los que pueden entrar, como lo ve el administrador.
+class Usuario {
+  const Usuario({
+    required this.id,
+    required this.usuario,
+    required this.nombre,
+    required this.rol,
+    required this.campanas,
+    required this.activo,
+    this.ultimaEntradaEn,
+  });
+
+  factory Usuario.deJson(Map<String, dynamic> json) => Usuario(
+    id: json['id'] as String,
+    usuario: json['usuario'] as String,
+    nombre: json['nombre'] as String,
+    rol: Rol.deCodigo(json['rol']),
+    campanas: {...(json['campanas'] as List).cast<String>()},
+    activo: json['activo'] as bool,
+    ultimaEntradaEn: DateTime.tryParse(json['ultimaEntradaEn'] as String? ?? '')?.toLocal(),
+  );
+
+  final String id;
+
+  /// Con lo que entra: "marta.perez".
+  final String usuario;
+  final String nombre;
+  final Rol rol;
+
+  /// Los id de las campañas a las que llega. Vacío en el administrador, que llega a todas.
+  final Set<String> campanas;
+  final bool activo;
+
+  /// `null` si nunca ha entrado.
+  final DateTime? ultimaEntradaEn;
+}
+
+typedef DatosDeUsuario = ({String usuario, String nombre, Rol rol, Set<String> campanas});
+
+/// Un usuario con la contraseña temporal que se le acaba de dar.
+typedef ClaveEntregada = ({Usuario usuario, String clave});
+
+/// Algo que hizo un usuario.
+class Actividad {
+  const Actividad({required this.accion, required this.ocurrioEn, this.campana});
+
+  factory Actividad.deJson(Map<String, dynamic> json) => Actividad(
+    accion: json['accion'] as String,
+    ocurrioEn: DateTime.parse(json['ocurrioEn'] as String).toLocal(),
+    campana: json['campana'] as String?,
+  );
+
+  final String accion;
+  final DateTime ocurrioEn;
+  final String? campana;
+}

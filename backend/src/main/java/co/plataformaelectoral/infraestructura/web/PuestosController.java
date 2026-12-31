@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import co.plataformaelectoral.aplicacion.ConsultaPuestos;
+import co.plataformaelectoral.dominio.Permiso;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,6 +23,7 @@ class PuestosController {
     }
 
     @GetMapping
+    @Exige(Permiso.VER)
     @Operation(summary = "Ver los puestos de votación de la lista vigente, de un municipio o de todos")
     ConsultaPuestos.Lista buscar(
             @Parameter(example = "Mompox") @RequestParam(required = false) String municipio,

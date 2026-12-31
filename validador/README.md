@@ -38,7 +38,7 @@ Todo lo consultado antes del 30 de septiembre de 2027 queda como **provisional**
 El ensayo abre una página inventada en tu propio computador. No toca la de la Registraduría.
 
 1. **Enciende la plataforma.** Abre una terminal en `backend/` y sigue su [README](../backend/README.md). Déjala abierta.
-2. **Crea la campaña.** En <http://localhost:8090>, crea una llamada `Campaña de ensayo` (el nombre debe tener la palabra "ensayo") y copia su `id`.
+2. **Crea la campaña.** En <http://localhost:8090>, ejecuta **Entrar** con tu usuario, crea una llamada `Campaña de ensayo` (el nombre debe tener la palabra "ensayo") y copia su `id`.
 3. **Dile a qué aspira.** En `PUT /api/campanas/{campanaId}/territorio`: cargo `ALCALDIA`, departamento `Bolívar`, municipio `Cartagena`.
 4. **Crea un líder** y registra cuatro apoyos con origen `DIGITACION` y estas cédulas: `1900000101`, `1900000108`, `1900000109` y `1900000110`.
 5. **Instala el validador.** En otra terminal, dentro de `validador/`:
@@ -52,8 +52,10 @@ El ensayo abre una página inventada en tu propio computador. No toca la de la R
 6. **Empieza:**
 
    ```powershell
-   .venv\Scripts\python -m validador --ensayo --campana "Campaña de ensayo" --quien "Gary"
+   .venv\Scripts\python -m validador --ensayo --campana "Campaña de ensayo"
    ```
+
+   Escribe tu usuario y tu contraseña de la plataforma. Cada consulta queda a nombre de quien entró.
 
 7. **En el navegador**, marca la casilla y pulsa **Consultar**. Repite con cada una. En la última, la terminal te pregunta si de verdad no está en el censo: escribe `s`.
 

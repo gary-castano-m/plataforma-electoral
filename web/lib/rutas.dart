@@ -9,14 +9,27 @@ import 'presentacion/presentacion.dart';
 import 'resultados/pantalla_resultados.dart';
 import 'resultados/seleccion.dart';
 import 'revision/pantalla_revision.dart';
+import 'sesion/pantalla_clave.dart';
+import 'sesion/pantalla_entrar.dart';
+import 'sesion/sesion.dart';
+import 'usuarios/pantalla_usuarios.dart';
 
 /// Cada pantalla tiene su dirección, y lo que se está mirando también va en ella. Por eso funcionan el botón
 /// de atrás del navegador, recargar la página y guardar un enlace.
-GoRouter crearRutas(Api api, String inicial, Presentacion presentacion) => GoRouter(
+GoRouter crearRutas(Api api, String inicial, Sesion sesion, Presentacion presentacion) => GoRouter(
   initialLocation: inicial,
-  refreshListenable: presentacion,
-  redirect: (_, estado) => presentacion.desviar(estado.uri),
+  refreshListenable: Listenable.merge([sesion, presentacion]),
+  redirect: (_, estado) {
+    final entrando = sesion.usuario == null || sesion.usuario!.debeCambiarClave;
+    return sesion.desviar(estado.uri) ?? (entrando ? null : presentacion.desviar(estado.uri));
+  },
   routes: [
+    GoRoute(path: '/entrar', builder: (_, _) => const PantallaEntrar()),
+    GoRoute(path: '/clave', builder: (_, _) => const PantallaClave()),
+    GoRoute(
+      path: '/usuarios',
+      builder: (_, _) => PantallaUsuarios(api: api),
+    ),
     GoRoute(
       path: '/',
       builder: (_, _) => PantallaCampanas(api: api),

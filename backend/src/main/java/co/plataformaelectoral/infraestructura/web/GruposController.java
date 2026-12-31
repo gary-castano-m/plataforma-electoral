@@ -18,6 +18,7 @@ import co.plataformaelectoral.aplicacion.GestionApoyos;
 import co.plataformaelectoral.aplicacion.GestionGrupos;
 import co.plataformaelectoral.aplicacion.ResumenGrupo;
 import co.plataformaelectoral.dominio.Grupo;
+import co.plataformaelectoral.dominio.Permiso;
 import co.plataformaelectoral.infraestructura.web.ApoyosController.TotalesRespuesta;
 import co.plataformaelectoral.infraestructura.web.LideresController.LiderRespuesta;
 import io.swagger.v3.oas.annotations.Operation;
@@ -63,24 +64,28 @@ class GruposController {
 
     @PostMapping("/grupos")
     @ResponseStatus(HttpStatus.CREATED)
+    @Exige(value = Permiso.PROCESAR, anota = "Creó un grupo")
     @Operation(summary = "Crear un grupo")
     GrupoRespuesta crear(@PathVariable UUID campanaId, @RequestBody NuevoGrupo datos) {
         return GrupoRespuesta.de(grupos.crear(campanaId, datos.nombre()));
     }
 
     @GetMapping("/grupos")
+    @Exige(Permiso.VER)
     @Operation(summary = "Ver los grupos de la campaña")
     List<GrupoRespuesta> listar(@PathVariable UUID campanaId) {
         return grupos.listar(campanaId).stream().map(GrupoRespuesta::de).toList();
     }
 
     @GetMapping("/grupos/resumen")
+    @Exige(Permiso.VER)
     @Operation(summary = "Ver los totales de cada grupo, con porcentajes")
     List<ResumenGrupoRespuesta> resumir(@PathVariable UUID campanaId) {
         return apoyos.resumirPorGrupo(campanaId).stream().map(ResumenGrupoRespuesta::de).toList();
     }
 
     @PutMapping("/lideres/{liderId}/grupo")
+    @Exige(value = Permiso.PROCESAR, anota = "Metió a un líder en un grupo")
     @Operation(summary = "Meter a un líder en un grupo; sus sublíderes entran con él. Si estaba en otro, se cambia")
     LiderRespuesta meter(
             @PathVariable UUID campanaId, @PathVariable UUID liderId, @Valid @RequestBody GrupoDelLider datos) {
@@ -88,6 +93,7 @@ class GruposController {
     }
 
     @DeleteMapping("/lideres/{liderId}/grupo")
+    @Exige(value = Permiso.PROCESAR, anota = "Sacó a un líder de su grupo")
     @Operation(summary = "Sacar a un líder de su grupo")
     LiderRespuesta sacar(@PathVariable UUID campanaId, @PathVariable UUID liderId) {
         return LiderRespuesta.de(grupos.ubicarLider(campanaId, liderId, null));
