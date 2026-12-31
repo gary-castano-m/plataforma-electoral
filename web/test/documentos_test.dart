@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:plataforma_web/datos/modelos.dart';
 
 import 'apoyo_de_pruebas.dart';
 
@@ -29,9 +28,20 @@ XFile archivo(String nombre, [String contenido = '%PDF-inventado']) {
 
 Future<void> elegir(WidgetTester tester, List<XFile> archivos) async {
   FileSelectorPlatform.instance = SelectorFalso(archivos);
+  await tester.ensureVisible(find.text('Elegir archivos'));
   await tester.tap(find.text('Elegir archivos'));
   await tester.pumpAndSettle();
 }
+
+Future<void> buscar(WidgetTester tester, String campo, String texto) async {
+  await tester.enterText(find.widgetWithText(TextField, campo), texto);
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(FilledButton, 'Buscar'));
+  await tester.pumpAndSettle();
+}
+
+VoidCallback? botonDeSubir(WidgetTester tester) =>
+    tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Subir 1 archivo')).onPressed;
 
 void main() {
   setUpAll(prepararIdioma);
@@ -39,20 +49,58 @@ void main() {
   testWidgets('sin elegir el líder no se puede subir nada', (tester) async {
     await abrir(tester, BackendFalso(), '/campanas/c1/documentos');
     await elegir(tester, [archivo('hoja-1.pdf')]);
-    expect(find.text('Primero elige de quién son.'), findsOne);
-    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(find.text('Primero busca quién lo entrega.'), findsOne);
+    expect(botonDeSubir(tester), isNull);
   });
 
-  testWidgets('elegir el líder no pierde los archivos que ya estaban', (tester) async {
-    await abrir(tester, BackendFalso(), '/campanas/c1/documentos');
+  testWidgets('encontrar al líder en el directorio no pierde los archivos que ya estaban', (tester) async {
+    final backend = BackendFalso()..encontrados.add(encontrado());
+    await abrir(tester, backend, '/campanas/c1/documentos');
     await elegir(tester, [archivo('hoja-1.pdf')]);
-    await tester.tap(find.byType(DropdownMenu<Lider>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Marta').last);
+    await buscar(tester, 'Celular', ' 300 000 0001 ');
+    expect(backend.pedidosA('/directorio').single.url.queryParameters, {'celular': '300 000 0001'});
+    expect(find.textContaining('L-0007, "La Mona", trabaja para Julio'), findsOne);
+    expect(find.textContaining('Ha entregado 3 documentos'), findsOne);
+    await tester.tap(find.text('Es este'));
     await tester.pumpAndSettle();
     expect(find.text('hoja-1.pdf'), findsOne);
     expect(find.text('Documentos de Marta'), findsOne);
-    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+    expect(botonDeSubir(tester), isNotNull);
+  });
+
+  testWidgets('si no está, se inscribe con lo ya escrito y queda elegido', (tester) async {
+    final backend = BackendFalso();
+    await abrir(tester, backend, '/campanas/c1/documentos');
+    await elegir(tester, [archivo('hoja-1.pdf')]);
+    await buscar(tester, 'Nombre o apodo', 'Pablo');
+    expect(find.text('Nadie de esta campaña coincide.'), findsOne);
+    await tester.tap(find.text('Inscribirlo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Inscribir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Documentos de Pablo'), findsOne);
+    expect(find.text('Falta su cédula y su celular. Con eso es más fácil reconocerlo la próxima vez.'), findsOne);
+    expect(botonDeSubir(tester), isNotNull);
+  });
+
+  testWidgets('cambiar lo buscado esconde lo encontrado', (tester) async {
+    await abrir(tester, BackendFalso()..encontrados.add(encontrado()), '/campanas/c1/documentos');
+    await buscar(tester, 'Nombre o apodo', 'Marta');
+    expect(find.text('Es este'), findsOne);
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre o apodo'), 'Pablo');
+    await tester.pumpAndSettle();
+    expect(find.text('Es este'), findsNothing);
+  });
+
+  testWidgets('queda anotado quién recibió el listado', (tester) async {
+    final backend = BackendFalso();
+    await abrir(tester, backend, '/campanas/c1/documentos?lider=marta');
+    await elegir(tester, [archivo('hoja-1.pdf')]);
+    await tester.enterText(find.widgetWithText(TextField, 'Quién lo recibe (opcional)'), 'Rosa');
+    await tester.tap(find.text('Subir 1 archivo'));
+    await tester.pumpAndSettle();
+    expect(backend.pedidosA('/lideres/marta/documentos').single.url.queryParameters['recibidoPor'], 'Rosa');
+    expect(find.textContaining('Lo recibió Rosa'), findsOne);
   });
 
   testWidgets('sube cada archivo al líder elegido, y el que falla queda con su motivo', (tester) async {

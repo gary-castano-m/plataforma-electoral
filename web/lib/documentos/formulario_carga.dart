@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../comun/formatos.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import '../lideres/buscar_lider.dart';
+import '../lideres/dialogo_lider.dart';
 import '../tema.dart';
 
 /// Un archivo elegido que todavía no se ha guardado.
@@ -27,6 +29,7 @@ class FormularioCarga extends StatefulWidget {
     required this.estructura,
     required this.lider,
     required this.alElegirLider,
+    required this.alCambiarLideres,
     required this.alSubir,
     super.key,
   });
@@ -37,7 +40,12 @@ class FormularioCarga extends StatefulWidget {
 
   /// `null` si todavía no se ha elegido.
   final Lider? lider;
-  final ValueChanged<Lider> alElegirLider;
+
+  /// Recibe el id, o `null` para buscar a otro.
+  final ValueChanged<String?> alElegirLider;
+
+  /// Se inscribió a alguien o cambiaron sus datos.
+  final VoidCallback alCambiarLideres;
   final VoidCallback alSubir;
 
   @override
@@ -50,10 +58,17 @@ class _FormularioCargaState extends State<FormularioCarga> {
 
   final _pendientes = <_Pendiente>[];
   DateTime _entregadoEl = DateUtils.dateOnly(DateTime.now());
+  final _recibidoPor = TextEditingController();
   bool _encima = false;
   _Pendiente? _subiendo;
 
   bool get _ocupado => _subiendo != null;
+
+  @override
+  void dispose() {
+    _recibidoPor.dispose();
+    super.dispose();
+  }
 
   Future<void> _agregar(Iterable<XFile> archivos) async {
     for (final archivo in archivos) {
@@ -106,6 +121,7 @@ class _FormularioCargaState extends State<FormularioCarga> {
           lider.id,
           nombre: pendiente.archivo.name,
           entregadoEl: fecha,
+          recibidoPor: _recibidoPor.text,
           contenido: await pendiente.archivo.readAsBytes(),
         );
         documento.estado == EstadoDocumento.repetido ? repetidos++ : guardados++;
@@ -155,39 +171,27 @@ class _FormularioCargaState extends State<FormularioCarga> {
     final textos = Theme.of(context).textTheme;
     final lider = widget.lider;
     final porSubir = _pendientes.where((p) => p.tamano <= _tamanoMaximo).length;
-    final lideres = widget.estructura.porId.values;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (lider == null)
+          BuscarLider(
+            api: widget.api,
+            campanaId: widget.campanaId,
+            estructura: widget.estructura,
+            alElegir: widget.alElegirLider,
+            alInscribir: (id) {
+              widget.alCambiarLideres();
+              widget.alElegirLider(id);
+            },
+          )
+        else
+          _quienEntrega(context, lider),
+        const SizedBox(height: 20),
         Wrap(
           spacing: 16,
           runSpacing: 16,
           children: [
-            DropdownMenu<Lider>(
-              key: ValueKey(lider?.id),
-              width: 320,
-              label: const Text('De quién son'),
-              enabled: !_ocupado,
-              initialSelection: lider,
-              enableFilter: true,
-              requestFocusOnTap: true,
-              menuHeight: 420,
-              dropdownMenuEntries: [
-                for (final l in lideres)
-                  DropdownMenuEntry(
-                    value: l,
-                    label: l.nombre,
-                    // Puede haber dos personas con el mismo nombre: se distinguen por quién las trae.
-                    trailingIcon: switch (widget.estructura.encimaDe(l).lastOrNull) {
-                      final padre? => Text('de ${padre.nombre}', style: textos.bodySmall),
-                      null => null,
-                    },
-                  ),
-              ],
-              onSelected: (elegido) {
-                if (elegido != null) widget.alElegirLider(elegido);
-              },
-            ),
             SizedBox(
               // La misma altura del campo de al lado, que en computador es más bajo que en celular.
               height: 56 + Theme.of(context).visualDensity.baseSizeAdjustment.dy,
@@ -195,6 +199,15 @@ class _FormularioCargaState extends State<FormularioCarga> {
                 onPressed: _ocupado ? null : _elegirFecha,
                 icon: const Icon(Icons.event_outlined, size: 20),
                 label: Text('Los entregó el ${dia(_entregadoEl)}'),
+              ),
+            ),
+            SizedBox(
+              width: 260,
+              child: TextField(
+                controller: _recibidoPor,
+                enabled: !_ocupado,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Quién lo recibe (opcional)'),
               ),
             ),
           ],
@@ -218,7 +231,10 @@ class _FormularioCargaState extends State<FormularioCarga> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
             decoration: BoxDecoration(
               color: _encima ? Colores.acentoSuave : Colores.papel,
-              border: Border.all(color: _encima ? Colores.acento : Colores.linea, width: _encima ? 2 : 1),
+              border: Border.all(
+                color: _encima ? Theme.of(context).colorScheme.primary : Colores.linea,
+                width: _encima ? 2 : 1,
+              ),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
@@ -247,10 +263,53 @@ class _FormularioCargaState extends State<FormularioCarga> {
                 onPressed: lider == null || _ocupado || porSubir == 0 ? null : () => _subir(lider),
                 child: Text(_ocupado ? 'Subiendo…' : 'Subir ${contar(porSubir, 'archivo', 'archivos')}'),
               ),
-              if (lider == null) const Text('Primero elige de quién son.'),
+              if (lider == null) const Text('Primero busca quién lo entrega.'),
             ],
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _quienEntrega(BuildContext context, Lider lider) {
+    final textos = Theme.of(context).textTheme;
+    final padre = widget.estructura.encimaDe(lider).lastOrNull;
+    final faltan = [if (lider.cedula == null) 'cédula', if (lider.celular == null) 'celular'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Lo entrega', style: textos.bodySmall),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          children: [
+            Text(lider.nombre, style: textos.titleMedium),
+            if ([?lider.codigo, if (padre != null) 'trabaja para ${padre.nombre}'] case final quien
+                when quien.isNotEmpty)
+              Text(quien.join(', '), style: textos.bodySmall),
+            TextButton(onPressed: _ocupado ? null : () => widget.alElegirLider(null), child: const Text('Es otro')),
+          ],
+        ),
+        if (faltan.isNotEmpty)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(
+                'Falta su ${faltan.join(' y su ')}. Con eso es más fácil reconocerlo la próxima vez.',
+                style: textos.bodySmall,
+              ),
+              TextButton(
+                onPressed: _ocupado
+                    ? null
+                    : () async {
+                        final guardo = await completarDatos(context, widget.api, widget.campanaId, lider);
+                        if (guardo ?? false) widget.alCambiarLideres();
+                      },
+                child: const Text('Completar'),
+              ),
+            ],
+          ),
       ],
     );
   }

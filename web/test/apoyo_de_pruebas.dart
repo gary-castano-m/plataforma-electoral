@@ -31,6 +31,14 @@ class BackendFalso {
   /// Si no es `null`, la confirmación se rechaza con este texto.
   String? rechazo;
 
+  /// Con lo que responde el directorio, busquen lo que busquen.
+  final encontrados = <Map<String, dynamic>>[];
+
+  /// Si no es `null`, inscribir a alguien se contesta con esta pregunta hasta que digan que es otra persona.
+  String? pregunta;
+  final porAclarar = <Map<String, dynamic>>[];
+  final _inscritos = <Map<String, dynamic>>[];
+
   /// Los nombres que el backend no acepta al subir.
   final noSirven = <String>{};
   final documentos = <Map<String, dynamic>>[];
@@ -67,8 +75,22 @@ class BackendFalso {
     if (ruta == '/api/campanas' && pedido.method == 'POST') {
       return _json(_guardarFicha((jsonDecode(pedido.body) as Map<String, dynamic>)['ficha']), 201);
     }
-    if (ruta.endsWith('/grupo') ||
-        (pedido.method == 'POST' && (ruta.endsWith('/lideres') || ruta.endsWith('/grupos')))) {
+    if (ruta.endsWith('/directorio')) return _json(encontrados);
+    if (ruta.startsWith('/api/identidades')) {
+      if (pedido.method == 'GET') return _json(porAclarar);
+      porAclarar.clear();
+      return ruta.endsWith('/distincion') ? http.Response('', 204) : _json([]);
+    }
+    if (ruta.endsWith('/contacto')) return _json({'id': 'marta'});
+    if (pedido.method == 'POST' && ruta.endsWith('/lideres')) {
+      final datos = jsonDecode(pedido.body) as Map<String, dynamic>;
+      if (pregunta case final pregunta? when datos['esOtraPersona'] != true) {
+        return _json({'status': 409, 'detail': pregunta}, 409);
+      }
+      _inscritos.add(datos);
+      return _json({'id': 'nuevo'}, 201);
+    }
+    if (ruta.endsWith('/grupo') || (pedido.method == 'POST' && ruta.endsWith('/grupos'))) {
       return _json({'id': 'nuevo'});
     }
     if (ruta.startsWith('/api/alertas')) {
@@ -90,7 +112,14 @@ class BackendFalso {
     }
     if (ruta.endsWith('/lideres')) {
       return _json([
-        {'id': 'marta', 'nombre': 'Marta', 'liderPadreId': null, 'grupoId': 'g1'},
+        {
+          'id': 'marta',
+          'codigo': 'L-0007',
+          'nombre': 'Marta',
+          'celular': '3000000001',
+          'liderPadreId': null,
+          'grupoId': 'g1',
+        },
         {'id': 'sara', 'nombre': 'Sara', 'liderPadreId': 'marta', 'grupoId': null},
         {'id': 'julio', 'nombre': 'Julio', 'liderPadreId': null, 'grupoId': null},
       ]);
@@ -149,6 +178,14 @@ class BackendFalso {
           'propio': totales(sinValidar: 5, repetidosDespues: 2),
           'conSublideres': totales(sinValidar: 5, repetidosDespues: 2),
         },
+        for (final inscrito in _inscritos)
+          {
+            'liderId': 'nuevo',
+            'nombre': inscrito['nombre'],
+            'liderPadreId': inscrito['liderPadreId'],
+            'propio': totales(),
+            'conSublideres': totales(),
+          },
       ]);
     }
     if (ruta.endsWith('/apoyos')) {
@@ -165,6 +202,7 @@ class BackendFalso {
         'liderId': pedido.url.pathSegments[4],
         'entregadoPor': 'Marta',
         'entregadoEl': pedido.url.queryParameters['entregadoEl'],
+        'recibidoPor': pedido.url.queryParameters['recibidoPor'],
         'nombre': nombre,
         'tamano': pedido.bodyBytes.length,
         'estado': 'POR_LEER',
@@ -218,6 +256,28 @@ class BackendFalso {
   static http.Response _json(Object cuerpo, [int codigo = 200]) =>
       http.Response.bytes(utf8.encode(jsonEncode(cuerpo)), codigo);
 }
+
+/// Alguien del directorio que coincide con lo buscado.
+Map<String, dynamic> encontrado() => {
+  'lider': {'id': 'marta', 'codigo': 'L-0007', 'nombre': 'Marta', 'apodo': 'La Mona'},
+  'trabajaPara': 'Julio',
+  'motivo': 'CELULAR',
+  'entregas': 3,
+  'explicacion': 'Coincide el celular. Ha entregado 3 documentos; el último, el 21/12/2026.',
+};
+
+Map<String, dynamic> posibleMismo() => {
+  'motivo': 'NOMBRE',
+  'uno': {
+    'campana': 'Edil - Eva Gil',
+    'lider': {'id': 'marta'},
+  },
+  'otro': {
+    'campana': 'Alcaldía - Luis Paz',
+    'lider': {'id': 'm2'},
+  },
+  'pregunta': '¿Marta y Marta son la misma persona? Solo coincide el nombre.',
+};
 
 const partidoVerde = {'codigo': 'VERDE', 'nombre': 'Partido Verde de Prueba', 'color': '#2E9B3B', 'nota': null};
 const partidoRojo = {

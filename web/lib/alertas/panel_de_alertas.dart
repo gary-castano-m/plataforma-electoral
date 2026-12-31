@@ -8,6 +8,7 @@ import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../resultados/seleccion.dart';
 import '../tema.dart';
+import 'por_aclarar.dart';
 import 'vigilar_alertas.dart';
 
 /// Las alertas sin atender, completas. Va en la entrada, que es interna: nunca se le muestra a un candidato.
@@ -40,6 +41,7 @@ class PanelDeAlertas extends StatelessWidget {
             alerta: alerta,
             alAtender: consultar,
           ),
+        if (alertas != null) PorAclarar(api: api, alertas: alertas, alResolver: consultar),
       ],
     ),
   );
@@ -95,6 +97,13 @@ class _TarjetaDeAlerta extends StatelessWidget {
                 spacing: 12,
                 children: [
                   Text(alerta.explicacion, style: textos.bodyLarge),
+                  if (alerta.tipo == TipoAlerta.posibleMismoLider)
+                    BotonesParaAclarar(
+                      api: api,
+                      unLiderId: alerta.una.liderId,
+                      otroLiderId: alerta.otra.liderId,
+                      alResolver: alAtender,
+                    ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,

@@ -7,9 +7,12 @@ import 'modelos.dart';
 
 /// Un error que se le puede mostrar tal cual a la persona.
 class ErrorDeApi implements Exception {
-  const ErrorDeApi(this.mensaje);
+  const ErrorDeApi(this.mensaje, {this.esConflicto = false});
 
   final String mensaje;
+
+  /// Los datos sirven, pero chocan con lo que ya está. A veces basta con que la persona confirme.
+  final bool esConflicto;
 
   @override
   String toString() => mensaje;
@@ -78,12 +81,46 @@ class Api {
     cuerpo: {'municipio': puesto.municipio, 'puesto': puesto.puesto, 'localidad': localidad},
   );
 
-  /// Devuelve el id del nuevo. Con [padreId] es un sublíder.
-  Future<String> crearLider(String campanaId, String nombre, {String? padreId}) async {
+  /// Los de la campaña que coinciden con lo que se sepa: basta con un dato.
+  Future<List<LiderEncontrado>> buscarLider(
+    String campanaId, {
+    required String cedula,
+    required String celular,
+    required String nombre,
+  }) async {
+    final respuesta = await _pedir(
+      'GET',
+      '/api/campanas/$campanaId/lideres/directorio',
+      parametros: {
+        for (final (dato, valor) in [('cedula', cedula), ('celular', celular), ('nombre', nombre)])
+          if (valor.trim().isNotEmpty) dato: valor.trim(),
+      },
+    );
+    return _lista(respuesta).map(LiderEncontrado.deJson).toList();
+  }
+
+  /// Devuelve el id del nuevo. Con [padreId] es un sublíder. Si se parece a uno que ya está, el backend responde con un
+  /// conflicto, y solo lo crea con [esOtraPersona].
+  Future<String> crearLider(
+    String campanaId,
+    String nombre, {
+    required String cedula,
+    required String celular,
+    required String apodo,
+    required bool esOtraPersona,
+    String? padreId,
+  }) async {
     final respuesta = await _pedir(
       'POST',
       '/api/campanas/$campanaId/lideres',
-      cuerpo: {'nombre': nombre, 'liderPadreId': ?padreId},
+      cuerpo: {
+        'nombre': nombre,
+        'liderPadreId': ?padreId,
+        'cedula': cedula,
+        'celular': celular,
+        'apodo': apodo,
+        'esOtraPersona': esOtraPersona,
+      },
     );
     return (respuesta as Map<String, dynamic>)['id'] as String;
   }
@@ -91,6 +128,23 @@ class Api {
   /// Vacía, borra la que tenga.
   Future<void> anotarCedula(String campanaId, String liderId, String cedula) =>
       _pedir('PUT', '/api/campanas/$campanaId/lideres/$liderId/cedula', cuerpo: {'cedula': cedula});
+
+  /// Vacíos, borran lo que haya.
+  Future<void> anotarContacto(String campanaId, String liderId, {required String celular, required String apodo}) =>
+      _pedir('PUT', '/api/campanas/$campanaId/lideres/$liderId/contacto', cuerpo: {'celular': celular, 'apodo': apodo});
+
+  /// Líderes de campañas distintas que podrían ser la misma persona. Es interna, como las alertas.
+  Future<List<PosibleMismo>> porAclarar() async =>
+      _lista(await _pedir('GET', '/api/identidades/por-aclarar')).map(PosibleMismo.deJson).toList();
+
+  Future<void> unirLideres(String uno, String otro) =>
+      _pedir('POST', '/api/identidades/union', cuerpo: {'unLiderId': uno, 'otroLiderId': otro});
+
+  Future<void> distinguirLideres(String uno, String otro) =>
+      _pedir('POST', '/api/identidades/distincion', cuerpo: {'unLiderId': uno, 'otroLiderId': otro});
+
+  Future<void> separarLider(String liderId) =>
+      _pedir('POST', '/api/identidades/separacion', cuerpo: {'liderId': liderId});
 
   /// Las que faltan por atender, primero las más graves. Son internas: no se le muestran a un candidato.
   Future<List<Alerta>> alertas() async => _lista(await _pedir('GET', '/api/alertas')).map(Alerta.deJson).toList();
@@ -203,12 +257,17 @@ class Api {
     String liderId, {
     required String nombre,
     required DateTime entregadoEl,
+    required String recibidoPor,
     required Uint8List contenido,
   }) async {
     final respuesta = await _pedir(
       'POST',
       '/api/campanas/$campanaId/lideres/$liderId/documentos',
-      parametros: {'nombre': nombre, 'entregadoEl': entregadoEl.toIso8601String().substring(0, 10)},
+      parametros: {
+        'nombre': nombre,
+        'entregadoEl': entregadoEl.toIso8601String().substring(0, 10),
+        if (recibidoPor.trim().isNotEmpty) 'recibidoPor': recibidoPor.trim(),
+      },
       archivo: contenido,
     );
     return Documento.deJson(respuesta as Map<String, dynamic>);
@@ -249,6 +308,7 @@ class Api {
       final detalle = json is Map<String, dynamic> ? json['detail'] : null;
       throw ErrorDeApi(
         detalle is String ? detalle : 'El backend no pudo responder (error ${respuesta.statusCode}). Intenta otra vez.',
+        esConflicto: respuesta.statusCode == 409,
       );
     }
     return json;

@@ -106,12 +106,14 @@ class _DocumentosRecibidosState extends State<DocumentosRecibidos> {
     },
   );
 
-  static bool _mismaEntrega(Documento a, Documento b) => a.liderId == b.liderId && a.entregadoEl == b.entregadoEl;
+  static bool _mismaEntrega(Documento a, Documento b) =>
+      a.liderId == b.liderId && a.entregadoEl == b.entregadoEl && a.recibidoPor == b.recibidoPor;
 
   Widget _encabezado(BuildContext context, Documento documento) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 8),
     child: Text(
-      '${documento.entregadoPor}, ${dia(documento.entregadoEl)}',
+      '${documento.entregadoPor}, ${dia(documento.entregadoEl)}'
+      '${documento.recibidoPor == null ? '' : '. Lo recibió ${documento.recibidoPor}'}',
       style: Theme.of(context).textTheme.titleSmall,
     ),
   );

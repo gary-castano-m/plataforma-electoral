@@ -60,8 +60,11 @@ class _ListadoState extends State<Listado> {
       context,
       titulo: '¿En qué localidad queda ${puesto.puesto}?',
       etiqueta: 'Localidad',
+      inicial: puesto.sugerida ?? '',
       detalle:
-          'La Registraduría no lo dice. Con decirlo una vez sirve para todos los que votan ahí.'
+          'La Registraduría no lo dice. '
+          '${puesto.sugerida == null ? '' : 'La que sale escrita viene de la lista de puestos: confírmala. '}'
+          'Con decirlo una vez sirve para todos los que votan ahí.'
           '${suya == null ? '' : ' Cuentan si es $suya, la de la campaña.'}',
       accion: 'Guardar',
       guardar: (nombre) async {

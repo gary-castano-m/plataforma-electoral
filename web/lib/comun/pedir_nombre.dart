@@ -12,7 +12,6 @@ Future<T?> pedirNombre<T extends Object>(
   String inicial = '',
   bool opcional = false,
   String? detalle,
-  String? Function(String nombre)? advertencia,
 }) => showDialog<T>(
   context: context,
   builder: (_) => _PedirNombre<T>(
@@ -23,7 +22,6 @@ Future<T?> pedirNombre<T extends Object>(
     inicial: inicial,
     opcional: opcional,
     detalle: detalle,
-    advertencia: advertencia,
   ),
 );
 
@@ -36,7 +34,6 @@ class _PedirNombre<T extends Object> extends StatefulWidget {
     required this.inicial,
     required this.opcional,
     required this.detalle,
-    required this.advertencia,
   });
 
   final String titulo;
@@ -48,9 +45,6 @@ class _PedirNombre<T extends Object> extends StatefulWidget {
   /// Si se puede guardar vacío.
   final bool opcional;
   final String? detalle;
-
-  /// Algo que conviene saber antes de guardar, como que ya hay alguien con ese nombre. No lo impide.
-  final String? Function(String nombre)? advertencia;
 
   @override
   State<_PedirNombre<T>> createState() => _PedirNombreState<T>();
@@ -82,11 +76,7 @@ class _PedirNombreState<T extends Object> extends State<_PedirNombre<T>> {
           textCapitalization: TextCapitalization.words,
           // Con onSubmitted el campo perdería el foco, y si el nombre no sirve hay que poder seguir escribiendo.
           onEditingComplete: guardar,
-          decoration: InputDecoration(
-            labelText: widget.etiqueta,
-            helperText: widget.advertencia?.call(_nombre.text),
-            helperMaxLines: 3,
-          ),
+          decoration: InputDecoration(labelText: widget.etiqueta),
         ),
       ],
     ),
