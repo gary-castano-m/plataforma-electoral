@@ -126,7 +126,7 @@ class DocumentosPostgres implements Documentos {
     public List<ArchivoRepetido> repetidos(UUID campanaId, Set<UUID> lideres) {
         // Uno que ya se leyó no es repetido, aunque tenga otro igual antes: sus registros sí están.
         return jdbc.sql("""
-                select l.nombre as lider, d.entregado_el, d.nombre,
+                select d.lider_id, l.nombre as lider, d.entregado_el, d.nombre,
                        original.entregado_el as original_el, original.nombre as original_nombre,
                        (select count(*) from apoyo a
                         where a.campana_id = d.campana_id and a.documento_id = original.id) as registros
@@ -148,6 +148,7 @@ class DocumentosPostgres implements Documentos {
                 .param("campanaId", campanaId)
                 .param("lideres", lideres)
                 .query((fila, numero) -> new ArchivoRepetido(
+                        fila.getObject("lider_id", UUID.class),
                         fila.getString("lider"),
                         new Procedencia(fila.getObject("entregado_el", LocalDate.class), fila.getString("nombre"), null, null),
                         new Procedencia(fila.getObject("original_el", LocalDate.class),

@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -479,7 +478,7 @@ class ApoyosPostgres implements Apoyos {
                 ), mejor as (
                     select distinct on (cual) * from parejas order by cual, iguales desc, llegada
                 )
-                select l.nombre, h.entregado_el, h.archivo, h.hoja, h.duplicados,
+                select h.lider_id, l.nombre, h.entregado_el, h.archivo, h.hoja, h.duplicados,
                        o.entregado_el as original_el, o.archivo as original_archivo, o.hoja as original_hoja
                 from mejor m
                 join hojas h on h.cual = m.cual
@@ -493,6 +492,7 @@ class ApoyosPostgres implements Apoyos {
                 .param("minimoIguales", MINIMO_IGUALES)
                 .param("parteIgual", PARTE_IGUAL)
                 .query((fila, numero) -> new HojaRepetida(
+                        fila.getObject("lider_id", UUID.class),
                         fila.getString("nombre"),
                         new Procedencia(fila.getObject("entregado_el", LocalDate.class), fila.getString("archivo"),
                                 fila.getObject("hoja", Integer.class), null),
@@ -504,43 +504,41 @@ class ApoyosPostgres implements Apoyos {
     }
 
     @Override
-    public Map<String, Long> aQuienLeCuentanLosRepetidos(UUID campanaId, Set<UUID> lideres) {
+    public Map<UUID, Map<String, Long>> aQuienLeCuentanLosRepetidos(UUID campanaId, Set<UUID> lideres) {
         return contar(CLASIFICADOS + """
-                select l.nombre as clave, count(*) as cantidad
+                select c.lider_id, l.nombre as clave, count(*) as cantidad
                 from clasificados c join lider l on l.id = c.primer_lider
                 where c.situacion = 'REPETIDO_DESPUES' and c.lider_id in (:lideres)
-                group by l.id, l.nombre
-                order by cantidad desc, clave
+                group by c.lider_id, l.id, l.nombre
                 """, campanaId, lideres);
     }
 
     @Override
-    public Map<String, Long> dondeVotanLosDeAfuera(UUID campanaId, Set<UUID> lideres) {
+    public Map<UUID, Map<String, Long>> dondeVotanLosDeAfuera(UUID campanaId, Set<UUID> lideres) {
         return contar(CLASIFICADOS + """
-                select donde_vota as clave, count(*) as cantidad
+                select lider_id, donde_vota as clave, count(*) as cantidad
                 from clasificados
                 where situacion = 'FUERA_DEL_TERRITORIO' and lider_id in (:lideres)
-                group by clave
-                order by cantidad desc, clave
+                group by lider_id, clave
                 """, campanaId, lideres);
     }
 
     @Override
-    public Map<String, Long> motivosDeDescarte(UUID campanaId, Set<UUID> lideres) {
+    public Map<UUID, Map<String, Long>> motivosDeDescarte(UUID campanaId, Set<UUID> lideres) {
         return contar("""
-                select coalesce(motivo_descarte, 'Sin motivo anotado') as clave, count(*) as cantidad
+                select lider_id, coalesce(motivo_descarte, 'Sin motivo anotado') as clave, count(*) as cantidad
                 from apoyo
                 where campana_id = :campanaId and estado = 'DESCARTADO' and lider_id in (:lideres)
-                group by clave
-                order by cantidad desc, clave
+                group by lider_id, clave
                 """, campanaId, lideres);
     }
 
-    private Map<String, Long> contar(String sql, UUID campanaId, Set<UUID> lideres) {
-        Map<String, Long> cantidades = new LinkedHashMap<>();
+    private Map<UUID, Map<String, Long>> contar(String sql, UUID campanaId, Set<UUID> lideres) {
+        Map<UUID, Map<String, Long>> cantidades = new HashMap<>();
         jdbc.sql(sql).param("campanaId", campanaId).param("lideres", lideres).query(fila -> {
             // Dos líderes pueden llamarse igual: se suman.
-            cantidades.merge(fila.getString("clave"), fila.getLong("cantidad"), Long::sum);
+            cantidades.computeIfAbsent(fila.getObject("lider_id", UUID.class), id -> new HashMap<>())
+                    .merge(fila.getString("clave"), fila.getLong("cantidad"), Long::sum);
         });
         return cantidades;
     }

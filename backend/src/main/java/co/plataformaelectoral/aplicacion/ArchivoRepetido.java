@@ -1,5 +1,7 @@
 package co.plataformaelectoral.aplicacion;
 
+import java.util.UUID;
+
 import co.plataformaelectoral.dominio.Procedencia;
 
 /**
@@ -8,7 +10,7 @@ import co.plataformaelectoral.dominio.Procedencia;
  *
  * @param registros cuántos tenía el original; 0 si no se ha leído o no traía
  */
-public record ArchivoRepetido(String lider, Procedencia archivo, Procedencia original, long registros) {
+public record ArchivoRepetido(UUID liderId, String lider, Procedencia archivo, Procedencia original, long registros) {
 
     String explicacion() {
         return "%s: el archivo del %s es idéntico al del %s, así que no se leyó otra vez.%s".formatted(

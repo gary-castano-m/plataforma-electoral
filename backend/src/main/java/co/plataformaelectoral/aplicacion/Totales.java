@@ -15,6 +15,8 @@ public record Totales(
         long validados, long sinValidar, long repetidosPrimero, long repetidosDespues, long duplicados, long porRevisar, long descartados,
         long malEscritos, long fueraDelCenso, long fueraDelTerritorio) {
 
+    public static final Totales NADA = new Totales(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
     private static final Locale COLOMBIA = Locale.of("es", "CO");
 
     public Totales mas(Totales otros) {

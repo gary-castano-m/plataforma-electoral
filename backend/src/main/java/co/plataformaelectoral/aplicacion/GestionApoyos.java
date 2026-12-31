@@ -33,8 +33,6 @@ import co.plataformaelectoral.dominio.Usuario;
 @Transactional
 public class GestionApoyos {
 
-    private static final Totales SIN_REGISTROS = new Totales(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-
     private final GestionCampanas campanas;
     private final GestionLideres lideres;
     private final GestionGrupos grupos;
@@ -102,7 +100,7 @@ public class GestionApoyos {
         return todos.stream()
                 .map(lider -> new ResumenLider(
                         lider.id(), lider.nombre(), lider.liderPadreId(),
-                        propios.getOrDefault(lider.id(), SIN_REGISTROS), conSublideres.get(lider.id())))
+                        propios.getOrDefault(lider.id(), Totales.NADA), conSublideres.get(lider.id())))
                 .toList();
     }
 
@@ -119,7 +117,7 @@ public class GestionApoyos {
                     .count();
             Totales totales = encabezados.stream()
                     .map(lider -> conSublideres.get(lider.id()))
-                    .reduce(SIN_REGISTROS, Totales::mas);
+                    .reduce(Totales.NADA, Totales::mas);
             return new ResumenGrupo(grupo.id(), grupo.nombre(), encabezados.size(), sublideres, totales);
         }).toList();
     }
@@ -134,14 +132,19 @@ public class GestionApoyos {
     @Transactional(readOnly = true)
     public Explicacion explicar(UUID campanaId, UUID liderId, boolean conSublideres, UUID grupoId) {
         Set<UUID> quienes = quienes(campanaId, liderId, conSublideres, grupoId);
+        return motivos(campanaId, quienes).explicar(quienes);
+    }
+
+    /** Lo que hace falta para explicarlos juntos o uno por uno, sin volver a contar por cada líder. */
+    Motivos motivos(UUID campanaId, Set<UUID> quienes) {
         if (quienes.isEmpty()) {
-            return Explicacion.de(SIN_REGISTROS, List.of(), Map.of(), Map.of(), Map.of(), List.of());
+            return new Motivos(Map.of(), List.of(), Map.of(), Map.of(), Map.of(), List.of());
         }
         Map<UUID, Totales> porLider = apoyos.totalesPorLider(campanaId);
         Totales totales = quienes.stream()
-                .map(id -> porLider.getOrDefault(id, SIN_REGISTROS)).reduce(SIN_REGISTROS, Totales::mas);
-        return Explicacion.de(
-                totales,
+                .map(id -> porLider.getOrDefault(id, Totales.NADA)).reduce(Totales.NADA, Totales::mas);
+        return new Motivos(
+                porLider,
                 totales.duplicados() == 0 ? List.of() : apoyos.hojasRepetidas(campanaId, quienes),
                 totales.repetidosDespues() == 0 ? Map.of() : apoyos.aQuienLeCuentanLosRepetidos(campanaId, quienes),
                 totales.descartados() == 0 ? Map.of() : apoyos.motivosDeDescarte(campanaId, quienes),
@@ -182,7 +185,7 @@ public class GestionApoyos {
         return entregas.stream().map(CalidadDeEntrega::calidad).reduce(Calidad.NADA, Calidad::mas);
     }
 
-    private Set<UUID> quienes(UUID campanaId, UUID liderId, boolean conSublideres, UUID grupoId) {
+    Set<UUID> quienes(UUID campanaId, UUID liderId, boolean conSublideres, UUID grupoId) {
         exigirQueExistan(campanaId, liderId, grupoId);
         List<Lider> todos = lideres.listar(campanaId);
         Map<UUID, Lider> porId = porId(todos);
@@ -230,7 +233,7 @@ public class GestionApoyos {
         Map<UUID, Lider> porId = porId(todos);
         Map<UUID, Totales> sumas = new HashMap<>();
         for (Lider lider : todos) {
-            Totales propio = propios.getOrDefault(lider.id(), SIN_REGISTROS);
+            Totales propio = propios.getOrDefault(lider.id(), Totales.NADA);
             for (Lider actual = lider; actual != null; actual = porId.get(actual.liderPadreId())) {
                 sumas.merge(actual.id(), propio, Totales::mas);
             }

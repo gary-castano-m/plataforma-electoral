@@ -53,6 +53,7 @@ class PermisosTest {
             "GET /api/campanas/{campanaId}/grupos",
             "GET /api/campanas/{campanaId}/grupos/resumen",
             "GET /api/campanas/{campanaId}/lideres",
+            "GET /api/campanas/{campanaId}/reporte",
             "GET /api/campanas/{campanaId}/resumen",
             "GET /api/partidos",
             "GET /api/puestos");

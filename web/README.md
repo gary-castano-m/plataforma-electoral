@@ -23,6 +23,8 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 
 **Calidad y aprovechamiento** son dos preguntas distintas. Rita entregó 40 y al concejo solo le cuentan 10, porque casi toda su gente vota en los pueblos. Su **calidad** es 97,5 %: los registros están bien, voten donde voten. Su **aprovechamiento** es 25,6 %: pocos le sirven a esta campaña. Con un solo porcentaje parecería mala líder. Más abajo, **Dónde vota su gente** dice cuántos tiene en cada municipio, localidad y puesto, y al tocar un lugar el listado muestra solo esos.
 
+**Reporte en PDF** abre en otra pestaña los totales por líder y el motivo de cada resta, de lo que esté elegido: la campaña, un grupo o un líder. Está para todos, también al presentar, y no necesita internet. El porqué está en la [decisión 0025](../docs/decisiones/0025-reporte-en-pdf.md).
+
 **Por reevaluar** sale en quien tiene muchas fallas, con el motivo y si viene mejorando. Lo ven el administrador y sus asistentes, nunca el candidato, y desaparece al presentar. El porqué está en la [decisión 0024](../docs/decisiones/0024-calidad-y-aprovechamiento.md).
 
 Ahí mismo se arma la campaña. Lo que se agrega queda donde estás parado: en **Toda la campaña**, líderes y grupos; en un grupo, líderes de ese grupo; en un líder, sus sublíderes, que a su vez pueden tener otros. **Cambiar de grupo** solo sale en los líderes, porque un sublíder va en el grupo del suyo. Al inscribir a alguien se pueden anotar su cédula, su celular y su apodo; ninguno es obligatorio. Si se parece a uno que ya está, pregunta antes de crearlo.
@@ -175,4 +177,4 @@ Usan un backend de mentira, así que no hace falta encender el de verdad.
 - **No valida.** Las consultas a la Registraduría las hace el programa de `validador/`, con una persona en el captcha. La web muestra lo que respondió.
 - **No cambia nombres ni borra** campañas, líderes o grupos, ni pasa un sublíder de un líder a otro. El backend todavía no lo permite, así que revisa el nombre antes de guardar.
 - **No se abre desde otro computador.** Falta publicarla con HTTPS.
-- **No genera reportes.** El candidato mira sus resultados en pantalla.
+- **No manda reportes por correo.** El PDF se abre en otra pestaña y desde ahí se guarda o se imprime.

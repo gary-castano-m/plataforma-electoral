@@ -89,7 +89,11 @@ public class GestionCampanas {
 
     /** Para consultar: sirve en cualquier estado. */
     void exigirQueExista(UUID id) {
-        campanas.buscar(id).orElseThrow(GestionCampanas::noExiste);
+        buscar(id);
+    }
+
+    Campana buscar(UUID id) {
+        return campanas.buscar(id).orElseThrow(GestionCampanas::noExiste);
     }
 
     /** Para escribir: además tiene que estar activa. */
