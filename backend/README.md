@@ -126,6 +126,7 @@ De cada registro que no cuenta se dice por qué. Hay dos niveles:
 - **Por registro:** el campo `advertencia`. Por ejemplo: "Duplicado: Juan ya la había entregado el 21/12/2026 (lunes.pdf, hoja 3, renglón 1). No suma otra vez."
 - **Por líder, grupo o campaña:** la consulta `explicacion`, que va de lo entregado a lo que cuenta. En el ejemplo de Juan: "Se entregaron 225 y cuentan 195. No cuentan 30: 30 de 2 hojas repetidas." Debajo dice cuáles hojas eran y de qué hoja anterior son copia.
 - **En PDF, para entregar:** la consulta `reporte`, con los mismos filtros de `explicacion`. Lleva la cuenta general, una tabla por líder y por qué se le restó a cada uno. El porqué está en la [decisión 0025](../docs/decisiones/0025-reporte-en-pdf.md).
+- **De un líder, registro por registro:** `GET /lideres/{id}/reporte`. Lleva nombres y cédulas, así que pide el permiso de procesar. El porqué está en la [decisión 0026](../docs/decisiones/0026-detalle-de-un-lider.md).
 
 Si el líder entregó dos veces el mismo archivo, la copia no se lee y sus registros no están en "entregados". La explicación la nombra aparte, en `archivosRepetidos`, y dice cuántos registros traía.
 
@@ -252,5 +253,5 @@ Borra **todos** los datos de desarrollo.
 ## Lo que todavía no hace
 
 - **No se puede abrir a la red.** Falta HTTPS: sin él, la contraseña viajaría legible. Por eso solo escucha en tu propio PC (`127.0.0.1`).
-- **Solo hace un reporte:** los totales por líder con el motivo de cada resta, en PDF. No lo manda por correo.
+- **No manda los reportes por correo.** Son dos, en PDF: el resumen y el detalle de un líder.
 - **No consulta la Registraduría por sí solo.** Lo hace una persona con el [validador](../validador/README.md); aquí se guarda la respuesta y se decide si cuenta.

@@ -25,6 +25,8 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 
 **Reporte en PDF** abre en otra pestaña los totales por líder y el motivo de cada resta, de lo que esté elegido: la campaña, un grupo o un líder. Está para todos, también al presentar, y no necesita internet. El porqué está en la [decisión 0025](../docs/decisiones/0025-reporte-en-pdf.md).
 
+**Detalle uno a uno en PDF** sale al elegir un líder: cada cédula que entregó, con su resultado y dónde está en la hoja. Es para el administrador y sus asistentes, y desaparece al presentar, porque lleva nombres y cédulas. El porqué está en la [decisión 0026](../docs/decisiones/0026-detalle-de-un-lider.md).
+
 **Por reevaluar** sale en quien tiene muchas fallas, con el motivo y si viene mejorando. Lo ven el administrador y sus asistentes, nunca el candidato, y desaparece al presentar. El porqué está en la [decisión 0024](../docs/decisiones/0024-calidad-y-aprovechamiento.md).
 
 Ahí mismo se arma la campaña. Lo que se agrega queda donde estás parado: en **Toda la campaña**, líderes y grupos; en un grupo, líderes de ese grupo; en un líder, sus sublíderes, que a su vez pueden tener otros. **Cambiar de grupo** solo sale en los líderes, porque un sublíder va en el grupo del suyo. Al inscribir a alguien se pueden anotar su cédula, su celular y su apodo; ninguno es obligatorio. Si se parece a uno que ya está, pregunta antes de crearlo.

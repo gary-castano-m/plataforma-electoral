@@ -102,10 +102,21 @@ void main() {
       ('?grupo=g1', '?grupoId=g1'),
     ]) {
       await abrir(tester, backend, '/campanas/c1/resultados$ruta', pantalla: const Size(360, 740));
+      expect(find.text('Detalle uno a uno en PDF'), findsNothing, reason: ruta);
       await tester.tap(find.text('Reporte en PDF'));
       await tester.pumpAndSettle();
       expect(abiertos.last, endsWith('/api/campanas/c1/reporte$filtro'), reason: ruta);
     }
+
+    // El detalle lleva nombres y cédulas: solo para quien procesa, y de un líder a la vez.
+    backend.sesion = sesionDe('ASISTENTE');
+    await abrir(tester, backend, '/campanas/c1/resultados', pantalla: const Size(360, 740));
+    expect(find.text('Detalle uno a uno en PDF'), findsNothing);
+    await abrir(tester, backend, '/campanas/c1/resultados?lider=marta', pantalla: const Size(360, 740));
+    await tester.ensureVisible(find.text('Detalle uno a uno en PDF'));
+    await tester.tap(find.text('Detalle uno a uno en PDF'));
+    await tester.pumpAndSettle();
+    expect(abiertos.last, endsWith('/api/campanas/c1/lideres/marta/reporte'));
   });
 
   testWidgets('en un celular nada se sale de la pantalla y se puede cambiar de líder', (tester) async {

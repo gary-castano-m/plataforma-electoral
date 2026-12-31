@@ -29,6 +29,14 @@ void main() {
     expect(find.byTooltip('Cambiar de campaña'), findsOne);
   });
 
+  testWidgets('al presentar no se ofrece el detalle con cédulas de un líder', (tester) async {
+    await abrir(tester, BackendFalso(), '/campanas/c1/resultados?lider=marta');
+    expect(find.text('Detalle uno a uno en PDF'), findsOne);
+    await _responder(tester, 'Presentar', 'Presentar');
+    expect(find.text('Detalle uno a uno en PDF'), findsNothing);
+    expect(find.text('Reporte en PDF'), findsOne);
+  });
+
   testWidgets('al presentar no se llega a la entrada ni a otra campaña, pero sí a las secciones', (tester) async {
     await abrir(tester, BackendFalso()..alertas.add(alerta()), '/campanas/c1/resultados');
     await _responder(tester, 'Presentar', 'Presentar');

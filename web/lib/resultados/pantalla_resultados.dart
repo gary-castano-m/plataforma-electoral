@@ -278,13 +278,25 @@ class _DetalleState extends State<_Detalle> {
               // Lo ven todos, también al presentar: trae lo mismo que esta pantalla.
               if (totales.entregados > 0) ...[
                 const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () => launchUrl(api.reporte(campanaId, seleccion.filtro()), webOnlyWindowName: '_blank'),
-                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                    label: const Text('Reporte en PDF'),
-                  ),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          launchUrl(api.reporte(campanaId, seleccion.filtro()), webOnlyWindowName: '_blank'),
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      label: const Text('Reporte en PDF'),
+                    ),
+                    // Lleva nombres y cédulas: no es para el candidato, ni para sacarlo mientras está mirando.
+                    if (lider != null && lider.propio.entregados > 0 && procesa && !presentando)
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            launchUrl(api.reporteDeLider(campanaId, lider.id), webOnlyWindowName: '_blank'),
+                        icon: const Icon(Icons.format_list_numbered, size: 18),
+                        label: const Text('Detalle uno a uno en PDF'),
+                      ),
+                  ],
                 ),
               ],
               const SizedBox(height: 20),

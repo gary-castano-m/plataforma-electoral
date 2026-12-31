@@ -388,6 +388,10 @@ class Api {
     ),
   );
 
+  /// El de cada registro que entregó un líder, con nombres y cédulas.
+  Uri reporteDeLider(String campanaId, String liderId) =>
+      _base.resolveUri(Uri(path: '/api/campanas/$campanaId/lideres/$liderId/reporte'));
+
   Future<Object?> _pedir(
     String metodo,
     String ruta, {

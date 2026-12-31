@@ -2,6 +2,7 @@ package co.plataformaelectoral.aplicacion;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,6 +30,12 @@ public class GestionReportes {
 
     public record Pdf(String nombre, byte[] contenido) {
     }
+
+    /** Primero lo que no cuenta, que es por lo que se pregunta. */
+    private static final List<Situacion> EN_ORDEN = List.of(
+            Situacion.FUERA_DEL_TERRITORIO, Situacion.FUERA_DEL_CENSO, Situacion.MAL_ESCRITA, Situacion.REPETIDO_DESPUES,
+            Situacion.DUPLICADO_PROPIO, Situacion.POR_REVISAR, Situacion.DESCARTADO,
+            Situacion.VALIDADO, Situacion.SIN_VALIDAR, Situacion.REPETIDO_PRIMERO);
 
     private final GestionCampanas campanas;
     private final GestionLideres lideres;
@@ -99,13 +106,40 @@ public class GestionReportes {
                 .filter(d -> !d.explicacion().restas().isEmpty() || !d.explicacion().archivosRepetidos().isEmpty())
                 .toList();
         Totales totales = quienes.values().stream().map(ResumenLider::propio).reduce(Totales.NADA, Totales::mas);
-        boolean provisional = !censo.rigeEn(ahora) && totales.validados() + totales.fueraDelCenso() + totales.fueraDelTerritorio() > 0;
         LocalDateTime generado = LocalDateTime.ofInstant(ahora, Procedencia.COLOMBIA);
 
         byte[] contenido = imprenta.imprimir(new Reporte(
-                campana, alcance, generado, provisional ? censo.desde() : null, totales, explicacion, renglones, detalles));
+                campana, alcance, generado, provisionalHasta(totales, ahora), totales, explicacion, renglones, detalles));
         String deQuien = liderId == null && grupoId == null ? "" : " - " + alcance;
         return new Pdf("Reporte " + generado.toLocalDate() + " - " + campana.nombre() + deQuien + ".pdf", contenido);
+    }
+
+    /** Solo lo que entregó directamente: cada sublíder tiene el suyo. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Pdf deLider(UUID campanaId, UUID liderId) {
+        Campana campana = campanas.buscar(campanaId);
+        Lider lider = lideres.buscar(campanaId, liderId);
+        Instant ahora = reloj.instant();
+        Map<Situacion, List<ReporteDeLider.Registro>> porSituacion = apoyos
+                .listar(campanaId, new FiltroApoyos(liderId, false, null, null, null, null, 0, Integer.MAX_VALUE)).stream()
+                .collect(Collectors.groupingBy(ApoyoConsultado::situacion,
+                        Collectors.mapping(ReporteDeLider.Registro::de, Collectors.toList())));
+        List<ReporteDeLider.Seccion> secciones = EN_ORDEN.stream().filter(porSituacion::containsKey)
+                .map(situacion -> new ReporteDeLider.Seccion(situacion, porSituacion.get(situacion))).toList();
+
+        Motivos motivos = apoyos.motivos(campanaId, Set.of(liderId));
+        Totales totales = motivos.totales().getOrDefault(liderId, Totales.NADA);
+        LocalDateTime generado = LocalDateTime.ofInstant(ahora, Procedencia.COLOMBIA);
+        byte[] contenido = imprenta.imprimir(new ReporteDeLider(
+                campana, lider.nombre(), generado, provisionalHasta(totales, ahora), totales,
+                motivos.explicar(Set.of(liderId)).sinNombrarAOtrosLideres(), secciones));
+        return new Pdf("Detalle " + generado.toLocalDate() + " - " + campana.nombre() + " - " + lider.nombre() + ".pdf",
+                contenido);
+    }
+
+    private LocalDate provisionalHasta(Totales t, Instant ahora) {
+        boolean hayConsultados = t.validados() + t.fueraDelCenso() + t.fueraDelTerritorio() > 0;
+        return hayConsultados && !censo.rigeEn(ahora) ? censo.desde() : null;
     }
 
     private static List<ResumenLider> cabezas(List<ResumenLider> resumen, Map<UUID, Lider> porId, UUID grupoId) {

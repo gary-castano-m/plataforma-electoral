@@ -39,7 +39,18 @@ class ReportesController {
             @Parameter(description = "true: también los de todos los que ese líder tiene por debajo")
             @RequestParam(defaultValue = "false") boolean conSublideres,
             @RequestParam(required = false) UUID grupoId) {
-        GestionReportes.Pdf pdf = reportes.porLider(campanaId, liderId, conSublideres, grupoId);
+        return respuesta(reportes.porLider(campanaId, liderId, conSublideres, grupoId));
+    }
+
+    /** No es para el candidato: lleva los nombres y las cédulas de todos, y un PDF se reenvía fácil. */
+    @GetMapping("/lideres/{liderId}/reporte")
+    @Exige(value = Permiso.PROCESAR, anota = "Sacó el detalle de un líder, con nombres y cédulas")
+    @Operation(summary = "Sacar en PDF el resultado de cada registro que entregó un líder")
+    ResponseEntity<byte[]> deLider(@PathVariable UUID campanaId, @PathVariable UUID liderId) {
+        return respuesta(reportes.deLider(campanaId, liderId));
+    }
+
+    private static ResponseEntity<byte[]> respuesta(GestionReportes.Pdf pdf) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,

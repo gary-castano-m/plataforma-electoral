@@ -204,6 +204,38 @@ class ApiTest {
     }
 
     @Test
+    void elDetalleDeUnLiderDiceElResultadoDeCadaRegistroSinNombrarALosOtros() {
+        territorio("CONCEJO", "Cartagena", null);
+        String sara = crear("/lideres", Map.of("nombre", "Sara Peña", "liderPadreId", julio));
+        hoja(marta, "2026-12-20", "marta.pdf", 1, 7001, 1);
+        hoja(julio, "2026-12-21", "lunes.pdf", 1, 7001, 6);
+        hoja(marta, "2026-12-22", "marta-2.pdf", 1, 7006, 1);
+        hoja(sara, "2026-12-22", "sara.pdf", 1, 7050, 1);
+        hoja(julio, "2026-12-22", "martes.pdf", 2, 7005, 1);
+        votaEn("1900007002", "BOLIVAR", "TURBACO");
+        enCenso("1900007003");
+        post("/validacion", Map.of("cedula", "1900007004", "resultado", "FUERA_DEL_CENSO"));
+        String foto = apoyo(julio, "123456789", "FOTO").leer("$.id");
+        post("/apoyos/" + foto + "/mal-escrita", Map.of("cedula", "123456789"));
+        apoyo(julio, "borroso", "FOTO");
+
+        String detalle = textoDelReporte("/lideres/" + julio + "/reporte", "");
+
+        assertThat(detalle).contains("Julio Prueba", "Solo lo que entregó directamente", "no lo publiques ni lo reenvíes");
+        String junto = detalle.replace(" ", "");
+        assertThat(junto).contains("Votanenotraparte(1)", "Fueradelcenso(1)", "Cédulamalescrita(1)", "Validados(1)",
+                "Repetidos,llegarondespués(1)", "Repetidos,llegaronprimero(1)", "Duplicadosdelmismolíder(1)", "Porrevisar(1)",
+                "Sinvalidar(1)");
+        assertThat(detalle).contains("1900007001", "Otro líder la había entregado antes.", "1900007002", "TURBACO",
+                "1900007003", "1900007004", "1900007005", "Ya venía en la entrega del 21/12/2026", "1900007006",
+                "Otro líder también la entregó, pero después.", "123456789", "borroso");
+        assertThat(detalle).doesNotContain("Marta", "marta", "Sara", "1900007050");
+
+        campana = crearCampana("Campaña B");
+        assertThat(get("/lideres/" + julio + "/reporte").codigo()).isEqualTo(404);
+    }
+
+    @Test
     void elReporteDeUnaCampanaVaciaLoDiceYNoSacaElDeUnLiderDeOtra() {
         assertThat(textoDelReporte("")).contains("Todavía no hay registros entregados.");
         campana = crearCampana("Campaña B");
@@ -1114,7 +1146,11 @@ class ApiTest {
 
     /** Lo que se lee en el PDF, con cada salto de renglón vuelto un espacio. */
     private String textoDelReporte(String filtro) {
-        var respuesta = http.get().uri("/api/campanas/" + campana + "/reporte" + filtro).exchange().getResponse();
+        return textoDelReporte("/reporte", filtro);
+    }
+
+    private String textoDelReporte(String ruta, String filtro) {
+        var respuesta = http.get().uri("/api/campanas/" + campana + ruta + filtro).exchange().getResponse();
         assertThat(respuesta.getStatus()).isEqualTo(200);
         assertThat(respuesta.getContentType()).isEqualTo("application/pdf");
         assertThat(respuesta.getHeader("Cache-Control")).isEqualTo("no-store");
