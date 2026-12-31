@@ -2,7 +2,8 @@
 
     python -m extractor.enviar Listados "Listados/Edil - Ana Ruiz/Marta Gómez/2026-12-24"
 
-La campaña sale de la carpeta, así que en la plataforma debe llamarse igual: "Edil - Ana Ruiz".
+La campaña sale de la carpeta. La primera vez debe llamarse igual en la plataforma, y queda anotado
+cuál es en campana.json. Desde ahí se reconoce aunque allá le cambien el nombre.
 Se puede repetir sin miedo. Antes de subir un archivo se mira si la plataforma ya lo tiene, así que
 si algo se corta a la mitad, la segunda vez sigue donde quedó.
 """
@@ -24,6 +25,7 @@ from .entregas import CARPETA_DE_ENTREGA
 from .proceso import leer_csv
 from .reglas import normalizar
 
+ENLACE = "campana.json"
 API = "http://127.0.0.1:8090"
 RESULTADOS = {
     "cedulas.csv": ("LISTO", None),
@@ -57,14 +59,23 @@ class Plataforma:
         # Sin proxy: es este mismo computador.
         self._abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
 
-    def campana(self, nombre: str) -> str:
+    def campana(self, nombre: str, conocida: str | None = None) -> dict:
+        """La de ese nombre, o la que ya se conocía aunque ahora se llame distinto."""
         campanas = self._json("GET", "/api/campanas")
+        if conocida:
+            encontrada = next((c for c in campanas if c["id"] == conocida), None)
+            if not encontrada:
+                raise ErrorDeEnvio(
+                    f'la campaña a la que se enviaba "{nombre}" ya no está en la plataforma. '
+                    f"Si se creó de nuevo, borra {ENLACE} de su carpeta y repite"
+                )
+            return encontrada
         iguales = [c for c in campanas if normalizar(c["nombre"]) == normalizar(nombre)]
         if len(iguales) != 1:
             problema = "hay más de una campaña llamada" if iguales else "no existe la campaña"
             hay = ", ".join(c["nombre"] for c in campanas) or "ninguna"
             raise ErrorDeEnvio(f'{problema} "{nombre}". Campañas que hay: {hay}')
-        return iguales[0]["id"]
+        return iguales[0]
 
     def lider(self, campana: str, cadena: tuple[str, ...], crear: bool) -> tuple[str, list[str]]:
         """El último de "Marta Gómez / Pedro Ruiz", y los que hubo que crear para llegar a él."""
@@ -144,7 +155,7 @@ def enviar(raiz: Path, entrega: Path, plataforma: Plataforma, crear: bool = Fals
         raise ErrorDeEnvio(f"hay registros de un archivo que no está: {min(perdidos)}")
 
     enviado = Enviado()
-    campana = plataforma.campana(base.name)
+    campana = _campana_de(base, plataforma, enviado)
     cadena = entrega.parent.relative_to(base).parts
     lider, enviado.creados = plataforma.lider(campana, cadena, crear)
     # Los del líder y también los de sus sublíderes: solo sirven los suyos.
@@ -184,6 +195,17 @@ def enviar(raiz: Path, entrega: Path, plataforma: Plataforma, crear: bool = Fals
                 f"{nombre}: es copia de una entrega que aún no se ha enviado. Envía también esa"
             )
     return enviado
+
+
+def _campana_de(base: Path, plataforma: Plataforma, enviado: Enviado) -> str:
+    enlace = base / ENLACE
+    conocida = json.loads(enlace.read_text("utf-8"))["id"] if enlace.exists() else None
+    campana = plataforma.campana(base.name, conocida)
+    if not conocida:
+        enlace.write_text(json.dumps({"id": campana["id"]}), "utf-8")
+    elif normalizar(campana["nombre"]) != normalizar(base.name):
+        enviado.avisos.append(f'en la plataforma esta campaña ahora se llama "{campana["nombre"]}"')
+    return campana["id"]
 
 
 def _con_codigo(lideres: list[dict], codigo: str, padre: str | None) -> str:

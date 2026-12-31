@@ -17,8 +17,14 @@ CARGOS = {
 }
 
 
+# Para mostrar la plataforma: el cargo se escoge en vivo, así que no compite con ninguna campaña.
+DEMOSTRACION = "Demostración"
+
+
 def nombre_de_campana(texto: str) -> str | None:
     """De "consejo Ana Ruiz" a "Concejo - Ana Ruiz". Nada, si falta el cargo o el candidato."""
+    if normalizar(texto) == normalizar(DEMOSTRACION):
+        return DEMOSTRACION
     palabras = texto.replace("-", " ").split()
     if len(palabras) < 2:
         return None
@@ -28,7 +34,9 @@ def nombre_de_campana(texto: str) -> str | None:
 
 
 def cargo_de(campana: str) -> str:
-    return nombre_de_campana(campana).split(" - ")[0]
+    """Nada, si es la de demostración."""
+    nombre = nombre_de_campana(campana)
+    return "" if nombre == DEMOSTRACION else nombre.split(" - ")[0]
 
 
 def campanas(raiz: Path) -> list[str]:
