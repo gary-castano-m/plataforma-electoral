@@ -12,18 +12,18 @@ void main() {
     await tester.tap(find.text('Campaña A'));
     await tester.pumpAndSettle();
     // 20 + 2 del grupo y 5 de Julio, de 35 entregados.
-    expect(find.text('cuentan de 35 entregados (77,1 %)'), findsOne);
+    expect(find.textContaining('De 35 entregados'), findsOne);
   });
 
   testWidgets('en Individual solo se ve lo propio y en Grupal también su gente', (tester) async {
     final backend = BackendFalso();
     await abrir(tester, backend, '/campanas/c1/resultados?lider=marta');
-    expect(find.text('cuentan de 27 entregados (81,5 %)'), findsOne);
+    expect(find.textContaining('De 27 entregados'), findsOne);
     expect(backend.pedidosA('/apoyos').last.url.queryParameters, containsPair('conSublideres', 'true'));
 
     await tester.tap(find.text('Individual'));
     await tester.pumpAndSettle();
-    expect(find.text('cuentan de 13 entregados (76,9 %)'), findsOne);
+    expect(find.textContaining('De 13 entregados'), findsOne);
     final parametros = backend.pedidosA('/apoyos').last.url.queryParameters;
     expect(parametros, containsPair('liderId', 'marta'));
     expect(parametros, isNot(contains('conSublideres')));
@@ -47,7 +47,7 @@ void main() {
   testWidgets('si falla la explicación, los totales siguen a la vista y se puede reintentar', (tester) async {
     final backend = BackendFalso()..sinExplicacion = true;
     await abrir(tester, backend, '/campanas/c1/resultados?lider=marta&vista=individual');
-    expect(find.text('cuentan de 13 entregados (76,9 %)'), findsOne);
+    expect(find.textContaining('De 13 entregados'), findsOne);
     backend.sinExplicacion = false;
     await tester.tap(find.text('Intentar otra vez'));
     await tester.pumpAndSettle();
@@ -125,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Julio'));
     await tester.pumpAndSettle();
-    expect(find.text('cuentan de 7 entregados (71,4 %)'), findsOne);
+    expect(find.textContaining('De 7 entregados'), findsOne);
   });
 
   testWidgets('si el backend está apagado lo dice, y se puede reintentar', (tester) async {

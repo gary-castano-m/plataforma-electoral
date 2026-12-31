@@ -1,7 +1,7 @@
 # 0024. Calidad y aprovechamiento de lo que entrega un líder
 
 - Fecha: 2026-12-31
-- Estado: propuesta (se aprueba al unir su pull request)
+- Estado: aceptada. El aprovechamiento cambió en la [decisión 0027](0027-aprovechamiento-real.md): ahora es sobre todo lo entregado.
 
 ## Contexto
 

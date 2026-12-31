@@ -5,8 +5,8 @@ import '../comun/situaciones.dart';
 import '../datos/modelos.dart';
 import '../tema.dart';
 
-/// Los totales de lo que se eligió. Muestra la cuenta completa, de lo entregado a lo que cuenta, y dice el
-/// motivo de cada resta: ningún registro desaparece sin explicación.
+/// Los totales de lo que se eligió. Arriba, el único porcentaje que hay que mirar; debajo y en cantidades, la cuenta
+/// completa, de lo entregado a lo que cuenta, con el motivo de cada resta: ningún registro desaparece sin explicación.
 class Resumen extends StatelessWidget {
   const Resumen({
     required this.totales,
@@ -53,27 +53,11 @@ class Resumen extends StatelessWidget {
   );
 
   List<Widget> _cuenta(TextTheme textos, AsyncSnapshot<Explicacion> foto) => [
-    Wrap(
-      crossAxisAlignment: WrapCrossAlignment.end,
-      spacing: 14,
-      runSpacing: 6,
-      children: [
-        Text(cifra(totales.cuentan), style: textos.displaySmall),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 3),
-          child: Text(
-            '${totales.cuentan == 1 ? 'cuenta' : 'cuentan'} de '
-            '${contar(totales.entregados, 'entregado', 'entregados')} '
-            '(${porcentaje(totales.porcentaje(totales.cuentan))})',
-            style: textos.titleMedium,
-          ),
-        ),
-      ],
-    ),
+    _Aprovechamiento(totales),
     const SizedBox(height: 16),
     _Barra(totales: totales, alElegir: alElegir),
     const SizedBox(height: 16),
-    _Total(nombre: 'Entregados', cantidad: totales.entregados, totales: totales),
+    _Total(nombre: 'Entregados', cantidad: totales.entregados),
     for (final situacion in situacionesQueNoCuentan.where(_seMuestra))
       _Parte(
         situacion: situacion,
@@ -98,7 +82,7 @@ class Resumen extends StatelessWidget {
         ],
       ),
     const Divider(height: 13),
-    _Total(nombre: 'Cuentan', cantidad: totales.cuentan, totales: totales),
+    _Total(nombre: 'Cuentan', cantidad: totales.cuentan),
     for (final situacion in situacionesQueCuentan.where(_seMuestra))
       _Parte(situacion: situacion, totales: totales, elegida: situacion == elegida, alElegir: alElegir),
     if (totales.validados == 0) ...[
@@ -111,6 +95,61 @@ class Resumen extends StatelessWidget {
   ];
 
   bool _seMuestra(Situacion situacion) => !situacionesDeLaConsulta.contains(situacion) || totales.de(situacion) > 0;
+}
+
+/// De todo lo entregado, cuánto le sirve de verdad a esta campaña. Va en tinta y no en un color: el verde, el amarillo y
+/// el rojo ya dicen qué pasó con cada registro.
+class _Aprovechamiento extends StatelessWidget {
+  const _Aprovechamiento(this.totales);
+
+  final Totales totales;
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    final parte = totales.aprovechamiento;
+    return MergeSemantics(
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+        decoration: BoxDecoration(color: Colores.tinta, borderRadius: BorderRadius.circular(10)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              totales.esParcial ? 'Aprovechamiento real, por ahora' : 'Aprovechamiento real',
+              style: textos.titleMedium?.copyWith(color: Colores.papel),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              parte == null ? 'Aún no se sabe' : porcentaje(parte),
+              style: (parte == null ? textos.headlineSmall : textos.displaySmall?.copyWith(fontSize: 60))?.copyWith(
+                color: Colores.papel,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(_enPalabras, style: textos.bodyLarge?.copyWith(color: Colores.papel)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String get _enPalabras {
+    final sirven = totales.sirven;
+    final faltan = totales.faltan;
+    final entregados = cifra(totales.entregados);
+    final hasta = porcentaje(totales.porcentaje(sirven + faltan));
+    if (totales.aprovechamiento == null) {
+      return 'De $entregados entregados, falta comprobar ${cifra(faltan)}. Puede llegar hasta $hasta.';
+    }
+    if (faltan > 0) {
+      return '${cifra(sirven)} de $entregados entregados ya se sabe que le sirven a esta campaña. '
+          '${contar(faltan, 'registro falta', 'registros faltan')} por comprobar: puede subir hasta $hasta.';
+    }
+    return '${cifra(sirven)} de $entregados entregados le ${sirven == 1 ? 'sirve' : 'sirven'} a esta campaña: '
+        '${sirven == 1 ? 'puede' : 'pueden'} votar en su territorio.';
+  }
 }
 
 /// Todo lo entregado partido por situación. El ancho de cada tramo es su parte del total.
@@ -158,17 +197,15 @@ class _Barra extends StatelessWidget {
 }
 
 class _Total extends StatelessWidget {
-  const _Total({required this.nombre, required this.cantidad, required this.totales});
+  const _Total({required this.nombre, required this.cantidad});
 
   final String nombre;
   final int cantidad;
-  final Totales totales;
 
   @override
   Widget build(BuildContext context) => _Renglon(
     texto: Text(nombre, style: Theme.of(context).textTheme.titleMedium),
     cantidad: cifra(cantidad),
-    porcentaje: porcentaje(totales.porcentaje(cantidad)),
   );
 }
 
@@ -208,7 +245,6 @@ class _Parte extends StatelessWidget {
         ),
       ),
       cantidad: resta && cantidad > 0 ? '−${cifra(cantidad)}' : cifra(cantidad),
-      porcentaje: porcentaje(totales.porcentaje(cantidad)),
     );
     if (cantidad == 0) return renglon;
     return Column(
@@ -282,12 +318,11 @@ class _LineasState extends State<_Lineas> {
 }
 
 class _Renglon extends StatelessWidget {
-  const _Renglon({required this.texto, required this.cantidad, required this.porcentaje, this.marca});
+  const _Renglon({required this.texto, required this.cantidad, this.marca});
 
   final Color? marca;
   final Widget texto;
   final String cantidad;
-  final String porcentaje;
 
   @override
   Widget build(BuildContext context) {
@@ -314,14 +349,6 @@ class _Renglon extends StatelessWidget {
                 cantidad,
                 textAlign: TextAlign.end,
                 style: textos.titleSmall?.copyWith(fontFeatures: cifrasAlineadas),
-              ),
-            ),
-            SizedBox(
-              width: 68,
-              child: Text(
-                porcentaje,
-                textAlign: TextAlign.end,
-                style: textos.bodySmall?.copyWith(fontFeatures: cifrasAlineadas),
               ),
             ),
           ],

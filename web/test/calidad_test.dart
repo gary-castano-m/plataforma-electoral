@@ -28,20 +28,20 @@ BackendFalso _conReevaluado() => BackendFalso()
 void main() {
   setUpAll(prepararIdioma);
 
-  testWidgets('la calidad y el aprovechamiento van aparte, y se ve si mejora entre entregas', (tester) async {
+  testWidgets('la calidad va aparte, y se ve si mejora entre entregas', (tester) async {
     await abrir(tester, BackendFalso(), _deMarta);
-    expect(find.text('90,0 %'), findsOne);
-    expect(find.text('33,3 %'), findsOne);
+    expect(find.text('90 %'), findsOne);
     expect(find.textContaining('Eso no baja la calidad'), findsOne);
-    expect(find.text('20 dic 2026: 80,0 %'), findsOne);
-    expect(find.text('28 dic 2026: 95,0 %'), findsOne);
+    expect(find.text('20 dic 2026: 80 %'), findsOne);
+    expect(find.text('28 dic 2026: 95 %'), findsOne);
   });
 
   testWidgets('sin consultas no se inventa un porcentaje', (tester) async {
     final backend = BackendFalso();
     backend.medicion['calidad'] = {'porcentaje': null, 'explicacion': 'Falta consultar.'};
     await abrir(tester, backend, _deMarta);
-    expect(find.text('Aún no se sabe'), findsOne);
+    // Ni la calidad ni el aprovechamiento real.
+    expect(find.text('Aún no se sabe'), findsNWidgets(2));
   });
 
   testWidgets('de un municipio se baja a sus puestos, y tocar uno filtra el listado', (tester) async {
@@ -94,12 +94,12 @@ void main() {
     backend.sinMedicion = false;
     await tester.tap(find.text('Medir otra vez'));
     await tester.pumpAndSettle();
-    expect(find.text('90,0 %'), findsOne);
+    expect(find.text('90 %'), findsOne);
   });
 
   testWidgets('desde la campaña se llega a quien está por reevaluar, con su motivo', (tester) async {
     await abrir(tester, _conReevaluado(), '/campanas/c1/resultados');
-    await tester.tap(find.text('Julio, calidad 52,0 %'));
+    await tester.tap(find.text('Julio, calidad 52 %'));
     await tester.pumpAndSettle();
     expect(find.textContaining('por debajo de 70 %'), findsOne);
   });
@@ -114,7 +114,7 @@ void main() {
     testWidgets('$rol ve la calidad, pero ni se le pide quién está por reevaluar', (tester) async {
       final backend = _conReevaluado()..sesion = sesionDe(rol);
       await abrir(tester, backend, '/campanas/c1/resultados');
-      expect(find.text('90,0 %'), findsOne);
+      expect(find.text('90 %'), findsOne);
       expect(find.text('Por reevaluar'), findsNothing);
       expect(backend.pedidosA('/por-reevaluar'), isEmpty);
     });

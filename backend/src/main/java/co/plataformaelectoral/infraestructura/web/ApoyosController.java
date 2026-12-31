@@ -146,14 +146,16 @@ class ApoyosController {
 
     record TotalesRespuesta(
             long entregados, Parte cuentan, Parte validados, Parte sinValidar, Parte repetidosPrimero, Parte repetidosDespues,
-            Parte duplicados, Parte porRevisar, Parte descartados, Parte malEscritos, Parte fueraDelCenso, Parte fueraDelTerritorio, String descripcion) {
+            Parte duplicados, Parte porRevisar, Parte descartados, Parte malEscritos, Parte fueraDelCenso, Parte fueraDelTerritorio,
+            @Schema(description = "De los que cuentan, los que todavía no se sabe si votan en el territorio de la campaña") Parte porComprobar,
+            String descripcion) {
 
         static TotalesRespuesta de(Totales t) {
             return new TotalesRespuesta(
                     t.entregados(), parte(t, t.cuentan()), parte(t, t.validados()), parte(t, t.sinValidar()), parte(t, t.repetidosPrimero()),
                     parte(t, t.repetidosDespues()), parte(t, t.duplicados()), parte(t, t.porRevisar()), parte(t, t.descartados()),
                     parte(t, t.malEscritos()), parte(t, t.fueraDelCenso()),
-                    parte(t, t.fueraDelTerritorio()),
+                    parte(t, t.fueraDelTerritorio()), parte(t, t.porComprobar()),
                     t.descripcion());
         }
 

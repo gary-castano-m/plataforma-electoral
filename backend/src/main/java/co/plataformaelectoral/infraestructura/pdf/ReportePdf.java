@@ -229,10 +229,12 @@ class ReportePdf implements Imprenta {
     private static Paragraph subtotal(String deQue, Totales t, Calidad calidad) {
         Paragraph linea = new Paragraph(15);
         linea.add(new Chunk(deQue + ": " + cifra(t.entregados()) + ". ", letra(10, Font.BOLD, TINTA)));
-        linea.add(new Chunk((t.cuentan() == 1 ? "Cuenta " : "Cuentan ") + cifra(t.cuentan())
-                + (t.entregados() == 0 ? "" : " (" + porcentaje(t, t.cuentan()) + ")")
-                + ". Calidad: " + medidaEnTexto(calidad.porcentaje()) + (calidad.esEstimada() ? ", estimada" : "")
-                + ". Aprovechamiento: " + medidaEnTexto(calidad.aprovechamiento()) + ".", letra(10, Font.NORMAL, TINTA)));
+        linea.add(new Chunk((t.cuentan() == 1 ? "Cuenta " : "Cuentan ") + cifra(t.cuentan()) + ". ",
+                letra(10, Font.NORMAL, TINTA)));
+        linea.add(new Chunk("Aprovechamiento real: " + medidaEnTexto(t.aprovechamiento()) + (esParcial(t) ? ", por ahora" : "")
+                + ". ", letra(10, Font.BOLD, TINTA)));
+        linea.add(new Chunk("Calidad: " + medidaEnTexto(calidad.porcentaje()) + (calidad.esEstimada() ? ", estimada" : "")
+                + ".", letra(10, Font.NORMAL, TINTA)));
         return linea;
     }
 
@@ -373,57 +375,81 @@ class ReportePdf implements Imprenta {
 
     private static void cuenta(
             Document hoja, Totales t, Calidad calidad, Explicacion explicacion, LocalDate provisionalHasta) {
-        Paragraph grande = new Paragraph(42);
-        grande.add(new Chunk(cifra(t.cuentan()), letra(34, Font.BOLD, TINTA)));
-        grande.add(new Chunk(
-                "   " + (t.cuentan() == 1 ? "cuenta" : "cuentan") + " de " + cifra(t.entregados())
-                        + (t.entregados() == 1 ? " entregado" : " entregados") + " (" + porcentaje(t, t.cuentan()) + ")",
-                letra(13, Font.BOLD, TINTA)));
-        grande.setSpacingBefore(4);
-        grande.setSpacingAfter(12);
-        hoja.add(grande);
-        hoja.add(barra(t, explicacion));
+        hoja.add(aprovechamiento(t));
+        PdfPTable barra = barra(t, explicacion);
+        barra.setSpacingBefore(12);
+        hoja.add(barra);
         if (provisionalHasta != null) {
             hoja.add(parrafo("El total puede cambiar: hasta el " + provisionalHasta.minusDays(1).format(DIA)
                     + ", lo que responde la Registraduría es provisional, porque la gente todavía puede cambiar de puesto.",
                     9, SUAVE, 8));
         }
 
-        hoja.add(medidas(calidad));
-
-        PdfPTable tabla = tabla(3, 72, 14, 14);
+        PdfPTable tabla = tabla(2, 84, 16);
         tabla.setSpacingBefore(10);
-        total(tabla, "Entregados", t.entregados(), t);
+        total(tabla, "Entregados", t.entregados());
         for (Explicacion.Resta resta : explicacion.restas()) {
             parte(tabla, color(resta.motivo()), nombre(resta.motivo()), resta.explicacion(),
-                    cortar(resta.detalle(), MOTIVOS_EN_EL_RESUMEN), -resta.cantidad(), t);
+                    cortar(resta.detalle(), MOTIVOS_EN_EL_RESUMEN), -resta.cantidad());
         }
-        total(tabla, "Cuentan", t.cuentan(), t);
+        total(tabla, "Cuentan", t.cuentan());
         if (t.validados() > 0) {
             parte(tabla, VALIDADO, "Validados",
                     "No se repiten y la Registraduría confirma que votan en el territorio de la campaña.",
-                    List.of(), t.validados(), t);
+                    List.of(), t.validados());
         }
         if (t.sinValidar() > 0) {
             parte(tabla, SIN_VALIDAR, "Sin validar",
                     "No están en ningún otro listado. Falta consultarlos en la Registraduría.",
-                    List.of(), t.sinValidar(), t);
+                    List.of(), t.sinValidar());
         }
         if (t.repetidosPrimero() > 0) {
             parte(tabla, REPETIDO_PRIMERO, "Repetidos, llegaron primero",
-                    "Otro líder también los entregó, pero después.", List.of(), t.repetidosPrimero(), t);
+                    "Otro líder también los entregó, pero después.", List.of(), t.repetidosPrimero());
         }
         hoja.add(tabla);
+        hoja.add(calidad(calidad));
     }
 
-    /** El porcentaje que cuenta mezcla si los registros están bien con dónde vota la gente. Aquí van aparte. */
-    private static PdfPTable medidas(Calidad calidad) {
-        PdfPTable tabla = tabla(2, 50, 50);
+    /**
+     * El número que hay que ver primero. Va en tinta y no en un color: el verde, el amarillo y el rojo ya dicen qué pasó con
+     * cada registro.
+     */
+    private static PdfPTable aprovechamiento(Totales t) {
+        boolean seSabe = t.aprovechamiento() != null;
+        PdfPCell numero = celda(new Phrase(
+                38, seSabe ? Calidad.enPorcentaje(t.aprovechamiento()) : "Aún no se sabe", letra(seSabe ? 34 : 17, Font.BOLD, Color.WHITE)));
+        numero.setPaddingLeft(16);
+        PdfPCell texto = celda(new Phrase());
+        texto.addElement(new Paragraph(
+                16, "Aprovechamiento real" + (esParcial(t) ? ", por ahora" : ""), letra(13, Font.BOLD, Color.WHITE)));
+        texto.addElement(new Paragraph(14, t.explicacionDelAprovechamiento(), letra(10.5f, Font.NORMAL, Color.WHITE)));
+        PdfPTable tabla = tabla(2, 32, 68);
+        tabla.setSpacingBefore(14);
+        tabla.setKeepTogether(true);
+        for (PdfPCell celda : List.of(numero, texto)) {
+            celda.setBackgroundColor(TINTA);
+            celda.setVerticalAlignment(Element.ALIGN_MIDDLE);
+            celda.setPaddingTop(10);
+            celda.setPaddingBottom(14);
+            celda.setPaddingRight(12);
+            tabla.addCell(celda);
+        }
+        return tabla;
+    }
+
+    /** Se conoce algo, pero falta gente por comprobar: el número todavía puede subir. */
+    private static boolean esParcial(Totales t) {
+        return t.aprovechamiento() != null && t.faltan() > 0;
+    }
+
+    /** Aparte y más pequeña: habla de si el líder trabaja bien, no de cuántos le sirven a esta campaña. */
+    private static PdfPTable calidad(Calidad calidad) {
+        PdfPTable tabla = tabla(1);
+        tabla.setKeepTogether(true);
         tabla.setSpacingBefore(14);
         tabla.addCell(medida(calidad.esEstimada() ? "Calidad (estimada)" : "Calidad",
                 "¿Los registros están bien, voten donde voten?", calidad.porcentaje(), calidad.explicacion()));
-        tabla.addCell(medida("Aprovechamiento", "¿Cuántos de los que están bien votan donde esta campaña los necesita?",
-                calidad.aprovechamiento(), calidad.explicacionDelAprovechamiento()));
         return tabla;
     }
 
@@ -436,8 +462,8 @@ class ReportePdf implements Imprenta {
         celda.setPadding(10);
         celda.addElement(new Paragraph(13, nombre, letra(11, Font.BOLD, TINTA)));
         celda.addElement(new Paragraph(12, pregunta, letra(9, Font.NORMAL, SUAVE)));
-        celda.addElement(new Paragraph(24, porcentaje == null ? "Aún no se sabe" : Calidad.enPorcentaje(porcentaje),
-                letra(porcentaje == null ? 13 : 18, Font.BOLD, TINTA)));
+        celda.addElement(new Paragraph(19, porcentaje == null ? "Aún no se sabe" : Calidad.enPorcentaje(porcentaje),
+                letra(porcentaje == null ? 11 : 14, Font.BOLD, TINTA)));
         celda.addElement(new Paragraph(13, explicacion, letra(9, Font.NORMAL, SUAVE)));
         return celda;
     }
@@ -467,17 +493,17 @@ class ReportePdf implements Imprenta {
     }
 
     private static Paragraph queEsCadaMedida(Reporte reporte) {
-        return parrafo("Calidad: qué parte de sus registros está bien, voten donde voten. Aprovechamiento: de los que "
-                + "están bien, cuántos votan donde esta campaña los necesita. Quien trae gente de varias zonas puede tener "
-                + "calidad alta y aprovechamiento bajo: sus registros están bien, pero votan en otra parte."
-                + (reporte.renglones().stream().anyMatch(r -> r.calidad().esEstimada())
-                        ? " Con *, es una estimación hasta consultar los que faltan." : ""), 9, SUAVE, 8);
+        boolean faltan = reporte.totales().faltan() > 0 || reporte.renglones().stream().anyMatch(r -> r.calidad().esEstimada());
+        return parrafo("Aprovechamiento real: de todo lo que entregó, cuántos le sirven a esta campaña. Calidad: cuántos están "
+                + "bien, voten donde voten. Quien trae gente de varias zonas puede tener calidad alta y aprovechamiento bajo: sus "
+                + "registros están bien, pero votan en otra parte."
+                + (faltan ? " Con *, faltan registros por comprobar y el número puede cambiar." : ""), 9, SUAVE, 8);
     }
 
     /** @param conDetalle los que van también cédula por cédula, o {@code null} si el reporte no trae cédulas */
     private static PdfPTable porLider(Reporte reporte, Set<UUID> conDetalle) {
-        PdfPTable tabla = tabla(8, 28, 10, 11, 10.5f, 9.5f, 10, 11, 10);
-        for (String columna : List.of("Líder o sublíder", "Entregó", "No cuentan", "Cuentan", "%", "Calidad", "Aprove-\nchamiento",
+        PdfPTable tabla = tabla(7, 29, 11, 11, 11, 16, 11, 11);
+        for (String columna : List.of("Líder o sublíder", "Entregó", "No cuentan", "Cuentan", "Aprovecha-\nmiento real", "Calidad",
                 "Cuentan\ncon su\ngente")) {
             PdfPCell celda = celda(new Phrase(11, limpio(columna), letra(8.5f, Font.BOLD, SUAVE)));
             celda.setHorizontalAlignment(columna.startsWith("Líder") ? Element.ALIGN_LEFT : Element.ALIGN_RIGHT);
@@ -517,10 +543,14 @@ class ReportePdf implements Imprenta {
         primera.setPaddingLeft(4 + 13f * Math.min(nivel, 6));
         List<PdfPCell> celdas = Stream.concat(Stream.of(primera),
                 Stream.of(cifra(t.entregados()), cifra(t.entregados() - t.cuentan()), cifra(t.cuentan()),
-                                t.entregados() == 0 ? "" : porcentaje(t, t.cuentan()),
+                                enCorto(t.aprovechamiento()) + (esParcial(t) ? "*" : ""),
                                 enCorto(calidad.porcentaje()) + (calidad.esEstimada() ? "*" : ""),
-                                enCorto(calidad.aprovechamiento()), conSuGente)
+                                conSuGente)
                         .map(texto -> aLaDerecha(texto, letra(10, estilo, TINTA)))).toList();
+        // La columna que hay que mirar primero.
+        PdfPCell elReal = celdas.get(4);
+        elReal.setPhrase(new Phrase(13, elReal.getPhrase().getContent(), letra(12, Font.BOLD, TINTA)));
+        elReal.setBackgroundColor(FONDO);
         for (PdfPCell celda : celdas) {
             celda.setPaddingTop(5);
             celda.setPaddingBottom(6);
@@ -596,11 +626,10 @@ class ReportePdf implements Imprenta {
                 lineas.stream().limit(cuantas), Stream.of("Y " + cifra(lineas.size() - cuantas) + " más.")).toList();
     }
 
-    private static void total(PdfPTable tabla, String nombre, long cantidad, Totales t) {
+    private static void total(PdfPTable tabla, String nombre, long cantidad) {
         for (PdfPCell celda : List.of(
                 celda(new Phrase(14, nombre, letra(11.5f, Font.BOLD, TINTA))),
-                aLaDerecha(cifra(cantidad), letra(11.5f, Font.BOLD, TINTA)),
-                aLaDerecha(porcentaje(t, cantidad), letra(9.5f, Font.NORMAL, SUAVE)))) {
+                aLaDerecha(cifra(cantidad), letra(11.5f, Font.BOLD, TINTA)))) {
             celda.setPaddingTop(10);
             celda.setPaddingBottom(6);
             linea(celda, LINEA);
@@ -609,10 +638,9 @@ class ReportePdf implements Imprenta {
     }
 
     private static void parte(
-            PdfPTable tabla, Color color, String nombre, String explicacion, List<String> detalle, long cantidad, Totales t) {
+            PdfPTable tabla, Color color, String nombre, String explicacion, List<String> detalle, long cantidad) {
         tabla.addCell(motivo(color, nombre, explicacion, detalle));
         tabla.addCell(aLaDerecha((cantidad < 0 ? "–" : "") + cifra(Math.abs(cantidad)), letra(10, Font.BOLD, TINTA)));
-        tabla.addCell(aLaDerecha(porcentaje(t, Math.abs(cantidad)), letra(9.5f, Font.NORMAL, SUAVE)));
     }
 
     /** El cuadrito de color, el nombre del motivo, su explicación y, debajo, un renglón por cada detalle. */
@@ -761,10 +789,6 @@ class ReportePdf implements Imprenta {
 
     private static String cifra(long numero) {
         return String.format(COLOMBIA, "%,d", numero);
-    }
-
-    private static String porcentaje(Totales t, long cantidad) {
-        return String.format(COLOMBIA, "%.1f %%", t.porcentaje(cantidad));
     }
 
     /** De quién es y qué hoja es de cuántas: si se imprime y se desordena, se puede volver a armar. */

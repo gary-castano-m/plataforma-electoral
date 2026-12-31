@@ -187,20 +187,20 @@ class ApiTest {
         hoja(sara, "2026-12-22", "sara.pdf", 1, 5000, 4);
 
         String todo = textoDelReporte("");
-        assertThat(todo).contains("Campaña A", "Toda la campaña", "14 cuentan de 24 entregados (58,3 %)");
+        assertThat(todo).contains("Campaña A", "Toda la campaña", "Aprovechamiento real", "De 24 entregados, falta comprobar 14. Puede llegar hasta 58,3 %.");
         // El lector del PDF pega las columnas: se compara sin espacios.
         assertThat(todo.replace(" ", "")).contains(java.util.stream.Stream.of(
-                "Nueva Generación Grupo|22|10|12|54,5 %|–|–|", "Julio Prueba|18|10|8|44,4 %|–|–|12",
-                "Sara Peña|4|0|4|100,0 %|–|–|", "Marta Prueba|2|0|2|100,0 %|–|–|", "Total|24|10|14|58,3 %|–|–|")
+                "Nueva Generación Grupo|22|10|12|–|–|", "Julio Prueba|18|10|8|–|–|12",
+                "Sara Peña|4|0|4|–|–|", "Marta Prueba|2|0|2|–|–|", "Total|24|10|14|–|–|")
                 .map(renglon -> renglon.replaceAll("[ |]", "")).toList());
         assertThat(todo).contains("martes.pdf, hoja 1) es la misma del 21/12/2026 (lunes.pdf, hoja 1)", "Marta Prueba: 2");
         // Ni personas ni cédulas: un PDF se reenvía fácil.
         assertThat(todo).doesNotContain("Ana Prueba", "1900001", "eevaluar");
 
-        assertThat(textoDelReporte("?liderId=" + julio)).contains("8 cuentan de 18").doesNotContain("Sara Peña", "Por líder");
+        assertThat(textoDelReporte("?liderId=" + julio)).contains("De 18 entregados, falta comprobar 8").doesNotContain("Sara Peña", "Por líder");
         assertThat(textoDelReporte("?conSublideres=true&liderId=" + julio))
-                .contains("Julio Prueba y su gente", "12 cuentan de 22", "Sara Peña").doesNotContain("Marta Prueba20");
-        assertThat(textoDelReporte("?grupoId=" + grupo)).contains("Grupo Nueva Generación", "12 cuentan de 22");
+                .contains("Julio Prueba y su gente", "De 22 entregados, falta comprobar 12", "Sara Peña").doesNotContain("Marta Prueba20");
+        assertThat(textoDelReporte("?grupoId=" + grupo)).contains("Grupo Nueva Generación", "De 22 entregados, falta comprobar 12");
     }
 
     @Test
@@ -230,10 +230,10 @@ class ApiTest {
         assertThat(detalle).contains("1900007001", "Otro líder la había entregado antes.", "1900007002", "TURBACO",
                 "1900007004", "1900007005", "Ya venía en la entrega del 21/12/2026", "123456789", "borroso");
         assertThat(detalle).doesNotContain("Marta", "marta", "Sara", "1900007050", "1900007003", "1900007006");
-        // Quien vota en otra parte no le baja la calidad, y las dos medidas son las mismas de la pantalla.
+        // Quien vota en otra parte no le baja la calidad, y la medida es la misma de la pantalla.
         Respuesta medicion = get("/calidad?liderId=" + julio);
         assertThat(detalle).contains(medicion.<String>leer("$.calidad.explicacion"),
-                medicion.<String>leer("$.aprovechamiento.explicacion"), "50 %", "están bien: no bajan la calidad");
+                "Aprovechamiento real, por ahora", "1 de 9 entregados ya se sabe", "11,1 %", "están bien: no bajan la calidad");
         assertThat(textoDelReporte("?liderId=" + julio)).contains(medicion.<String>leer("$.calidad.explicacion"));
         assertThat(textoDelReporte("").replace(" ", "")).contains("50%");
 
@@ -267,13 +267,13 @@ class ApiTest {
         assertThat(corto.replace(" ", "")).contains("Cuentan,porpuestodevotación(2)");
 
         String sinSara = textoDelReporte("/reporte/detallado", "?con=" + grupo + "&sin=" + sara + "&con=" + luis + "&todosUnoPorUno=true");
-        assertThat(sinSara).contains("8 cuentan de 10 entregados", "6 de 10 registros, de 2 personas", "1900008003", "1900008013")
+        assertThat(sinSara).contains("De 10 entregados, falta comprobar 8", "6 de 10 registros, de 2 personas", "1900008003", "1900008013")
                 .doesNotContain("1900008010", "1900008000");
         assertThat(sinSara.replace(" ", "")).contains("SaraPeñaenresumen202", "MartaPruebaenresumen202");
 
         String repetidos = textoDelReporte("/lideres/" + julio + "/reporte/detallado", "?con=" + julio + "&situacion=REPETIDO_DESPUES");
         assertThat(repetidos).contains("solo van los de \"Repetidos, llegaron después\"", "Julio Prueba y su gente",
-                "2 de 8 registros, de 2 personas", "6 cuentan de 8").doesNotContain("1900008013", "por puesto");
+                "2 de 8 registros, de 2 personas", "De 8 entregados, falta comprobar 6").doesNotContain("1900008013", "por puesto");
         assertThat(textoDelReporte("/grupos/" + grupo + "/reporte/detallado", "?con=" + grupo + "&situacion=REPETIDO_PRIMERO"))
                 .contains("1 de 8 registros, de 1 persona", "Grupo Nueva Generación");
         assertThat(textoDelReporte("/reporte/detallado", "")).contains("Todo va en resumen").doesNotContain("19000080");

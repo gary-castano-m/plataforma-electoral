@@ -239,6 +239,7 @@ class Totales {
     this.fueraDelCenso = 0,
     this.fueraDelTerritorio = 0,
     this.descartados = 0,
+    this.porComprobar = 0,
   });
 
   factory Totales.deJson(Map<String, dynamic> json) {
@@ -255,6 +256,10 @@ class Totales {
       fueraDelCenso: cantidad('fueraDelCenso'),
       fueraDelTerritorio: cantidad('fueraDelTerritorio'),
       descartados: cantidad('descartados'),
+      // Si no viene, mejor decir que falta comprobarlos que dar por bueno lo que no se sabe.
+      porComprobar: json.containsKey('porComprobar')
+          ? cantidad('porComprobar')
+          : cantidad('sinValidar') + cantidad('repetidosPrimero'),
     );
   }
 
@@ -275,6 +280,9 @@ class Totales {
   /// Los que votan donde el candidato no aspira.
   final int fueraDelTerritorio;
   final int descartados;
+
+  /// De los que cuentan, los que todavía no se sabe si votan en el territorio de la campaña.
+  final int porComprobar;
 
   int get entregados =>
       cuentan +
@@ -303,6 +311,24 @@ class Totales {
     Situacion.desconocida => 0,
   };
 
+  /// De los que cuentan, los que ya se sabe que votan en el territorio de la campaña.
+  int get sirven => cuentan - porComprobar;
+
+  /// Los que todavía pueden llegar a servir: falta consultarlos, decir en qué localidad votan o revisarlos.
+  int get faltan => porComprobar + porRevisar;
+
+  /// De todo lo entregado, qué parte le sirve de verdad a esta campaña. `null` si no se sabe nada aún.
+  ///
+  /// Es la misma cuenta de los reportes (Totales, en el backend). Solo entra lo comprobado, así que mientras falten
+  /// consultas el número únicamente puede subir.
+  double? get aprovechamiento {
+    final nadaComprobado = sirven + fueraDelCenso + fueraDelTerritorio == 0;
+    return entregados == 0 || (nadaComprobado && faltan > 0) ? null : porcentaje(sirven);
+  }
+
+  /// Se conoce algo, pero falta gente por comprobar.
+  bool get esParcial => aprovechamiento != null && faltan > 0;
+
   /// Qué parte de lo entregado es una cantidad, de 0 a 100.
   double porcentaje(int cantidad) => entregados == 0 ? 0 : cantidad * 100 / entregados;
 
@@ -317,6 +343,7 @@ class Totales {
     fueraDelCenso: fueraDelCenso + otros.fueraDelCenso,
     fueraDelTerritorio: fueraDelTerritorio + otros.fueraDelTerritorio,
     descartados: descartados + otros.descartados,
+    porComprobar: porComprobar + otros.porComprobar,
   );
 }
 
@@ -972,12 +999,11 @@ class Medida {
   final String explicacion;
 }
 
-/// Qué tan correcto es lo que entregaron, cuánto le sirve a esta campaña y dónde vota esa gente.
+/// Qué tan correcto es lo que entregaron y dónde vota esa gente.
 class Medicion {
   const Medicion({
     required this.calidad,
     required this.estimada,
-    required this.aprovechamiento,
     required this.repetidosConOtros,
     required this.entregas,
     required this.puestos,
@@ -986,7 +1012,6 @@ class Medicion {
   factory Medicion.deJson(Map<String, dynamic> json) => Medicion(
     calidad: Medida.deJson(json['calidad'] as Map<String, dynamic>),
     estimada: json['estimada'] as bool,
-    aprovechamiento: Medida.deJson(json['aprovechamiento'] as Map<String, dynamic>),
     repetidosConOtros: json['repetidosConOtros'] as int,
     entregas: [
       for (final entrega in (json['entregas'] as List).cast<Map<String, dynamic>>())
@@ -1004,8 +1029,6 @@ class Medicion {
   /// Faltan consultas: el número puede cambiar.
   final bool estimada;
 
-  /// De la campaña: cuántos de los correctos votan en su territorio.
-  final Medida aprovechamiento;
   final int repetidosConOtros;
 
   /// De la más antigua a la más reciente.

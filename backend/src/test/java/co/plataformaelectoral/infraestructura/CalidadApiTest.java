@@ -75,7 +75,12 @@ class CalidadApiTest {
         // 4 de 5 aparecen. La sexta falta por consultar y se supone igual a las demás.
         assertThat(m.<Double>leer("$.calidad.porcentaje")).isEqualTo(80);
         assertThat(m.<Boolean>leer("$.estimada")).isTrue();
-        assertThat(m.<Double>leer("$.aprovechamiento.porcentaje")).isEqualTo(50);
+
+        // En el aprovechamiento solo entra lo comprobado: 2 de 6 votan en la localidad, y falta la sexta.
+        String deMarta = "$[?(@.liderId=='" + marta + "')].propio.";
+        Respuesta resumen = pedir(HttpMethod.GET, "/api/campanas/" + edil + "/resumen", null);
+        assertThat(resumen.<List<Integer>>leer(deMarta + "validados.cantidad")).containsExactly(2);
+        assertThat(resumen.<List<Integer>>leer(deMarta + "porComprobar.cantidad")).containsExactly(1);
     }
 
     @Test
@@ -88,6 +93,9 @@ class CalidadApiTest {
         assertThat(pedir(HttpMethod.POST, "/api/campanas/" + edil + "/apoyos", Map.of("liderId", marta, "cedula", "19x",
                 "nombre", "Ana", "origen", "FOTO")).codigo).isEqualTo(201);
         votan(edil, "CARTAGENA", VIRGEN, 11, 12);
+        // Julio la trajo primero y ya se consultó: no falta comprobarla, aunque vaya en amarillo y no en verde.
+        assertThat(pedir(HttpMethod.GET, "/api/campanas/" + edil + "/resumen", null).<List<Integer>>leer(
+                "$[?(@.liderId=='" + julio + "')].propio['repetidosPrimero','porComprobar'].cantidad")).containsExactly(1, 0);
 
         Respuesta m = medir(edil, "liderId=" + marta);
         assertThat(m.<Double>leer("$.calidad.porcentaje")).isEqualTo(100);
