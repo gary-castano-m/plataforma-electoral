@@ -388,6 +388,39 @@ class Api {
     ),
   );
 
+  /// El de uso interno: la campaña, un grupo o un líder con su gente. [con] y [sin] dicen qué ramas se detallan,
+  /// cada una por el id de quien la encabeza; vale para toda su gente, salvo que de alguno de adentro se diga otra cosa.
+  Uri detallado(
+    String campanaId, {
+    String? liderId,
+    String? grupoId,
+    List<String> con = const [],
+    List<String> sin = const [],
+    bool todosUnoPorUno = false,
+    Situacion? situacion,
+  }) {
+    final deQuien = liderId != null
+        ? '/lideres/$liderId'
+        : grupoId != null
+        ? '/grupos/$grupoId'
+        : '';
+    return _base.resolveUri(
+      Uri(
+        path: '/api/campanas/$campanaId$deQuien/reporte/detallado',
+        queryParameters: {
+          'con': con,
+          if (sin.isNotEmpty) 'sin': sin,
+          if (todosUnoPorUno) 'todosUnoPorUno': 'true',
+          'situacion': ?situacion?.codigo,
+        },
+      ),
+    );
+  }
+
+  /// El que se le puede mostrar a un líder: lo que entregó él, sin nombrar a los demás.
+  Uri reporteDeLider(String campanaId, String liderId) =>
+      _base.resolveUri(Uri(path: '/api/campanas/$campanaId/lideres/$liderId/reporte'));
+
   Future<Object?> _pedir(
     String metodo,
     String ruta, {

@@ -54,6 +54,49 @@ public record ApoyoConsultado(
         };
     }
 
+    /**
+     * Lo mismo que {@link #explicacion()}, en corto, para una tabla.
+     *
+     * @param interno si puede decir quiénes son los otros líderes; {@code false} cuando el papel se le muestra a uno de ellos
+     */
+    String resultado(boolean interno) {
+        return switch (situacion) {
+            case VALIDADO, FUERA_DEL_TERRITORIO -> dondeVotaEnCorto();
+            case SIN_VALIDAR -> faltaLocalidad
+                    ? dondeVotaEnCorto() + " Falta saber en qué localidad queda ese puesto."
+                    : "Falta consultarla en la Registraduría.";
+            case REPETIDO_PRIMERO -> (interno ? "También la entregó después " + nombres() + "."
+                    : "Otro líder también la entregó, pero después.")
+                    + (censo == null ? " Falta consultarla en la Registraduría." : " " + dondeVotaEnCorto());
+            case REPETIDO_DESPUES -> interno
+                    // Vienen en orden de llegada: el primero es a quien le cuenta.
+                    ? "Le cuenta a " + otrosLideres.getFirst() + ", que la entregó antes."
+                    : "Otro líder la había entregado antes.";
+            case DUPLICADO_PROPIO -> "Ya venía en la entrega del " + Lugar.conFecha(yaEstabaEn) + ".";
+            case FUERA_DEL_CENSO -> (censo.novedad() == null ? "No aparece en el censo." : "\"" + censo.novedad() + "\".")
+                    + consultada();
+            case POR_REVISAR -> conMayuscula(loQueFalta());
+            case MAL_ESCRITA -> conMayuscula(apoyo.defectoDeLaCedula()) + ".";
+            case DESCARTADO -> apoyo.motivoDescarte() == null ? "Sin motivo anotado." : apoyo.motivoDescarte();
+        };
+    }
+
+    private String dondeVotaEnCorto() {
+        return "Vota en " + censo.municipio() + " (" + censo.departamento() + "), " + censo.puesto()
+                + (censo.mesa() == null ? "" : ", mesa " + censo.mesa()) + "."
+                + (contraste() == ConsultaCenso.Contraste.DISTINTO
+                        ? " La hoja dice \"" + apoyo.puestoReportado() + "\"." : "")
+                + consultada();
+    }
+
+    private String consultada() {
+        return " Consultada el " + Lugar.dia(censo.consultadoEn()) + ".";
+    }
+
+    private static String conMayuscula(String texto) {
+        return texto.substring(0, 1).toUpperCase() + texto.substring(1);
+    }
+
     /** Si el puesto de la hoja y el oficial son el mismo. {@code null} mientras no se haya consultado. */
     public ConsultaCenso.Contraste contraste() {
         return censo == null ? null : censo.contrastar(apoyo.puestoReportado());

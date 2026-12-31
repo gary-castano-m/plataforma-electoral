@@ -54,6 +54,14 @@ public record Explicacion(long entregados, List<Resta> restas, long cuentan, Lis
                 resumen(totales, restas) + sinLeer(archivos.size()));
     }
 
+    /** Para el papel que se le muestra a un líder: a quién le cuentan los repetidos no es asunto suyo. */
+    Explicacion sinNombrarAOtrosLideres() {
+        return new Explicacion(entregados, restas.stream()
+                .map(r -> r.motivo() == MotivoResta.OTRO_LIDER_LO_ENTREGO_ANTES
+                        ? new Resta(r.motivo(), r.cantidad(), r.explicacion(), List.of()) : r)
+                .toList(), cuentan, archivosRepetidos, resumen);
+    }
+
     private static void agregar(
             List<Resta> restas, MotivoResta motivo, long cantidad, String explicacion, List<String> detalle) {
         if (cantidad > 0) {

@@ -17,6 +17,8 @@ server:
   address: 127.0.0.1
   # No es el 8080: en Windows lo ocupa el Apache que se instala con las herramientas de PostgreSQL.
   port: 8090
+  # Al pedir el detallado, las ramas escogidas van en la direccion. Con muchas, los 8 KB de siempre no alcanzan.
+  max-http-request-header-size: 64KB
   servlet:
     session:
       # Sin usarla. Con la web abierta como administrador no se vence: pregunta por las alertas cada minuto.
