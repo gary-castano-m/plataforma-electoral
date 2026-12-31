@@ -19,9 +19,9 @@ class PlataformaFalsa:
     def __init__(self, falla_en=None):
         self.docs, self.bytes, self.lecturas, self.falla_en = [], {}, {}, falla_en
 
-    def campana(self, nombre):
+    def campana(self, nombre, conocida=None):
         self.nombre_campana = nombre
-        return "c"
+        return {"id": "c", "nombre": nombre}
 
     def lider(self, campana, cadena, crear):
         return "/".join(cadena), []
@@ -182,3 +182,23 @@ def test_el_codigo_de_la_carpeta_manda_y_si_no_aparece_se_detiene():
         p.lider("c", ("Marta Gómez L-0999",), crear=True)
     with pytest.raises(ErrorDeEnvio, match="debajo de otra persona"):
         p.lider("c", ("Marta Gómez L-0107", "Pedro Ruiz L-0110"), crear=True)
+
+
+def test_la_campana_se_reconoce_aunque_cambie_de_nombre(tmp_path):
+    p = PlataformaFalsa()
+    hay = [{"id": "c", "nombre": EDIL}, {"id": "otra", "nombre": "Gobernación - Leo Paz"}]
+    real = Plataforma()
+    real._json = lambda metodo, ruta, datos=None: hay
+    p.campana = real.campana
+    assert not enviar(tmp_path, entregar(tmp_path, LUNES, h1=HOJA), p).avisos
+
+    # En la demostración cambian la ficha, y otra campaña toma el nombre de la carpeta.
+    hay[0]["nombre"], hay[1]["nombre"] = "Gobernación - Ana Ruiz", EDIL
+    martes = entregar(tmp_path, MARTES, h2=["Iván Toro;45000509"])
+    assert enviar(tmp_path, martes, p).avisos == [
+        'en la plataforma esta campaña ahora se llama "Gobernación - Ana Ruiz"'
+    ]
+    assert real.campana(EDIL, "c")["id"] == "c"
+    del hay[0]
+    with pytest.raises(ErrorDeEnvio, match="ya no está en la plataforma"):
+        enviar(tmp_path, martes, p)

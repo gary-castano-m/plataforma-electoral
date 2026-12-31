@@ -113,6 +113,8 @@ python -m extractor.entregas campana "C:\ruta\Listados" "Edil - Eva Gil"
 
 Si un líder, un sublíder o una cédula aparece en dos campañas para el mismo cargo, el programa imprime `ALERTA ROJA` y escribe el detalle en `Listados/alertas.html`. No es lógico apoyar a dos candidatos para la misma elección. Los líderes se comparan apenas llega el archivo; las cédulas, al cerrar la entrega. Es solo para quien administra: el informe de cada campaña no lo menciona, porque mostraría datos del rival. Se revisa cuando se quiera con `python -m extractor.alertas "C:\ruta\Listados"`.
 
+Hay una campaña sin cargo: `Demostración`. Sirve para mostrar la plataforma y escoger el cargo en vivo. No activa la alerta roja, porque no compite con nadie. Para prepararla, se crea en la plataforma con ese nombre, se envían las entregas y después se cambia la ficha cuantas veces se quiera.
+
 Lo que llegue sin una campaña creada se queda en `Por leer` y el programa lo dice. No adivina para quién es.
 
 A veces llega de nuevo una hoja ya entregada. Si es el mismo archivo, ni se lee. Si es otra foto de la misma hoja, el archivo cambia pero las personas no: cuando casi todas sus cédulas ya estaban juntas en otra hoja, es la misma ([decisión 0009](../docs/decisiones/0009-hojas-y-registros-repetidos.md)). Ejemplo, con 15 personas por hoja:
@@ -141,7 +143,8 @@ Los CSV se quedan en la carpeta. Para ver esos registros en la web hay que envia
 python -m extractor.enviar "C:\ruta\Listados" "C:\ruta\Listados\Edil - Eva Gil\Marta Gómez\2026-12-24"
 ```
 
-- La campaña sale de la carpeta, y en la plataforma debe llamarse igual. Así un listado no termina en otra por escribir mal un nombre.
+- La campaña sale de la carpeta. La primera vez, en la plataforma debe llamarse igual. Así un listado no termina en otra por escribir mal un nombre.
+- Después de ese primer envío queda anotado cuál es en `campana.json`. Si allá cambian la ficha y con ella el nombre, los envíos siguen llegando a la misma campaña, con un aviso.
 - Sube cada archivo original y, amarrados a él, los registros que se leyeron ([decisión 0015](../docs/decisiones/0015-de-la-lectura-a-la-campana.md)).
 - Si el líder o un sublíder no existe, se detiene y dice cuál falta. Un nombre mal leído no debe volverse un líder nuevo sin que nadie lo note. Con `--crear` los crea.
 - Si alguien se parece a un líder que ya está, la plataforma pregunta y no lo crea. Si es la misma persona, se corrige la carpeta. Si es otra, se registra en la plataforma confirmando que lo es, y se repite el envío.

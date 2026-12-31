@@ -29,7 +29,7 @@ def revisar(raiz: Path) -> str:
     por_cargo = groupby(sorted(campanas(raiz), key=cargo_de), key=cargo_de)
     for cargo, grupo in por_cargo:
         rivales = list(grupo)
-        if len(rivales) < 2:
+        if not cargo or len(rivales) < 2:
             continue
         lideres = _lideres_en_varias({c: _personas(raiz / c) for c in rivales})
         mismas = _en_varias({c: _cedulas(raiz / c) for c in rivales})
