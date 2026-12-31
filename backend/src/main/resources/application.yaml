@@ -47,6 +47,11 @@ plataforma:
   documentos:
     # Solo para desarrollo, dentro de backend/ y fuera de Git. En la nube van a Cloud Storage.
     carpeta: ${DOCUMENTOS_CARPETA:documentos-locales}
+  calidad:
+    # Cuando se propone reevaluar a un lider: con una calidad menor que esta (de 0 a 100)...
+    minima: ${CALIDAD_MINIMA:70}
+    # ...y al menos tantos registros ya consultados en la Registraduria. Son numeros de partida: se ajustan aqui.
+    minimo-consultados: ${CALIDAD_MINIMO_CONSULTADOS:30}
   validacion:
     # El dia en que los cambios de puesto entran al censo, segun el calendario electoral de 2027.
     # Lo consultado antes es provisional y ese dia vuelve a quedar pendiente.

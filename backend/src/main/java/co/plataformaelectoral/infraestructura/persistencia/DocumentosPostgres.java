@@ -48,13 +48,14 @@ class DocumentosPostgres implements Documentos {
     @Override
     public void guardar(Documento documento) {
         jdbc.sql("""
-                insert into documento (id, campana_id, lider_id, entregado_el, recibido_por, nombre, tipo, tamano, huella,
+                insert into documento (id, campana_id, listado_id, lider_id, entregado_el, recibido_por, nombre, tipo, tamano, huella,
                                        creado_en)
-                values (:id, :campanaId, :liderId, :entregadoEl, :recibidoPor, :nombre, :tipo, :tamano, :huella,
+                values (:id, :campanaId, :listadoId, :liderId, :entregadoEl, :recibidoPor, :nombre, :tipo, :tamano, :huella,
                         :creadoEn)
                 """)
                 .param("id", documento.id())
                 .param("campanaId", documento.campanaId())
+                .param("listadoId", documento.listadoId())
                 .param("liderId", documento.liderId())
                 .param("entregadoEl", documento.entregadoEl())
                 .param("recibidoPor", documento.recibidoPor())
@@ -155,10 +156,30 @@ class DocumentosPostgres implements Documentos {
                 .list();
     }
 
+    @Override
+    public List<Documento> delMismoListado(Documento documento) {
+        return jdbc.sql("""
+                select * from documento
+                where listado_id = :listadoId and campana_id <> :campanaId and retirado_en is null
+                order by creado_en, id
+                """)
+                .param("listadoId", documento.listadoId())
+                .param("campanaId", documento.campanaId())
+                .query(DocumentosPostgres::leerFicha)
+                .list();
+    }
+
     private DocumentoConsultado leer(ResultSet fila, int numero) throws SQLException {
-        Documento documento = new Documento(
+        return new DocumentoConsultado(
+                leerFicha(fila, numero), fila.getString("entregado_por"),
+                fila.getObject("ya_entregado_el", LocalDate.class), fila.getLong("registros"));
+    }
+
+    private static Documento leerFicha(ResultSet fila, int numero) throws SQLException {
+        return new Documento(
                 fila.getObject("id", UUID.class),
                 fila.getObject("campana_id", UUID.class),
+                fila.getObject("listado_id", UUID.class),
                 fila.getObject("lider_id", UUID.class),
                 fila.getObject("entregado_el", LocalDate.class),
                 fila.getString("recibido_por"),
@@ -170,8 +191,5 @@ class DocumentosPostgres implements Documentos {
                 Fechas.leer(fila, "leido_en"),
                 Fechas.leer(fila, "retirado_en"),
                 fila.getString("motivo_retiro"));
-        return new DocumentoConsultado(
-                documento, fila.getString("entregado_por"), fila.getObject("ya_entregado_el", LocalDate.class),
-                fila.getLong("registros"));
     }
 }

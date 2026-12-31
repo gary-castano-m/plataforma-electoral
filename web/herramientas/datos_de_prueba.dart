@@ -1,5 +1,5 @@
-// Llena el backend de tu PC con una campaña inventada, para poder mirar la web con datos.
-// Ningún nombre ni cédula es de una persona real. Cada vez que se corre crea una campaña nueva.
+// Llena el backend de tu PC con dos campañas inventadas, para poder mirar la web con datos.
+// Ningún nombre ni cédula es de una persona real. Cada vez que se corre crea dos campañas nuevas.
 //
 //   dart run herramientas/datos_de_prueba.dart
 //
@@ -147,11 +147,69 @@ Future<void> _llenar() async {
     });
   }
   for (final n in [..._rango(0, 160), ..._rango(700, 24), ..._rango(330, 18), ..._rango(400, 20)]) {
-    await _enviar('POST', '/$campana/validacion', {'cedula': '${1900000000 + n}', ..._respuesta(n)});
+    await _consultar(campana, n, _respuesta(n));
   }
+
+  await _calidad(campana);
+  await _crear('', {
+    'ficha': {
+      'candidato': 'Gil Prueba (datos inventados)',
+      'territorio': {'cargo': 'GOBERNACION', 'departamento': 'Bolívar'},
+    },
+  });
 
   stdout.writeln('Listo. Ábrela en http://localhost:8100/#/campanas/$campana/resultados');
 }
+
+/// Dos líderes que con un solo porcentaje se verían igual de malos, y no lo son. A Rita casi toda la gente le vota en los
+/// pueblos: no le sirve al concejo, pero sí a la gobernación. A Omar le falla la mitad de las cédulas.
+Future<void> _calidad(String campana) async {
+  final rita = (await _crear('/$campana/lideres', {'nombre': 'Rita Prueba'}))['id'] as String;
+  final omar = (await _crear('/$campana/lideres', {'nombre': 'Omar Prueba'}))['id'] as String;
+
+  final mixto = [for (final n in _rango(800, 40)) ('LISTO', '${1900000000 + n}', _nombre(n), null)];
+  await _leer(
+    campana,
+    rita,
+    'listado de los pueblos.csv',
+    mixto,
+    contenido: utf8.encode([for (final (_, cedula, nombre, _) in mixto) '$cedula,$nombre'].join('\n')),
+  );
+  for (final n in _rango(800, 40)) {
+    await _consultar(campana, n, switch (n % 4) {
+      _ when n == 839 => _fueraDelCenso,
+      0 => _enCenso('BOLIVAR', 'CARTAGENA', _localidades.keys.first, n),
+      1 => _enCenso('BOLIVAR', 'TURBACO', 'COLEGIO DE PRUEBA DE TURBACO', n),
+      2 => _enCenso('BOLIVAR', 'ARJONA', 'COLEGIO DE PRUEBA DE ARJONA', n),
+      _ => _enCenso('BOLIVAR', 'MAGANGUE', 'COLEGIO DE PRUEBA DE MAGANGUE', n),
+    });
+  }
+
+  // De la primera entrega sirven 8 de 20, y de la segunda 12 de 20: sigue mal, pero mejora.
+  for (final (desde, buenos, haceDias) in [(900, 8, 9), (920, 12, 2)]) {
+    for (final (i, n) in _rango(desde, 20).indexed) {
+      await _apoyo(campana, omar, '${1900000000 + n}', _nombre(n), 'ARCHIVO', haceDias, 'omar $desde.xlsx', i);
+      await _consultar(
+        campana,
+        n,
+        i < buenos ? _enCenso('BOLIVAR', 'CARTAGENA', _localidades.keys.first, n) : _fueraDelCenso,
+      );
+    }
+  }
+}
+
+Future<void> _consultar(String campana, int n, Map<String, String> respuesta) =>
+    _enviar('POST', '/$campana/validacion', {'cedula': '${1900000000 + n}', ...respuesta});
+
+const _fueraDelCenso = {'resultado': 'FUERA_DEL_CENSO', 'novedad': 'No se encuentra en el censo (respuesta inventada)'};
+
+Map<String, String> _enCenso(String departamento, String municipio, String puesto, int n) => {
+  'resultado': 'EN_CENSO',
+  'departamento': departamento,
+  'municipio': municipio,
+  'puesto': puesto,
+  'mesa': '${n % 12 + 1}',
+};
 
 /// Los puestos inventados de Cartagena, uno por localidad.
 const _localidades = {
@@ -163,13 +221,8 @@ const _localidades = {
 /// Lo que habría respondido la Registraduría. De cada 10: 7 votan en Cartagena, 1 en Turbaco, 1 en Montería y 1 no
 /// está en el censo.
 Map<String, String> _respuesta(int n) {
-  Map<String, String> en(String departamento, String municipio, String puesto) => {
-    'resultado': 'EN_CENSO',
-    'departamento': departamento,
-    'municipio': municipio,
-    'puesto': puesto,
-    'mesa': '${n % 12 + 1}',
-  };
+  Map<String, String> en(String departamento, String municipio, String puesto) =>
+      _enCenso(departamento, municipio, puesto, n);
   final puestos = _localidades.keys.toList();
   return switch (n % 10) {
     0 || 1 || 2 => en('BOLIVAR', 'CARTAGENA', puestos[0]),
@@ -177,7 +230,7 @@ Map<String, String> _respuesta(int n) {
     5 || 6 => en('BOLIVAR', 'CARTAGENA', puestos[2]),
     7 => en('BOLIVAR', 'TURBACO', 'COLEGIO DE PRUEBA DE TURBACO'),
     8 => en('CORDOBA', 'MONTERIA', 'COLEGIO DE PRUEBA DE MONTERIA'),
-    _ => {'resultado': 'FUERA_DEL_CENSO', 'novedad': 'No se encuentra en el censo (respuesta inventada)'},
+    _ => _fueraDelCenso,
   };
 }
 
@@ -207,20 +260,21 @@ Future<void> _apoyo(
   'renglon': posicion % 15 + 1,
 });
 
-/// Sube uno de los listados inventados del extractor y guarda lo que se leyó de él.
+/// Sube un documento y guarda lo que se leyó de él. Sin [contenido], es uno de los listados inventados del extractor.
 Future<void> _leer(
   String campana,
   String lider,
   String archivo,
-  List<(String resultado, String cedula, String nombre, String? motivo)> renglones,
-) async {
-  final contenido = File.fromUri(Platform.script.resolve('../../extractor/samples/listados/$archivo'));
+  List<(String resultado, String cedula, String nombre, String? motivo)> renglones, {
+  List<int>? contenido,
+}) async {
+  final deMuestra = File.fromUri(Platform.script.resolve('../../extractor/samples/listados/$archivo'));
   final subida = Uri.parse('$_api/$campana/lideres/$lider/documentos')
       .replace(queryParameters: {'nombre': archivo.split('/').last, 'entregadoEl': _dia(1)});
   final documento = await _responder(
     http.Request('POST', subida)
       ..headers['Content-Type'] = 'application/octet-stream'
-      ..bodyBytes = await contenido.readAsBytes(),
+      ..bodyBytes = contenido ?? await deMuestra.readAsBytes(),
   );
   await _crear('/$campana/documentos/${documento['id']}/lectura', {
     'renglones': [

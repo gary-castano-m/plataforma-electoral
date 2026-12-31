@@ -25,4 +25,7 @@ public interface Campanas {
     Optional<Campana> buscarParaCambiarEstado(UUID id);
 
     List<Campana> listar();
+
+    /** Si las dos aspiran al mismo cargo en el mismo territorio. A una sin cargo no se le puede saber: da falso. */
+    boolean compiten(UUID unaId, UUID otraId);
 }

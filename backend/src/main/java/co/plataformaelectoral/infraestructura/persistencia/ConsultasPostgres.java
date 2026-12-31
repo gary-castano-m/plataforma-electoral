@@ -48,6 +48,49 @@ class ConsultasPostgres implements Consultas {
     }
 
     @Override
+    public void compartir(ConsultaCenso c) {
+        jdbc.sql("""
+                insert into consulta_censo (campana_id, cedula, resultado, departamento, municipio, puesto, direccion,
+                                            mesa, novedad, consultado_por, consultado_en)
+                select distinct otro.campana_id, c.cedula, c.resultado, c.departamento, c.municipio, c.puesto, c.direccion,
+                       c.mesa, c.novedad, c.consultado_por, c.consultado_en
+                from consulta_censo c
+                join apoyo a on a.campana_id = c.campana_id and a.cedula = c.cedula and a.estado = 'CONFIRMADO'
+                join apoyo otro on otro.renglon_id = a.renglon_id and otro.campana_id <> a.campana_id
+                               and otro.cedula = c.cedula and otro.estado = 'CONFIRMADO'
+                join campana k on k.id = otro.campana_id and k.estado = 'ACTIVA' and k.cargo is not null
+                where c.campana_id = :campanaId and c.cedula = :cedula
+                on conflict (campana_id, cedula) do update
+                set resultado = excluded.resultado, departamento = excluded.departamento,
+                    municipio = excluded.municipio, puesto = excluded.puesto, direccion = excluded.direccion,
+                    mesa = excluded.mesa, novedad = excluded.novedad,
+                    consultado_por = excluded.consultado_por, consultado_en = excluded.consultado_en
+                """)
+                .param("campanaId", c.campanaId())
+                .param("cedula", c.cedula().numero())
+                .update();
+    }
+
+    @Override
+    public void copiar(UUID deCampanaId, UUID aCampanaId, UUID aDocumentoId) {
+        jdbc.sql("""
+                insert into consulta_censo (campana_id, cedula, resultado, departamento, municipio, puesto, direccion,
+                                            mesa, novedad, consultado_por, consultado_en)
+                select :a, c.cedula, c.resultado, c.departamento, c.municipio, c.puesto, c.direccion, c.mesa, c.novedad,
+                       c.consultado_por, c.consultado_en
+                from consulta_censo c
+                where c.campana_id = :de and c.cedula in (
+                    select cedula from apoyo
+                    where campana_id = :a and documento_id = :documentoId and estado = 'CONFIRMADO')
+                on conflict (campana_id, cedula) do nothing
+                """)
+                .param("de", deCampanaId)
+                .param("a", aCampanaId)
+                .param("documentoId", aDocumentoId)
+                .update();
+    }
+
+    @Override
     public void borrarSinApoyo(UUID campanaId) {
         jdbc.sql("""
                 delete from consulta_censo c

@@ -22,6 +22,9 @@ public interface Documentos {
 
     Optional<DocumentoConsultado> buscar(UUID campanaId, UUID id);
 
+    /** Las fichas vigentes del mismo listado en las otras campañas a las que se asignó. */
+    List<Documento> delMismoListado(Documento documento);
+
     /** @param liderId {@code null} para los de toda la campaña */
     List<DocumentoConsultado> listar(UUID campanaId, UUID liderId, int pagina, int tamano);
 

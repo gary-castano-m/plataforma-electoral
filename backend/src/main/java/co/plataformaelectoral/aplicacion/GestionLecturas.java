@@ -33,16 +33,18 @@ public class GestionLecturas {
     private final GestionCampanas campanas;
     private final GestionLideres lideres;
     private final GestionDocumentos gestionDocumentos;
+    private final GestionReparto reparto;
     private final Documentos documentos;
     private final Apoyos apoyos;
     private final Clock reloj;
 
     public GestionLecturas(
             GestionCampanas campanas, GestionLideres lideres, GestionDocumentos gestionDocumentos,
-            Documentos documentos, Apoyos apoyos, Clock reloj) {
+            GestionReparto reparto, Documentos documentos, Apoyos apoyos, Clock reloj) {
         this.campanas = campanas;
         this.lideres = lideres;
         this.gestionDocumentos = gestionDocumentos;
+        this.reparto = reparto;
         this.documentos = documentos;
         this.apoyos = apoyos;
         this.reloj = reloj;
@@ -74,6 +76,7 @@ public class GestionLecturas {
             apoyos.guardar(apoyo);
             cuantos.merge(apoyo.estado(), 1L, Long::sum);
         }
+        reparto.repartirLectura(documento);
         return new LecturaRegistrada(
                 gestionDocumentos.consultar(campanaId, documentoId),
                 cuantos.getOrDefault(EstadoApoyo.CONFIRMADO, 0L),

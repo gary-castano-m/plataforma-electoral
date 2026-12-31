@@ -13,6 +13,15 @@ public interface Consultas {
     /** Reemplaza la que hubiera de esa cédula. */
     void guardar(ConsultaCenso consulta);
 
+    /**
+     * Lleva la misma respuesta a las otras campañas que tienen a esa persona por el mismo listado. Dónde vota alguien no
+     * depende del candidato: así el captcha se resuelve una sola vez.
+     */
+    void compartir(ConsultaCenso consulta);
+
+    /** Al asignar un listado: lo que ya se consultó en una campaña y falta en la otra, solo de esa gente. */
+    void copiar(UUID deCampanaId, UUID aCampanaId, UUID aDocumentoId);
+
     /** Lo que se sabe de alguien que ya no está en la campaña no se guarda. */
     void borrarSinApoyo(UUID campanaId);
 

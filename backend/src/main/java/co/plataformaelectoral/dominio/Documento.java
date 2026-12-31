@@ -10,6 +10,7 @@ import java.util.UUID;
 /**
  * La ficha de un archivo que entregó un líder. El contenido se guarda aparte, en el almacén.
  *
+ * @param listadoId    el mismo en todas las campañas a las que se asignó este listado. Si es de una sola, es su propio id
  * @param entregadoEl  el día en que el líder lo entregó, que puede ser anterior al día en que se sube
  * @param recibidoPor quién lo recibió de manos del líder; {@code null} si no se sabe
  * @param huella       SHA-256 del contenido: si dos archivos tienen la misma, son idénticos
@@ -20,6 +21,7 @@ import java.util.UUID;
 public record Documento(
         UUID id,
         UUID campanaId,
+        UUID listadoId,
         UUID liderId,
         LocalDate entregadoEl,
         String recibidoPor,
@@ -47,8 +49,9 @@ public record Documento(
             throw ReglaIncumplida.datoInvalido("El archivo pasa de 30 MB. Divídelo en partes y súbelas por separado.");
         }
         LocalDate fecha = Procedencia.de(entregadoEl, limpio, null, null, hoy).entregadoEl();
+        UUID id = UUID.randomUUID();
         return new Documento(
-                UUID.randomUUID(), lider.campanaId(), lider.id(), fecha, Textos.opcional(recibidoPor), limpio,
+                id, lider.campanaId(), id, lider.id(), fecha, Textos.opcional(recibidoPor), limpio,
                 TipoDocumento.de(limpio, contenido), contenido.length, huella(contenido), ahora, null, null, null);
     }
 
@@ -61,7 +64,19 @@ public record Documento(
             throw ReglaIncumplida.conflicto("Este documento ya se leyó.");
         }
         return new Documento(
-                id, campanaId, liderId, entregadoEl, recibidoPor, nombre, tipo, tamano, huella, creadoEn, ahora, null, null);
+                id, campanaId, listadoId, liderId, entregadoEl, recibidoPor, nombre, tipo, tamano, huella, creadoEn, ahora, null, null);
+    }
+
+    /**
+     * El mismo listado, en otra campaña y a nombre del mismo líder. No dice quién lo recibió: pudo ser un asistente del
+     * otro candidato, y su nombre contaría de dónde viene.
+     */
+    public Documento para(Lider lider, Instant ahora) {
+        if (retiradoEn != null) {
+            throw ReglaIncumplida.conflicto("Este documento está retirado, así que no se asigna.");
+        }
+        return new Documento(UUID.randomUUID(), lider.campanaId(), listadoId, lider.id(), entregadoEl, null, nombre, tipo,
+                tamano, huella, ahora, null, null, null);
     }
 
     /** Se subió por error. La ficha queda, con el motivo: nada desaparece sin explicación. */
@@ -74,7 +89,7 @@ public record Documento(
             throw ReglaIncumplida.datoInvalido("Escribe por qué se retira el documento.");
         }
         return new Documento(
-                id, campanaId, liderId, entregadoEl, recibidoPor, nombre, tipo, tamano, huella, creadoEn, leidoEn, ahora, limpio);
+                id, campanaId, listadoId, liderId, entregadoEl, recibidoPor, nombre, tipo, tamano, huella, creadoEn, leidoEn, ahora, limpio);
     }
 
     private static String huella(byte[] contenido) {

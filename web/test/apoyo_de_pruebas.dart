@@ -39,6 +39,14 @@ class BackendFalso {
   final porAclarar = <Map<String, dynamic>>[];
   final _inscritos = <Map<String, dynamic>>[];
 
+  /// Lo que se sabe de la calidad de lo entregado, para cualquier líder.
+  Map<String, dynamic> medicion = medicionDe();
+  bool sinMedicion = false;
+  final porReevaluar = <Map<String, dynamic>>[];
+
+  /// Las otras campañas a las que podría asignarse un documento.
+  final paraAsignar = <Map<String, dynamic>>[];
+
   /// Los nombres que el backend no acepta al subir.
   final noSirven = <String>{};
   final documentos = <Map<String, dynamic>>[];
@@ -173,6 +181,16 @@ class BackendFalso {
         {'id': 'sara', 'nombre': 'Sara', 'liderPadreId': 'marta', 'grupoId': null},
         {'id': 'julio', 'nombre': 'Julio', 'liderPadreId': null, 'grupoId': null},
       ]);
+    }
+    if (ruta.endsWith('/calidad')) return sinMedicion ? _json({'status': 500}, 500) : _json(medicion);
+    if (ruta.endsWith('/por-reevaluar')) return _json(porReevaluar);
+    if (ruta.endsWith('/campanas')) return _json(paraAsignar);
+    if (ruta.contains('/campanas/', '/api/campanas/'.length)) {
+      final datos = jsonDecode(pedido.body) as Map<String, dynamic>;
+      if (pregunta case final pregunta? when datos['esOtraPersona'] != true) {
+        return _json({'status': 409, 'detail': pregunta}, 409);
+      }
+      return http.Response('', 204);
     }
     if (ruta.endsWith('/explicacion')) {
       if (sinExplicacion) return _json({'status': 500}, 500);
@@ -359,6 +377,40 @@ const partidoRojo = {
   'nombre': 'Partido Rojo de Prueba',
   'color': '#D8101B',
   'nota': 'Confirma si conserva la personería.',
+};
+
+Map<String, dynamic> medicionDe({List<Map<String, dynamic>> puestos = const []}) => {
+  'calidad': {'porcentaje': 90.0, 'explicacion': 'De 10: 9 aparecen en el censo, voten donde voten, y 1 no aparece.'},
+  'estimada': false,
+  'aprovechamiento': {'porcentaje': 33.3, 'explicacion': 'De 9 que aparecen en el censo, 3 votan en el territorio.'},
+  'repetidosConOtros': 2,
+  'entregas': [
+    for (final (dia, porcentaje) in [('2026-12-20', 80.0), ('2026-12-28', 95.0)])
+      {
+        'entregadoEl': dia,
+        'calidad': {'porcentaje': porcentaje, 'explicacion': ''},
+      },
+  ],
+  'puestos': puestos,
+};
+
+Map<String, dynamic> votos(
+  String municipio,
+  String puesto,
+  int personas, {
+  int cuentan = 0,
+  int? registros,
+  String? localidad,
+  bool segunLaLista = false,
+}) => {
+  'departamento': 'BOLIVAR',
+  'municipio': municipio,
+  'localidad': localidad,
+  'segunLaLista': segunLaLista,
+  'puesto': puesto,
+  'personas': personas,
+  'cuentan': cuentan,
+  'registros': registros ?? personas,
 };
 
 Map<String, dynamic> alerta() => {

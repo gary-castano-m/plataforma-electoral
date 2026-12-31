@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,10 +17,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import co.plataformaelectoral.aplicacion.ApoyoConsultado;
+import co.plataformaelectoral.aplicacion.Calidad;
+import co.plataformaelectoral.aplicacion.CalidadDeEntrega;
 import co.plataformaelectoral.aplicacion.FiltroApoyos;
 import co.plataformaelectoral.aplicacion.HojaRepetida;
 import co.plataformaelectoral.aplicacion.Situacion;
 import co.plataformaelectoral.aplicacion.Totales;
+import co.plataformaelectoral.aplicacion.VotosEnPuesto;
+import co.plataformaelectoral.aplicacion.Zona;
 import co.plataformaelectoral.aplicacion.puertos.Apoyos;
 import co.plataformaelectoral.dominio.Apoyo;
 import co.plataformaelectoral.dominio.Cedula;
@@ -104,7 +109,7 @@ class ApoyosPostgres implements Apoyos {
      */
     private static final String CLASIFICADOS = """
             with en_fila as (
-                select id, lider_id, estado, cedula,
+                select id, lider_id, estado, cedula, entregado_el,
                        row_number() over por_cedula as puesto,
                        first_value(lider_id) over por_cedula as primer_lider,
                        row_number() over (partition by estado, cedula, lider_id order by entregado_el, creado_en, id)
@@ -116,6 +121,7 @@ class ApoyosPostgres implements Apoyos {
                 window por_cedula as (partition by estado, cedula order by entregado_el, creado_en, id)
             ), clasificados as (
                 select en_fila.*, censo.municipio || ' (' || censo.departamento || ')' as donde_vota,
+                       censo.veredicto, censo.departamento, censo.municipio, censo.puesto as puesto_oficial,
                        case
                            when estado <> 'CONFIRMADO' then estado
                            when entrega > 1 then 'DUPLICADO_PROPIO'
@@ -128,6 +134,35 @@ class ApoyosPostgres implements Apoyos {
                 from en_fila
                 left join consulta_en_territorio censo
                     on estado = 'CONFIRMADO' and censo.campana_id = :campanaId and censo.cedula = en_fila.cedula
+            )
+            """;
+
+    /**
+     * Los puestos donde vota la gente de la campaña, cada uno con su localidad: la que confirmó una persona o, si nadie lo
+     * ha hecho, la de la lista de la Registraduría. Primero se juntan los puestos y después se busca cada localidad.
+     * "LOC. 1 HISTORICA" e "Histórica" son la misma y salen con un solo nombre.
+     */
+    private static final String PUESTOS = """
+            puestos_oficiales as materialized (
+                select u.departamento, u.municipio, u.puesto, u.segun_la_lista,
+                       first_value(u.localidad) over (
+                           partition by u.departamento, u.municipio, clave_lugar(u.localidad)
+                           order by u.segun_la_lista, u.localidad) as localidad
+                from (
+                    select p.*, coalesce(dicha.localidad, lista.localidad) as localidad,
+                           dicha.localidad is null and lista.localidad is not null as segun_la_lista
+                    from (
+                        select distinct departamento, municipio, puesto from consulta_censo
+                        where campana_id = :campanaId and resultado = 'EN_CENSO'
+                    ) p
+                    left join localidad_del_puesto dicha
+                        on dicha.campana_id = :campanaId and dicha.municipio = p.municipio and dicha.puesto = p.puesto
+                    left join lateral (
+                        -- La lista es de Bolivar: en otro departamento puede haber un municipio con el mismo nombre.
+                        select localidad_segun_la_lista(p.municipio, p.puesto) as localidad
+                        where dicha.localidad is null and clave_lugar(p.departamento) = 'bolivar'
+                    ) lista on true
+                ) u
             )
             """;
 
@@ -146,15 +181,16 @@ class ApoyosPostgres implements Apoyos {
     @Override
     public void guardar(Apoyo apoyo) {
         jdbc.sql("""
-                insert into apoyo (id, campana_id, lider_id, cedula, nombre, celular, puesto_reportado,
+                insert into apoyo (id, campana_id, renglon_id, lider_id, cedula, nombre, celular, puesto_reportado,
                                    cedula_leida, nombre_leido, origen, entregado_el, archivo, hoja, renglon,
                                    documento_id, motivo_revision, cedula_mal_escrita, estado, motivo_descarte, creado_en, revisado_en)
-                values (:id, :campanaId, :liderId, :cedula, :nombre, :celular, :puestoReportado,
+                values (:id, :campanaId, :renglonId, :liderId, :cedula, :nombre, :celular, :puestoReportado,
                         :cedulaLeida, :nombreLeido, :origen, :entregadoEl, :archivo, :hoja, :renglon,
                         :documentoId, :motivoRevision, :cedulaMalEscrita, :estado, :motivoDescarte, :creadoEn, :revisadoEn)
                 """)
                 .param("id", apoyo.id())
                 .param("campanaId", apoyo.campanaId())
+                .param("renglonId", apoyo.renglonId())
                 .param("liderId", apoyo.liderId())
                 .param("cedula", numero(apoyo))
                 .param("nombre", apoyo.nombre())
@@ -227,6 +263,26 @@ class ApoyosPostgres implements Apoyos {
     }
 
     @Override
+    public List<Apoyo> delDocumento(UUID campanaId, UUID documentoId) {
+        return jdbc.sql("""
+                select * from apoyo where campana_id = :campanaId and documento_id = :documentoId order by creado_en, id
+                """)
+                .param("campanaId", campanaId)
+                .param("documentoId", documentoId)
+                .query(this::leer)
+                .list();
+    }
+
+    @Override
+    public List<Apoyo> delMismoRenglon(Apoyo apoyo) {
+        return jdbc.sql("select * from apoyo where renglon_id = :renglonId and campana_id <> :campanaId order by id")
+                .param("renglonId", apoyo.renglonId())
+                .param("campanaId", apoyo.campanaId())
+                .query(this::leer)
+                .list();
+    }
+
+    @Override
     public ApoyoConsultado consultar(UUID campanaId, UUID id) {
         return jdbc.sql(COMPARAR + "select * from apoyo where campana_id = :campanaId and id = :id" + COMPARADOS)
                 .param("campanaId", campanaId)
@@ -252,6 +308,18 @@ class ApoyosPostgres implements Apoyos {
         // La situación sale de comparar con toda la campaña, así que ese filtro solo se arma cuando se pide.
         String porSituacion = filtro.situacion() == null ? "" : " and id in (" + CLASIFICADOS
                 + "select id from clasificados where situacion = :situacion)";
+        Zona zona = filtro.zona();
+        String porZona = zona == null ? "" : " and estado = 'CONFIRMADO' and cedula in (with " + PUESTOS + """
+                select c.cedula from consulta_censo c
+                join puestos_oficiales p
+                    on p.departamento = c.departamento and p.municipio = c.municipio and p.puesto = c.puesto
+                where c.campana_id = :campanaId and c.resultado = 'EN_CENSO'
+                  and p.departamento = :departamento
+                  and (cast(:municipio as text) is null or p.municipio = :municipio)
+                  and (cast(:localidad as text) is null or p.localidad = :localidad)
+                  and (not :sinLocalidad or p.localidad is null)
+                  and (cast(:puesto as text) is null or p.puesto = :puesto))
+                """;
         return jdbc.sql(COMPARAR + """
                 select * from apoyo
                 where campana_id = :campanaId
@@ -272,7 +340,7 @@ class ApoyosPostgres implements Apoyos {
                       )
                       select id from del_grupo))
                   and (cast(:estado as text) is null or estado = :estado)
-                """ + porSituacion + """
+                """ + porSituacion + porZona + """
                  order by entregado_el, creado_en, id
                 limit :tamano offset :saltar
                 """ + COMPARADOS)
@@ -282,6 +350,11 @@ class ApoyosPostgres implements Apoyos {
                 .param("grupoId", filtro.grupoId())
                 .param("estado", estado)
                 .param("situacion", filtro.situacion() == null ? null : filtro.situacion().name())
+                .param("departamento", zona == null ? null : zona.departamento())
+                .param("municipio", zona == null ? null : zona.municipio())
+                .param("localidad", zona == null ? null : zona.localidad())
+                .param("sinLocalidad", zona != null && zona.sinLocalidad())
+                .param("puesto", zona == null ? null : zona.puesto())
                 .param("tamano", filtro.tamano())
                 .param("saltar", (long) filtro.pagina() * filtro.tamano())
                 .query(this::leerConsultado)
@@ -321,6 +394,57 @@ class ApoyosPostgres implements Apoyos {
                             fila.getLong("fuera_del_territorio")));
                 });
         return totales;
+    }
+
+    @Override
+    public Map<UUID, List<CalidadDeEntrega>> calidadPorLider(UUID campanaId) {
+        Map<UUID, List<CalidadDeEntrega>> porLider = new HashMap<>();
+        jdbc.sql(CLASIFICADOS + """
+                select lider_id, entregado_el,
+                       count(*) filter (where veredicto <> 'FUERA_DEL_CENSO') as en_censo,
+                       count(*) filter (where veredicto = 'FUERA_DEL_CENSO') as fuera_del_censo,
+                       count(*) filter (where estado = 'MAL_ESCRITA') as mal_escritos,
+                       count(*) filter (where estado = 'CONFIRMADO' and veredicto is null) as por_consultar,
+                       count(*) filter (where veredicto = 'SIRVE') as en_territorio,
+                       count(*) filter (where veredicto = 'FALTA_LOCALIDAD') as sin_localidad,
+                       count(*) filter (where estado = 'CONFIRMADO' and varios) as repetidos
+                from clasificados
+                where estado = 'MAL_ESCRITA' or estado = 'CONFIRMADO' and entrega = 1
+                group by lider_id, entregado_el
+                order by entregado_el
+                """)
+                .param("campanaId", campanaId)
+                .query(fila -> {
+                    porLider.computeIfAbsent(fila.getObject("lider_id", UUID.class), id -> new ArrayList<>())
+                            .add(new CalidadDeEntrega(fila.getObject("entregado_el", LocalDate.class), new Calidad(
+                                    fila.getLong("en_censo"), fila.getLong("fuera_del_censo"),
+                                    fila.getLong("mal_escritos"), fila.getLong("por_consultar"),
+                                    fila.getLong("en_territorio"), fila.getLong("sin_localidad"),
+                                    fila.getLong("repetidos"))));
+                });
+        return porLider;
+    }
+
+    @Override
+    public List<VotosEnPuesto> dondeVotan(UUID campanaId, Set<UUID> lideres) {
+        return jdbc.sql(CLASIFICADOS + ", " + PUESTOS + """
+                select p.departamento, p.municipio, p.localidad, p.segun_la_lista, p.puesto,
+                       count(distinct c.cedula) as personas, count(*) as registros,
+                       count(*) filter (where c.situacion in ('VALIDADO', 'SIN_VALIDAR', 'REPETIDO_PRIMERO')) as cuentan
+                from clasificados c
+                join puestos_oficiales p on p.departamento = c.departamento and p.municipio = c.municipio
+                                        and p.puesto = c.puesto_oficial
+                where c.estado = 'CONFIRMADO' and c.lider_id in (:lideres)
+                group by p.departamento, p.municipio, p.localidad, p.segun_la_lista, p.puesto
+                order by personas desc, p.municipio, p.puesto
+                """)
+                .param("campanaId", campanaId)
+                .param("lideres", lideres)
+                .query((fila, numero) -> new VotosEnPuesto(
+                        fila.getString("departamento"), fila.getString("municipio"), fila.getString("localidad"),
+                        fila.getBoolean("segun_la_lista"), fila.getString("puesto"), fila.getLong("personas"),
+                        fila.getLong("cuentan"), fila.getLong("registros")))
+                .list();
     }
 
     @Override
@@ -462,6 +586,7 @@ class ApoyosPostgres implements Apoyos {
         return new Apoyo(
                 fila.getObject("id", UUID.class),
                 fila.getObject("campana_id", UUID.class),
+                fila.getObject("renglon_id", UUID.class),
                 fila.getObject("lider_id", UUID.class),
                 cedula == null ? null : new Cedula(cedula),
                 fila.getString("nombre"),

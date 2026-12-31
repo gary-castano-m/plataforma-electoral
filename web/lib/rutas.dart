@@ -42,6 +42,7 @@ GoRouter crearRutas(Api api, String inicial, Sesion sesion, Presentacion present
         campanaId: estado.pathParameters['campanaId']!,
         seleccion: Seleccion.deParametros(estado.uri.queryParameters),
         situacion: Situacion.deParametro(estado.uri.queryParameters['situacion']),
+        zona: Zona.deParametros(estado.uri.queryParameters),
       ),
     ),
     GoRoute(

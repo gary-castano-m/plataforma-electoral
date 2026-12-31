@@ -138,6 +138,18 @@ Una hoja es **repetida** si al menos 3 de sus personas, y el 80 % de las que tra
 
 El listado de registros también se puede ver de las dos formas, para cualquier líder o sublíder: solo lo suyo, o con `conSublideres=true` lo suyo y lo de todos los que tiene por debajo. Con `grupoId` se ve el listado de un grupo completo. Cada registro dice quién lo entregó (`entregadoPor`). Con `situacion` se ven solo los de un color, por ejemplo `REPETIDO_DESPUES`.
 
+Con `departamento`, y si se quiere `municipio`, `localidad` y `puesto`, se ven solo los que votan ahí.
+
+### Calidad y aprovechamiento
+
+`GET /calidad` responde dos preguntas sobre la campaña, un líder o un grupo. La **calidad**: ¿los registros están bien, voten donde voten? El **aprovechamiento**: de los que están bien, ¿cuántos votan en el territorio de esta campaña? También trae la calidad de cada entrega y cuánta gente vota en cada puesto.
+
+`GET /por-reevaluar` trae a quienes tienen una calidad baja, con el motivo. Los límites son `plataforma.calidad` en `application.yaml`: 70 % y al menos 30 registros consultados. Para probar otros sin tocar el archivo están `CALIDAD_MINIMA` y `CALIDAD_MINIMO_CONSULTADOS`.
+
+### Un listado para varias campañas
+
+`GET /documentos/{id}/campanas` dice a qué otras campañas se le puede asignar un listado, y por qué no a las demás. `POST /documentos/{id}/campanas/{otra}` lo asigna: exige `autorizado: true` y responde `409` si compiten o si allá hay un líder parecido. Cada campaña recibe su copia. Las copias se reconocen por `listado_id` y `renglon_id`, que nunca salen en una respuesta. El porqué está en la [decisión 0024](../docs/decisiones/0024-calidad-y-aprovechamiento.md).
+
 ### Quién puede hacer qué
 
 Hay cuatro tipos de usuario: administrador, asistente administrativo, asistente del candidato y candidato. Ejemplo: Luis es asistente de la candidata Eva. Puede subir un listado a la campaña de Eva, pero si pide la de Leo recibe "No existe esa campaña", la misma respuesta que para una inventada.

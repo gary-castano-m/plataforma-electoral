@@ -1,6 +1,7 @@
 package co.plataformaelectoral.aplicacion;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -102,6 +103,14 @@ public class GestionLideres {
                 : buscar(campanaId, liderPadreId).nuevoSublider(nombre, lideres.siguienteCodigo(), reloj.instant());
         lideres.guardar(lider);
         return lider;
+    }
+
+    /** La misma persona, con su código, en otra campaña donde todavía no está. */
+    Lider inscribirDeOtraCampana(Lider lider, UUID campanaId, UUID liderPadreId, Instant ahora) {
+        Lider alla = lider.para(campanaId, liderPadreId, lideres.siguienteCodigo(), ahora);
+        exigirCedulaLibre(alla);
+        lideres.guardar(alla);
+        return alla;
     }
 
     /** Vacío o {@code null} borra el dato. */

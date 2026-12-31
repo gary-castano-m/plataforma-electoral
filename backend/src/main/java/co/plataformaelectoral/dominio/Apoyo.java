@@ -1,11 +1,13 @@
 package co.plataformaelectoral.dominio;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
  * Una persona que un líder reporta como apoyo de la campaña.
  *
+ * @param renglonId   el mismo en todas las campañas que recibieron este renglón. Si es de una sola, es su propio id
  * @param cedula      {@code null} si lo leído no tiene forma de cédula y falta corregirlo
  * @param nombre      {@code null} si no se alcanzó a leer y falta escribirlo
  * @param celular     opcional
@@ -22,6 +24,7 @@ import java.util.UUID;
 public record Apoyo(
         UUID id,
         UUID campanaId,
+        UUID renglonId,
         UUID liderId,
         Cedula cedula,
         String nombre,
@@ -62,8 +65,9 @@ public record Apoyo(
         }
         boolean completo = cedula != null && nombre != null;
         EstadoApoyo estado = completo && origen.esLecturaExacta() ? EstadoApoyo.CONFIRMADO : EstadoApoyo.POR_REVISAR;
+        UUID id = UUID.randomUUID();
         return new Apoyo(
-                UUID.randomUUID(), lider.campanaId(), lider.id(), cedula, nombre,
+                id, lider.campanaId(), id, lider.id(), cedula, nombre,
                 celular, Textos.opcional(datos.puestoReportado()),
                 Textos.original(datos.cedula()), Textos.original(datos.nombre()),
                 origen, procedencia, null, null, null, estado, null, ahora, null);
@@ -88,8 +92,9 @@ public record Apoyo(
         } else if (renglon.resultado() == RenglonLeido.Resultado.MAL_ESCRITO && cedula == null && malEscrita != null) {
             estado = EstadoApoyo.MAL_ESCRITA;
         }
+        UUID id = UUID.randomUUID();
         return new Apoyo(
-                UUID.randomUUID(), lider.campanaId(), lider.id(), cedula, nombre,
+                id, lider.campanaId(), id, lider.id(), cedula, nombre,
                 Celular.deDocumento(datos.celular()), Textos.opcional(datos.puestoReportado()),
                 Textos.original(datos.cedula()), Textos.original(datos.nombre()),
                 documento.tipo().origen(),
@@ -161,6 +166,24 @@ public record Apoyo(
         return revisado(cedula, nombre, celular, puestoReportado, cedulaMalEscrita, EstadoApoyo.DESCARTADO, porQue, ahora);
     }
 
+    /**
+     * El mismo renglón en otra campaña. Uno descartado allá se vuelve a mirar aquí: el motivo podía ser de ese candidato,
+     * y contarlo revelaría que el listado también está en su campaña.
+     */
+    public Apoyo para(Lider lider, Documento documento, Instant ahora) {
+        boolean descartado = estado == EstadoApoyo.DESCARTADO;
+        return new Apoyo(
+                UUID.randomUUID(), lider.campanaId(), renglonId, lider.id(), cedula, nombre, celular, puestoReportado,
+                cedulaLeida, nombreLeido, origen, procedencia, documento.id(),
+                descartado ? "falta decidir si este renglón sirve" : motivoRevision, cedulaMalEscrita,
+                descartado ? EstadoApoyo.POR_REVISAR : estado, null, ahora, descartado ? null : revisadoEn);
+    }
+
+    /** Si nadie lo ha cambiado por su cuenta: dice lo mismo que el otro. */
+    public boolean diceLoMismoQue(Apoyo otro) {
+        return estado == otro.estado && Objects.equals(cedula, otro.cedula) && Objects.equals(nombre, otro.nombre);
+    }
+
     private static String nombreLegible(String texto) {
         String nombre = Textos.limpiar(texto);
         return nombre.isEmpty() || nombre.length() > Textos.LARGO_MAXIMO ? null : nombre;
@@ -182,7 +205,7 @@ public record Apoyo(
             Cedula cedula, String nombre, String celular, String puestoReportado, String cedulaMalEscrita,
             EstadoApoyo estado, String motivoDescarte, Instant ahora) {
         return new Apoyo(
-                id, campanaId, liderId, cedula, nombre, celular, puestoReportado, cedulaLeida, nombreLeido,
+                id, campanaId, renglonId, liderId, cedula, nombre, celular, puestoReportado, cedulaLeida, nombreLeido,
                 origen, procedencia, documentoId, motivoRevision, cedulaMalEscrita, estado, motivoDescarte, creadoEn, ahora);
     }
 }

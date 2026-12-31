@@ -9,6 +9,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
 import co.plataformaelectoral.dominio.CensoDefinitivo;
+import co.plataformaelectoral.dominio.UmbralCalidad;
 
 @SpringBootApplication
 public class BackendApplication {
@@ -25,5 +26,12 @@ public class BackendApplication {
     @Bean
     CensoDefinitivo censoDefinitivo(@Value("${plataforma.validacion.censo-definitivo-desde}") LocalDate desde) {
         return new CensoDefinitivo(desde);
+    }
+
+    @Bean
+    UmbralCalidad umbralCalidad(
+            @Value("${plataforma.calidad.minima}") double minima,
+            @Value("${plataforma.calidad.minimo-consultados}") int minimoConsultados) {
+        return new UmbralCalidad(minima, minimoConsultados);
     }
 }

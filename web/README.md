@@ -21,6 +21,10 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 - **Un color a la vez.** Al tocar un renglón de la cuenta, o su tramo en la barra, el listado muestra solo esos registros. Se quita con **Ver todos**.
 - **El listado**, con el color y la explicación de cada registro, y de dónde salió: fecha, archivo, hoja y renglón, para buscarlo en el papel.
 
+**Calidad y aprovechamiento** son dos preguntas distintas. Rita entregó 40 y al concejo solo le cuentan 10, porque casi toda su gente vota en los pueblos. Su **calidad** es 97,5 %: los registros están bien, voten donde voten. Su **aprovechamiento** es 25,6 %: pocos le sirven a esta campaña. Con un solo porcentaje parecería mala líder. Más abajo, **Dónde vota su gente** dice cuántos tiene en cada municipio, localidad y puesto, y al tocar un lugar el listado muestra solo esos.
+
+**Por reevaluar** sale en quien tiene muchas fallas, con el motivo y si viene mejorando. Lo ven el administrador y sus asistentes, nunca el candidato, y desaparece al presentar. El porqué está en la [decisión 0024](../docs/decisiones/0024-calidad-y-aprovechamiento.md).
+
 Ahí mismo se arma la campaña. Lo que se agrega queda donde estás parado: en **Toda la campaña**, líderes y grupos; en un grupo, líderes de ese grupo; en un líder, sus sublíderes, que a su vez pueden tener otros. **Cambiar de grupo** solo sale en los líderes, porque un sublíder va en el grupo del suyo. Al inscribir a alguien se pueden anotar su cédula, su celular y su apodo; ninguno es obligatorio. Si se parece a uno que ya está, pregunta antes de crearlo.
 
 **La ficha del candidato** se llena al crear la campaña y se cambia en **Toda la campaña**. Pregunta el cargo, el nombre, el lugar y el partido. El lugar depende del cargo: un edil pide hasta la localidad, y una gobernación solo el departamento. Hace falta para validar, porque solo cuenta quien vota donde el candidato aspira. Ejemplo: alguien que vota en Turbaco no le sirve a un candidato al concejo de Cartagena, pero sí a uno a la gobernación de Bolívar.
@@ -50,6 +54,8 @@ Después se dice qué día los entregó, quién los recibe y cuáles archivos, c
 - **Retirado:** se subió por error. No se borra: queda con el motivo.
 
 La fecha se pregunta porque no siempre es la de hoy. Si Juan entregó el lunes y Marta el martes, una persona que está en los dos listados cuenta para Juan, aunque el de Marta se haya subido antes.
+
+**Un listado para dos campañas.** Si un líder trae en la misma hoja gente para la gobernación y para edil, se sube en una y se toca **Asignar a otra campaña** (el ícono de la flecha que se divide). No hay que leerlo otra vez, y cada campaña cuenta solo a los suyos. Pide confirmar que esas personas también autorizaron al otro candidato, y no deja asignarlo a uno que compita.
 
 Dos fotos distintas de la misma hoja son archivos distintos, así que aquí no salen como repetidas. Esas se descubren después, al comparar las cédulas.
 
@@ -132,11 +138,11 @@ Para tener qué mirar, abre otra terminal en `web/`:
 dart run herramientas/datos_de_prueba.dart
 ```
 
-Pide tu usuario y tu contraseña, y crea una campaña inventada. Hace falta una sola vez: si la repites, crea otra.
+Pide tu usuario y tu contraseña, y crea dos campañas inventadas, una al concejo y otra a la gobernación. Hace falta una sola vez: si la repites, crea otras dos.
 
 ### Qué probar
 
-1. Entra a la campaña de prueba y elige a **Juan Prueba**. Entregó 225 y cuentan 195. La cuenta dice cuáles 2 hojas venían repetidas. Toca **Duplicado del mismo líder**: quedan solo esos 30.
+1. Entra a la campaña de Eva Prueba y elige a **Juan Prueba**. Entregó 225 y cuentan 195. La cuenta dice cuáles 2 hojas venían repetidas. Toca **Duplicado del mismo líder**: quedan solo esos 30.
 2. Elige a **Marta Prueba** y cambia entre **Individual** y **Grupal**.
 3. Elige a **Julio Prueba**: toca **Repetido, llegó después** y quedan 6 en rojo. Son las mismas 6 que Juan tiene en amarillo.
 4. Entra a **Por revisar** con la ventana ancha y elige **Persona Azul Ficticia**. Se leyó `45.000.583`; mira el renglón 3 de la foto y corrígela. Después elige **Persona Negro Ficticia**: el número está escrito así, con 9 dígitos. Toca **Así está escrita en la hoja**.
@@ -151,6 +157,9 @@ Pide tu usuario y tu contraseña, y crea una campaña inventada. Hace falta una 
 13. Crea dos campañas, dales el mismo cargo y territorio, y agrega un líder con el mismo nombre en las dos. En la segunda aparece el botón rojo. Tócalo, lee la alerta, entra a cada líder y anota su cédula en **Sus datos**: con la misma, la alerta queda confirmada; con dos distintas, desaparece.
 14. En **Documentos** toca **Es otro**, busca `Juan Prueva`, con v, y aparece Juan. Toca **No es ninguno, inscribirlo** e inscríbelo: pregunta si no será el que ya está. Cancela, para no dejarlo dos veces.
 15. En **Tu cuenta**, **Usuarios**, crea un **Candidato** para la campaña de Eva Prueba y copia su contraseña. Abre una ventana de incógnito en <http://localhost:8100>, entra con ella y escoge otra. Solo ve los resultados. Vuelve a tu ventana y desactívalo: en la de incógnito, al tocar **Actualizar**, lo saca.
+16. En la campaña de Eva Prueba compara a **Rita Prueba** con **Omar Prueba**. A Rita le cuentan menos, pero su calidad es alta. Omar sale **Por reevaluar**, con el motivo.
+17. En Rita, toca **TURBACO** en **Dónde vota su gente**: el listado queda en esos 10. **Ver todos** lo quita.
+18. En **Documentos**, asigna `listado de los pueblos.csv` a la campaña de Gil Prueba. Entra a esa campaña: a Rita le cuentan 39 de 40, sin haber subido nada otra vez.
 
 ### Pruebas automáticas
 

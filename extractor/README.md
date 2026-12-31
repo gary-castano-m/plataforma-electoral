@@ -81,6 +81,8 @@ Un líder entrega hoy unos registros, mañana otros y en un mes muchos más. Es 
 
 La campaña va primero porque un mismo líder puede traer un listado para un edil y otro para un gobernador. Si Marta entrega a Ana Ruiz en los dos, Ana cuenta en los dos: son elecciones distintas. Dentro de cada uno sí se buscan repetidas.
 
+Si la misma hoja trae gente para los dos, se deja en la carpeta de uno solo. Después de enviarla, en la plataforma se asigna al otro desde **Documentos**. Así no se lee dos veces.
+
 ```
 Listados/
   Por leer/                  aquí se ponen los archivos

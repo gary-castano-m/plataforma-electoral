@@ -853,3 +853,203 @@ class Actividad {
   final DateTime ocurrioEn;
   final String? campana;
 }
+
+/// Un lugar donde se vota: un municipio, una de sus localidades o un puesto. Viaja en la dirección de la página.
+class Zona {
+  const Zona({
+    required this.departamento,
+    required this.municipio,
+    this.localidad,
+    this.sinLocalidad = false,
+    this.puesto,
+  });
+
+  /// `null` si la dirección no dice ninguna.
+  static Zona? deParametros(Map<String, String> parametros) => switch (parametros) {
+    {'departamento': final departamento, 'municipio': final municipio} => Zona(
+      departamento: departamento,
+      municipio: municipio,
+      localidad: parametros['localidad'],
+      sinLocalidad: parametros['sinLocalidad'] == 'true',
+      puesto: parametros['puesto'],
+    ),
+    _ => null,
+  };
+
+  final String departamento;
+  final String municipio;
+  final String? localidad;
+
+  /// Los puestos del municipio de los que no se sabe la localidad.
+  final bool sinLocalidad;
+  final String? puesto;
+
+  Map<String, String> get parametros => {
+    'departamento': departamento,
+    'municipio': municipio,
+    'localidad': ?localidad,
+    if (sinLocalidad) 'sinLocalidad': 'true',
+    'puesto': ?puesto,
+  };
+
+  String get nombre => [
+    ?puesto,
+    ?localidad,
+    if (sinLocalidad && puesto == null) 'Localidad sin decir',
+    '$municipio ($departamento)',
+  ].join(', ');
+
+  bool contiene(VotosEnPuesto votos) =>
+      votos.departamento == departamento &&
+      votos.municipio == municipio &&
+      (localidad == null || votos.localidad == localidad) &&
+      (!sinLocalidad || votos.localidad == null) &&
+      (puesto == null || votos.puesto == puesto);
+
+  @override
+  bool operator ==(Object other) =>
+      other is Zona &&
+      other.departamento == departamento &&
+      other.municipio == municipio &&
+      other.localidad == localidad &&
+      other.sinLocalidad == sinLocalidad &&
+      other.puesto == puesto;
+
+  @override
+  int get hashCode => Object.hash(departamento, municipio, localidad, sinLocalidad, puesto);
+}
+
+/// Cuánta gente vota en un puesto, según la Registraduría.
+class VotosEnPuesto {
+  const VotosEnPuesto({
+    required this.departamento,
+    required this.municipio,
+    required this.localidad,
+    required this.segunLaLista,
+    required this.puesto,
+    required this.personas,
+    required this.cuentan,
+    required this.registros,
+  });
+
+  factory VotosEnPuesto.deJson(Map<String, dynamic> json) => VotosEnPuesto(
+    departamento: json['departamento'] as String,
+    municipio: json['municipio'] as String,
+    localidad: json['localidad'] as String?,
+    segunLaLista: json['segunLaLista'] as bool,
+    puesto: json['puesto'] as String,
+    personas: json['personas'] as int,
+    cuentan: json['cuentan'] as int,
+    registros: json['registros'] as int,
+  );
+
+  final String departamento;
+  final String municipio;
+
+  /// `null` si no se sabe.
+  final String? localidad;
+
+  /// La localidad sale de la lista de puestos y nadie la ha confirmado.
+  final bool segunLaLista;
+  final String puesto;
+
+  /// Cada una, una sola vez.
+  final int personas;
+  final int cuentan;
+
+  /// Todos, también los repetidos: los que salen en el listado al filtrar por aquí.
+  final int registros;
+}
+
+/// Un porcentaje con su explicación. Es `null` mientras no se pueda saber.
+class Medida {
+  const Medida({required this.porcentaje, required this.explicacion});
+
+  factory Medida.deJson(Map<String, dynamic> json) =>
+      Medida(porcentaje: (json['porcentaje'] as num?)?.toDouble(), explicacion: json['explicacion'] as String);
+
+  final double? porcentaje;
+  final String explicacion;
+}
+
+/// Qué tan correcto es lo que entregaron, cuánto le sirve a esta campaña y dónde vota esa gente.
+class Medicion {
+  const Medicion({
+    required this.calidad,
+    required this.estimada,
+    required this.aprovechamiento,
+    required this.repetidosConOtros,
+    required this.entregas,
+    required this.puestos,
+  });
+
+  factory Medicion.deJson(Map<String, dynamic> json) => Medicion(
+    calidad: Medida.deJson(json['calidad'] as Map<String, dynamic>),
+    estimada: json['estimada'] as bool,
+    aprovechamiento: Medida.deJson(json['aprovechamiento'] as Map<String, dynamic>),
+    repetidosConOtros: json['repetidosConOtros'] as int,
+    entregas: [
+      for (final entrega in (json['entregas'] as List).cast<Map<String, dynamic>>())
+        (
+          entregadoEl: DateTime.parse(entrega['entregadoEl'] as String),
+          calidad: Medida.deJson(entrega['calidad'] as Map<String, dynamic>),
+        ),
+    ],
+    puestos: [for (final puesto in json['puestos'] as List) VotosEnPuesto.deJson(puesto as Map<String, dynamic>)],
+  );
+
+  /// Del líder: si los registros están bien, voten donde voten.
+  final Medida calidad;
+
+  /// Faltan consultas: el número puede cambiar.
+  final bool estimada;
+
+  /// De la campaña: cuántos de los correctos votan en su territorio.
+  final Medida aprovechamiento;
+  final int repetidosConOtros;
+
+  /// De la más antigua a la más reciente.
+  final List<({DateTime entregadoEl, Medida calidad})> entregas;
+  final List<VotosEnPuesto> puestos;
+}
+
+/// Alguien con muchas fallas en lo que entregó él mismo. Es una propuesta: decide una persona.
+class PorReevaluar {
+  const PorReevaluar({required this.liderId, required this.nombre, required this.calidad, required this.motivo});
+
+  factory PorReevaluar.deJson(Map<String, dynamic> json) => PorReevaluar(
+    liderId: json['liderId'] as String,
+    nombre: json['nombre'] as String,
+    calidad: (json['calidad'] as num).toDouble(),
+    motivo: json['motivo'] as String,
+  );
+
+  final String liderId;
+  final String nombre;
+  final double calidad;
+  final String motivo;
+}
+
+/// Otra campaña de quien pregunta, y si se le puede asignar un listado.
+class CampanaParaAsignar {
+  const CampanaParaAsignar({
+    required this.campanaId,
+    required this.nombre,
+    required this.sePuede,
+    required this.explicacion,
+  });
+
+  factory CampanaParaAsignar.deJson(Map<String, dynamic> json) => CampanaParaAsignar(
+    campanaId: json['campanaId'] as String,
+    nombre: json['nombre'] as String,
+    sePuede: const {'SE_PUEDE', 'FALTAN_REGISTROS'}.contains(json['estado']),
+    explicacion: json['explicacion'] as String?,
+  );
+
+  final String campanaId;
+  final String nombre;
+  final bool sePuede;
+
+  /// `null` si no hay nada que aclarar.
+  final String? explicacion;
+}
