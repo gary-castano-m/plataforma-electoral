@@ -16,7 +16,7 @@ import co.plataformaelectoral.dominio.Procedencia;
  */
 public record ReporteDeLider(
         Campana campana, String lider, LocalDateTime generado, LocalDate provisionalHasta, Totales totales,
-        Explicacion explicacion, List<Seccion> secciones) {
+        Calidad calidad, Explicacion explicacion, List<Seccion> secciones) {
 
     public record Seccion(Situacion situacion, List<Registro> registros) {
     }

@@ -190,8 +190,8 @@ class ApiTest {
         assertThat(todo).contains("Campaña A", "Toda la campaña", "14 cuentan de 24 entregados (58,3 %)");
         // El lector del PDF pega las columnas: se compara sin espacios.
         assertThat(todo.replace(" ", "")).contains(java.util.stream.Stream.of(
-                "Nueva Generación Grupo|22|10|12|54,5 %|", "Julio Prueba|18|10|8|44,4 %|12",
-                "Sara Peña|4|0|4|100,0 %|", "Marta Prueba|2|0|2|100,0 %|", "Total|24|10|14|58,3 %|")
+                "Nueva Generación Grupo|22|10|12|54,5 %|–|–|", "Julio Prueba|18|10|8|44,4 %|–|–|12",
+                "Sara Peña|4|0|4|100,0 %|–|–|", "Marta Prueba|2|0|2|100,0 %|–|–|", "Total|24|10|14|58,3 %|–|–|")
                 .map(renglon -> renglon.replaceAll("[ |]", "")).toList());
         assertThat(todo).contains("martes.pdf, hoja 1) es la misma del 21/12/2026 (lunes.pdf, hoja 1)", "Marta Prueba: 2");
         // Ni personas ni cédulas: un PDF se reenvía fácil.
@@ -230,6 +230,12 @@ class ApiTest {
                 "1900007003", "1900007004", "1900007005", "Ya venía en la entrega del 21/12/2026", "1900007006",
                 "Otro líder también la entregó, pero después.", "123456789", "borroso");
         assertThat(detalle).doesNotContain("Marta", "marta", "Sara", "1900007050");
+        // Quien vota en otra parte no le baja la calidad, y las dos medidas son las mismas de la pantalla.
+        Respuesta medicion = get("/calidad?liderId=" + julio);
+        assertThat(detalle).contains(medicion.<String>leer("$.calidad.explicacion"),
+                medicion.<String>leer("$.aprovechamiento.explicacion"), "50 %", "están bien: no bajan la calidad");
+        assertThat(textoDelReporte("?liderId=" + julio)).contains(medicion.<String>leer("$.calidad.explicacion"));
+        assertThat(textoDelReporte("").replace(" ", "")).contains("50%");
 
         campana = crearCampana("Campaña B");
         assertThat(get("/lideres/" + julio + "/reporte").codigo()).isEqualTo(404);

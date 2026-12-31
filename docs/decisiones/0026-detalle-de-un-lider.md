@@ -11,6 +11,7 @@ El reporte resumido ([decisión 0025](0025-reporte-en-pdf.md)) le dice a Rita qu
 
 **Otro PDF, de un líder a la vez.** Empieza con la misma cuenta del resumido y sigue con una tabla por cada resultado: primero lo que no cuenta, después lo que sí. Cada renglón trae la cédula, el nombre, el resultado y dónde está en la hoja.
 
+- **Dice la calidad y el aprovechamiento junto a la cuenta.** A Rita le cuentan 10 de 40, pero 39 están bien: su gente vota en los pueblos. El papel lo aclara para que nadie la juzgue por el 25 %. No dice quién está "Por reevaluar".
 - **Lo sacan el administrador y sus asistentes administrativos.** No el candidato ni sus asistentes. Lleva los datos de cientos de personas, y un PDF se reenvía fácil.
 - **Desaparece al presentar la pantalla**, porque el candidato está mirando.
 - **No nombra a los otros líderes.** El papel se le muestra a uno de ellos. Si alguien se repite dice "Otro líder la había entregado antes", y no cuál.

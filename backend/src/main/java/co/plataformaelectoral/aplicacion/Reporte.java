@@ -18,14 +18,15 @@ import co.plataformaelectoral.dominio.Campana;
  */
 public record Reporte(
         Campana campana, String alcance, LocalDateTime generado, LocalDate provisionalHasta, Totales totales,
-        Explicacion explicacion, List<Renglon> renglones, List<Detalle> detalles) {
+        Calidad calidad, Explicacion explicacion, List<Renglon> renglones, List<Detalle> detalles) {
 
     /**
      * @param nivel   0 para lo que va contra el margen; cada sublíder va un nivel más adentro que su líder
      * @param propio  lo que entregó directamente, o {@code null} en un grupo: el grupo no entrega
+     * @param calidad la de lo que entregó directamente; en un grupo, la de toda su gente
      * @param conSuGente lo de él y todos los que tiene por debajo, o {@code null} si no tiene a nadie
      */
-    public record Renglon(int nivel, String nombre, Totales propio, Totales conSuGente) {
+    public record Renglon(int nivel, String nombre, Totales propio, Calidad calidad, Totales conSuGente) {
 
         public boolean esGrupo() {
             return propio == null;

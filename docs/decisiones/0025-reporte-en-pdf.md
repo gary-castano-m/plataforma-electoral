@@ -13,6 +13,7 @@ Eva, la candidata, ve en pantalla que le cuentan 239 de 396. En la reunión con 
 
 - **Sale de lo que está elegido en Resultados:** la campaña, un grupo, un líder solo o un líder con su gente.
 - **Usa las mismas cuentas de la pantalla.** Si las hiciera aparte, algún día dirían números distintos. Todas las consultas ven la base en el mismo instante, así que los líderes siempre suman el total.
+- **Muestra aparte la calidad y el aprovechamiento** ([decisión 0024](0024-calidad-y-aprovechamiento.md)), del total y de cada líder. Con solo "cuentan 10 de 40", Rita parecería mala líder, y su calidad es 97,5 %.
 - **Lleva la fecha y la hora.** Mañana pueden llegar más listados, y sin eso nadie sabría cuál papel es el vigente. Hasta el 30 de septiembre de 2027 avisa que lo consultado es provisional.
 - **No lleva nombres ni cédulas de los votantes.** Un PDF se reenvía por WhatsApp y nadie sabe a dónde llega. Quien necesite ver los registros los mira en la plataforma, con su usuario.
 - **No dice quién está "Por reevaluar".** Es una opinión que el candidato no ve ([decisión 0024](0024-calidad-y-aprovechamiento.md)).

@@ -96,7 +96,7 @@ public record Calidad(
                 + cuantos(enTerritorio, "vota", "votan") + " en el territorio de esta campaña." + falta;
     }
 
-    static String enPorcentaje(double numero) {
+    public static String enPorcentaje(double numero) {
         return numero == Math.rint(numero)
                 ? String.format(COLOMBIA, "%.0f %%", numero) : String.format(COLOMBIA, "%.1f %%", numero);
     }

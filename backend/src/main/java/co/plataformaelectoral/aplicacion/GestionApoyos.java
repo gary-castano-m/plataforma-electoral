@@ -170,6 +170,12 @@ public class GestionApoyos {
         return new Medicion(sumar(entregas), entregas, apoyos.dondeVotan(campanaId, quienes));
     }
 
+    /** La de lo que entregó cada uno directamente. Quien no ha entregado nada que se pueda medir no aparece. */
+    Map<UUID, Calidad> calidades(UUID campanaId) {
+        return apoyos.calidadPorLider(campanaId).entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entregas -> sumar(entregas.getValue())));
+    }
+
     /** Los que tienen muchas fallas en lo que entregaron ellos mismos, el de menor calidad primero. */
     @Transactional(readOnly = true)
     public List<PorReevaluar> porReevaluar(UUID campanaId) {

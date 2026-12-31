@@ -72,6 +72,8 @@ public class GestionReportes {
         // Llega en orden alfabético, y así se conserva.
         List<ResumenLider> resumen = apoyos.resumirPorLider(campanaId);
 
+        Map<UUID, Calidad> calidades = apoyos.calidades(campanaId);
+
         Map<UUID, ResumenLider> quienes = new LinkedHashMap<>();
         List<Reporte.Renglon> renglones = new ArrayList<>();
         String alcance;
@@ -80,9 +82,9 @@ public class GestionReportes {
             boolean conGente = conSublideres && resumen.stream().anyMatch(r -> liderId.equals(r.liderPadreId()));
             alcance = lider.nombre() + (conGente ? " y su gente" : "");
             if (conGente) {
-                agregar(lider, 0, resumen, renglones, quienes);
+                agregar(lider, 0, resumen, calidades, renglones, quienes);
             } else {
-                renglones.add(new Reporte.Renglon(0, lider.nombre(), lider.propio(), null));
+                renglones.add(new Reporte.Renglon(0, lider.nombre(), lider.propio(), calidadDe(Set.of(liderId), calidades), null));
                 quienes.put(liderId, lider);
             }
         } else {
@@ -90,11 +92,12 @@ public class GestionReportes {
                     .filter(g -> grupoId == null || g.grupoId().equals(grupoId)).toList();
             alcance = grupoId == null ? "Toda la campaña" : "Grupo " + grupos.getFirst().nombre();
             for (ResumenGrupo grupo : grupos) {
-                renglones.add(new Reporte.Renglon(0, grupo.nombre(), null, grupo.totales()));
-                cabezas(resumen, porId, grupo.grupoId()).forEach(l -> agregar(l, 1, resumen, renglones, quienes));
+                renglones.add(new Reporte.Renglon(0, grupo.nombre(), null,
+                        calidadDe(apoyos.quienes(campanaId, null, false, grupo.grupoId()), calidades), grupo.totales()));
+                cabezas(resumen, porId, grupo.grupoId()).forEach(l -> agregar(l, 1, resumen, calidades, renglones, quienes));
             }
             if (grupoId == null) {
-                cabezas(resumen, porId, null).forEach(l -> agregar(l, 0, resumen, renglones, quienes));
+                cabezas(resumen, porId, null).forEach(l -> agregar(l, 0, resumen, calidades, renglones, quienes));
             }
         }
 
@@ -109,7 +112,8 @@ public class GestionReportes {
         LocalDateTime generado = LocalDateTime.ofInstant(ahora, Procedencia.COLOMBIA);
 
         byte[] contenido = imprenta.imprimir(new Reporte(
-                campana, alcance, generado, provisionalHasta(totales, ahora), totales, explicacion, renglones, detalles));
+                campana, alcance, generado, provisionalHasta(totales, ahora), totales, calidadDe(ids, calidades),
+                explicacion, renglones, detalles));
         String deQuien = liderId == null && grupoId == null ? "" : " - " + alcance;
         return new Pdf("Reporte " + generado.toLocalDate() + " - " + campana.nombre() + deQuien + ".pdf", contenido);
     }
@@ -132,9 +136,13 @@ public class GestionReportes {
         LocalDateTime generado = LocalDateTime.ofInstant(ahora, Procedencia.COLOMBIA);
         byte[] contenido = imprenta.imprimir(new ReporteDeLider(
                 campana, lider.nombre(), generado, provisionalHasta(totales, ahora), totales,
-                motivos.explicar(Set.of(liderId)).sinNombrarAOtrosLideres(), secciones));
+                calidadDe(Set.of(liderId), apoyos.calidades(campanaId)), motivos.explicar(Set.of(liderId)).sinNombrarAOtrosLideres(), secciones));
         return new Pdf("Detalle " + generado.toLocalDate() + " - " + campana.nombre() + " - " + lider.nombre() + ".pdf",
                 contenido);
+    }
+
+    private static Calidad calidadDe(Set<UUID> quienes, Map<UUID, Calidad> calidades) {
+        return quienes.stream().map(id -> calidades.getOrDefault(id, Calidad.NADA)).reduce(Calidad.NADA, Calidad::mas);
     }
 
     private LocalDate provisionalHasta(Totales t, Instant ahora) {
@@ -151,12 +159,13 @@ public class GestionReportes {
 
     /** Primero él y después, un nivel más adentro, cada uno de los suyos con los suyos. */
     private static void agregar(
-            ResumenLider lider, int nivel, List<ResumenLider> resumen, List<Reporte.Renglon> renglones,
-            Map<UUID, ResumenLider> quienes) {
+            ResumenLider lider, int nivel, List<ResumenLider> resumen, Map<UUID, Calidad> calidades,
+            List<Reporte.Renglon> renglones, Map<UUID, ResumenLider> quienes) {
         List<ResumenLider> suyos = resumen.stream().filter(r -> lider.liderId().equals(r.liderPadreId())).toList();
         renglones.add(new Reporte.Renglon(
-                nivel, lider.nombre(), lider.propio(), suyos.isEmpty() ? null : lider.conSublideres()));
+                nivel, lider.nombre(), lider.propio(), calidadDe(Set.of(lider.liderId()), calidades),
+                suyos.isEmpty() ? null : lider.conSublideres()));
         quienes.put(lider.liderId(), lider);
-        suyos.forEach(suyo -> agregar(suyo, nivel + 1, resumen, renglones, quienes));
+        suyos.forEach(suyo -> agregar(suyo, nivel + 1, resumen, calidades, renglones, quienes));
     }
 }
