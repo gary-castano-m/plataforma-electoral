@@ -14,6 +14,7 @@ import '../sesion/sesion.dart';
 import '../tema.dart';
 import 'acciones.dart';
 import 'arbol.dart';
+import 'escoger_ramas.dart';
 import 'listado.dart';
 import 'medicion.dart';
 import 'reevaluar.dart';
@@ -288,13 +289,25 @@ class _DetalleState extends State<_Detalle> {
                       icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                       label: const Text('Reporte en PDF'),
                     ),
-                    // Lleva nombres y cédulas: no es para el candidato, ni para sacarlo mientras está mirando.
-                    if (lider != null && lider.propio.entregados > 0 && procesa && !presentando)
+                    // Llevan nombres y cédulas: no son para el candidato, ni para sacarlos mientras está mirando.
+                    if (procesa && !presentando)
+                      OutlinedButton.icon(
+                        onPressed: () => escogerRamas(
+                          context,
+                          api: api,
+                          campana: widget.campana,
+                          estructura: estructura,
+                          seleccion: seleccion,
+                        ),
+                        icon: const Icon(Icons.account_tree_outlined, size: 18),
+                        label: const Text('Detallado con filtros'),
+                      ),
+                    if (procesa && !presentando && lider != null && lider.propio.entregados > 0)
                       OutlinedButton.icon(
                         onPressed: () =>
                             launchUrl(api.reporteDeLider(campanaId, lider.id), webOnlyWindowName: '_blank'),
                         icon: const Icon(Icons.format_list_numbered, size: 18),
-                        label: const Text('Detalle uno a uno en PDF'),
+                        label: const Text('Detallado solo de lo suyo'),
                       ),
                   ],
                 ),

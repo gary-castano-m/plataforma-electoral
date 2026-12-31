@@ -223,13 +223,13 @@ class ApiTest {
 
         assertThat(detalle).contains("Julio Prueba", "Solo lo que entregó directamente", "no lo publiques ni lo reenvíes");
         String junto = detalle.replace(" ", "");
-        assertThat(junto).contains("Votanenotraparte(1)", "Fueradelcenso(1)", "Cédulamalescrita(1)", "Validados(1)",
-                "Repetidos,llegarondespués(1)", "Repetidos,llegaronprimero(1)", "Duplicadosdelmismolíder(1)", "Porrevisar(1)",
-                "Sinvalidar(1)");
+        assertThat(junto).contains("Votanenotraparte(1)", "Fueradelcenso(1)", "Cédulamalescrita(1)",
+                "Repetidos,llegarondespués(1)", "Duplicadosdelmismolíder(1)", "Porrevisar(1)", "Pendientes:todavíanocuentan",
+                // Los que cuentan van por puesto, y sin cédulas: por ellos nadie pregunta.
+                "Cuentan,porpuestodevotación(3)", "CARTAGENA1Puestosinconsultar.FaltapreguntarlealaRegistraduríadóndevotan.2");
         assertThat(detalle).contains("1900007001", "Otro líder la había entregado antes.", "1900007002", "TURBACO",
-                "1900007003", "1900007004", "1900007005", "Ya venía en la entrega del 21/12/2026", "1900007006",
-                "Otro líder también la entregó, pero después.", "123456789", "borroso");
-        assertThat(detalle).doesNotContain("Marta", "marta", "Sara", "1900007050");
+                "1900007004", "1900007005", "Ya venía en la entrega del 21/12/2026", "123456789", "borroso");
+        assertThat(detalle).doesNotContain("Marta", "marta", "Sara", "1900007050", "1900007003", "1900007006");
         // Quien vota en otra parte no le baja la calidad, y las dos medidas son las mismas de la pantalla.
         Respuesta medicion = get("/calidad?liderId=" + julio);
         assertThat(detalle).contains(medicion.<String>leer("$.calidad.explicacion"),
@@ -239,6 +239,48 @@ class ApiTest {
 
         campana = crearCampana("Campaña B");
         assertThat(get("/lideres/" + julio + "/reporte").codigo()).isEqualTo(404);
+    }
+
+    @Test
+    void elDetalladoBajaHastaLasRamasEscogidasYLosTotalesNoCambian() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Peña", "liderPadreId", julio));
+        String luis = crear("/lideres", Map.of("nombre", "Luis Prueba", "liderPadreId", sara));
+        String grupo = crear("/grupos", Map.of("nombre", "Nueva Generación"));
+        put("/lideres/" + julio + "/grupo", Map.of("grupoId", grupo));
+        hoja(marta, "2026-12-20", "marta.pdf", 1, 8000, 2);
+        hoja(julio, "2026-12-21", "julio.pdf", 1, 8001, 3);
+        hoja(sara, "2026-12-21", "sara.pdf", 1, 8010, 2);
+        hoja(luis, "2026-12-21", "luis.pdf", 1, 8011, 3);
+
+        String todo = textoDelReporte("/reporte/detallado", "?con=" + campana + "&todosUnoPorUno=true");
+        assertThat(todo).contains("uso interno", "10 de 10 registros, de 4 personas", "Nueva Generación › Julio Prueba › Sara Peña",
+                "Entregó directamente: 2.", "Con toda su gente: 5. Cuentan 4", "Le cuenta a Marta Prueba, que la entregó antes.",
+                "También la entregó después Julio Prueba.");
+        // Lo que entregó directamente cada persona suma el total de arriba.
+        assertThat(java.util.regex.Pattern.compile("Entregó directamente: (\\d+)").matcher(todo).results()
+                .mapToInt(r -> Integer.parseInt(r.group(1))).sum()).isEqualTo(10);
+
+        // Si no se pide todo, los que cuentan van por puesto y solo se listan los que no.
+        String corto = textoDelReporte("/reporte/detallado", "?con=" + campana);
+        assertThat(corto).contains("los que no cuentan van uno por uno (2 de 10 registros, de 4 personas)", "1900008001", "1900008011")
+                .doesNotContain("1900008000", "1900008003", "1900008010", "1900008013");
+        assertThat(corto.replace(" ", "")).contains("Cuentan,porpuestodevotación(2)");
+
+        String sinSara = textoDelReporte("/reporte/detallado", "?con=" + grupo + "&sin=" + sara + "&con=" + luis + "&todosUnoPorUno=true");
+        assertThat(sinSara).contains("8 cuentan de 10 entregados", "6 de 10 registros, de 2 personas", "1900008003", "1900008013")
+                .doesNotContain("1900008010", "1900008000");
+        assertThat(sinSara.replace(" ", "")).contains("SaraPeñaenresumen202", "MartaPruebaenresumen202");
+
+        String repetidos = textoDelReporte("/lideres/" + julio + "/reporte/detallado", "?con=" + julio + "&situacion=REPETIDO_DESPUES");
+        assertThat(repetidos).contains("solo van los de \"Repetidos, llegaron después\"", "Julio Prueba y su gente",
+                "2 de 8 registros, de 2 personas", "6 cuentan de 8").doesNotContain("1900008013", "por puesto");
+        assertThat(textoDelReporte("/grupos/" + grupo + "/reporte/detallado", "?con=" + grupo + "&situacion=REPETIDO_PRIMERO"))
+                .contains("1 de 8 registros, de 1 persona", "Grupo Nueva Generación");
+        assertThat(textoDelReporte("/reporte/detallado", "")).contains("Todo va en resumen").doesNotContain("19000080");
+
+        campana = crearCampana("Campaña B");
+        assertThat(get("/lideres/" + julio + "/reporte/detallado?con=" + julio).codigo()).isEqualTo(404);
+        assertThat(get("/grupos/" + grupo + "/reporte/detallado?con=" + grupo).codigo()).isEqualTo(404);
     }
 
     @Test

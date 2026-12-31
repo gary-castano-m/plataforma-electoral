@@ -31,9 +31,9 @@ void main() {
 
   testWidgets('al presentar no se ofrece el detalle con cédulas de un líder', (tester) async {
     await abrir(tester, BackendFalso(), '/campanas/c1/resultados?lider=marta');
-    expect(find.text('Detalle uno a uno en PDF'), findsOne);
+    expect(find.text('Detallado solo de lo suyo'), findsOne);
     await _responder(tester, 'Presentar', 'Presentar');
-    expect(find.text('Detalle uno a uno en PDF'), findsNothing);
+    expect(find.text('Detallado solo de lo suyo'), findsNothing);
     expect(find.text('Reporte en PDF'), findsOne);
   });
 

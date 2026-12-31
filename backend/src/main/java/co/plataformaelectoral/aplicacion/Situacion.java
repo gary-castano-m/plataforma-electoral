@@ -20,5 +20,9 @@ public enum Situacion {
     POR_REVISAR,
     DESCARTADO,
     /** El número que está en la hoja no puede ser una cédula. No cuenta hasta que se corrija. */
-    MAL_ESCRITA
+    MAL_ESCRITA;
+
+    public boolean cuenta() {
+        return this == VALIDADO || this == SIN_VALIDAR || this == REPETIDO_PRIMERO;
+    }
 }

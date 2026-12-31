@@ -55,18 +55,23 @@ public record ApoyoConsultado(
     }
 
     /**
-     * Lo mismo que {@link #explicacion()}, en corto y sin decir quiénes son los otros líderes: el papel se le muestra a uno
-     * de ellos.
+     * Lo mismo que {@link #explicacion()}, en corto, para una tabla.
+     *
+     * @param interno si puede decir quiénes son los otros líderes; {@code false} cuando el papel se le muestra a uno de ellos
      */
-    String resultadoParaElLider() {
+    String resultado(boolean interno) {
         return switch (situacion) {
             case VALIDADO, FUERA_DEL_TERRITORIO -> dondeVotaEnCorto();
             case SIN_VALIDAR -> faltaLocalidad
                     ? dondeVotaEnCorto() + " Falta saber en qué localidad queda ese puesto."
                     : "Falta consultarla en la Registraduría.";
-            case REPETIDO_PRIMERO -> "Otro líder también la entregó, pero después."
+            case REPETIDO_PRIMERO -> (interno ? "También la entregó después " + nombres() + "."
+                    : "Otro líder también la entregó, pero después.")
                     + (censo == null ? " Falta consultarla en la Registraduría." : " " + dondeVotaEnCorto());
-            case REPETIDO_DESPUES -> "Otro líder la había entregado antes.";
+            case REPETIDO_DESPUES -> interno
+                    // Vienen en orden de llegada: el primero es a quien le cuenta.
+                    ? "Le cuenta a " + otrosLideres.getFirst() + ", que la entregó antes."
+                    : "Otro líder la había entregado antes.";
             case DUPLICADO_PROPIO -> "Ya venía en la entrega del " + Lugar.conFecha(yaEstabaEn) + ".";
             case FUERA_DEL_CENSO -> (censo.novedad() == null ? "No aparece en el censo." : "\"" + censo.novedad() + "\".")
                     + consultada();
