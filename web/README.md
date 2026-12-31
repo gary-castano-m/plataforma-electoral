@@ -53,6 +53,19 @@ La fecha se pregunta porque no siempre es la de hoy. Si Juan entregó el lunes y
 
 Dos fotos distintas de la misma hoja son archivos distintos, así que aquí no salen como repetidas. Esas se descubren después, al comparar las cédulas.
 
+### Los usuarios
+
+Cada persona entra con su usuario y ve lo que le corresponde:
+
+- **Candidato:** los resultados de su campaña, y nada más.
+- **Asistente del candidato:** además sube listados e inscribe líderes de esa campaña.
+- **Asistente administrativo:** además revisa y corrige, en las campañas que le asignes.
+- **Administrador:** todo, y es el único que ve las alertas, crea campañas y maneja usuarios.
+
+Los usuarios se manejan en **Tu cuenta** (arriba a la derecha), **Usuarios**. Al crear uno sale una contraseña temporal, una sola vez. La persona la cambia al entrar. Si la olvida, **Dar otra contraseña**. Con **Desactivar** deja de poder entrar en ese momento, y lo que hizo se conserva. **Ver qué ha hecho** muestra sus entradas y sus cambios.
+
+La web esconde lo que cada quien no puede usar, pero quien de verdad lo impide es el backend ([decisión 0023](../docs/decisiones/0023-usuarios-y-permisos-por-campana.md)).
+
 ### Los colores
 
 | Situación | Color | ¿Cuenta? |
@@ -73,7 +86,7 @@ Si dos campañas para la misma elección comparten un líder, o a la misma gente
 
 Dentro de una campaña solo sale un botón rojo con cuántas hay, sin nombres. Es a propósito: esa pantalla se la puedes estar mostrando a un candidato, y el detalle le revelaría datos de su rival.
 
-**Antes de mostrarle la pantalla a un candidato, toca Presentar** (el ícono de la pantalla con una flecha, arriba a la derecha). Mientras dura se esconden las alertas, las demás campañas y los botones para cambiar la estructura, y no se puede salir de esa campaña ni con el botón de atrás. Sigue activo al recargar. Se quita con el mismo ícono o cerrando la pestaña. Evita un descuido, pero no es una cerradura: para eso faltan los usuarios con contraseña.
+**Antes de mostrarle la pantalla a un candidato, toca Presentar** (el ícono de la pantalla con una flecha, arriba a la derecha). Mientras dura se esconden las alertas, las demás campañas y los botones para cambiar la estructura, y no se puede salir de esa campaña ni con el botón de atrás. Sigue activo al recargar. Se quita con el mismo ícono o cerrando la pestaña. Evita un descuido, pero no es una cerradura: si el candidato va a usarla él mismo, que entre con su propio usuario.
 
 La web pregunta cada minuto y después de cada cambio, así que una alerta nueva sale sola.
 
@@ -91,6 +104,8 @@ Un líder puede trabajar para el candidato a la alcaldía y para el de la gobern
 | `lib/documentos/` | La pantalla de carga: el formulario y la lista de lo recibido |
 | `lib/lideres/` | Buscar a un líder en el directorio, inscribirlo y completar sus datos |
 | `lib/campanas/` | La entrada, donde se elige o se crea la campaña |
+| `lib/sesion/` | Entrar, escoger la contraseña y saber qué puede hacer quien entró |
+| `lib/usuarios/` | Crear usuarios y ver qué ha hecho cada uno |
 | `lib/alertas/` | La alerta entre campañas rivales: completa en la entrada y sin nombres dentro de una campaña |
 | `lib/presentacion/` | El modo para mostrarle una campaña a su candidato |
 | `lib/comun/` | Lo que comparten: barra de arriba, colores, formatos, avisos de carga y error |
@@ -106,11 +121,18 @@ La web corre en el puerto 8100 y el backend en el 8090. Para el navegador son do
 Necesitas Flutter 3.50 o más nuevo y el backend encendido (mira [backend/README.md](../backend/README.md)). En PowerShell, dentro de `web/`:
 
 ```powershell
-dart run herramientas/datos_de_prueba.dart
 flutter run -d chrome
 ```
 
-La primera línea crea una campaña inventada, y hace falta una sola vez: si la repites, crea otra. La segunda abre la web en Chrome. Se apaga con `q`.
+Abre la web en Chrome. La primera vez entra con el usuario y la contraseña temporal que muestra la consola del backend, y escoge la tuya. Se apaga con `q`.
+
+Para tener qué mirar, abre otra terminal en `web/`:
+
+```powershell
+dart run herramientas/datos_de_prueba.dart
+```
+
+Pide tu usuario y tu contraseña, y crea una campaña inventada. Hace falta una sola vez: si la repites, crea otra.
 
 ### Qué probar
 
@@ -128,6 +150,7 @@ La primera línea crea una campaña inventada, y hace falta una sola vez: si la 
 12. En cualquier registro toca **Corregir**, quítale un dígito a la cédula y guarda: el backend no lo acepta y dice por qué, sin borrar lo que escribiste.
 13. Crea dos campañas, dales el mismo cargo y territorio, y agrega un líder con el mismo nombre en las dos. En la segunda aparece el botón rojo. Tócalo, lee la alerta, entra a cada líder y anota su cédula en **Sus datos**: con la misma, la alerta queda confirmada; con dos distintas, desaparece.
 14. En **Documentos** toca **Es otro**, busca `Juan Prueva`, con v, y aparece Juan. Toca **No es ninguno, inscribirlo** e inscríbelo: pregunta si no será el que ya está. Cancela, para no dejarlo dos veces.
+15. En **Tu cuenta**, **Usuarios**, crea un **Candidato** para la campaña de Eva Prueba y copia su contraseña. Abre una ventana de incógnito en <http://localhost:8100>, entra con ella y escoge otra. Solo ve los resultados. Vuelve a tu ventana y desactívalo: en la de incógnito, al tocar **Actualizar**, lo saca.
 
 ### Pruebas automáticas
 
@@ -142,4 +165,5 @@ Usan un backend de mentira, así que no hace falta encender el de verdad.
 - **No lee los documentos que se suben.** Quedan por leer hasta que el extractor los lee y manda sus registros.
 - **No valida.** Las consultas a la Registraduría las hace el programa de `validador/`, con una persona en el captcha. La web muestra lo que respondió.
 - **No cambia nombres ni borra** campañas, líderes o grupos, ni pasa un sublíder de un líder a otro. El backend todavía no lo permite, así que revisa el nombre antes de guardar.
-- **No tiene inicio de sesión**, igual que el backend: solo se usa en tu PC.
+- **No se abre desde otro computador.** Falta publicarla con HTTPS.
+- **No genera reportes.** El candidato mira sus resultados en pantalla.

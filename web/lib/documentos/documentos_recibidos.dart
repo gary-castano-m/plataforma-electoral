@@ -6,6 +6,7 @@ import '../comun/formatos.dart';
 import '../comun/pedir_motivo.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import '../sesion/sesion.dart';
 import '../tema.dart';
 
 /// Los que ya llegaron, agrupados por entrega: lo que un líder trajo un mismo día.
@@ -166,7 +167,9 @@ class _DocumentosRecibidosState extends State<DocumentosRecibidos> {
                 launchUrl(widget.api.archivo(widget.campana.id, documento.id), webOnlyWindowName: '_blank'),
             icon: const Icon(Icons.open_in_new, size: 20),
           ),
-          if (documento.estado != EstadoDocumento.retirado && widget.campana.recibeCambios)
+          if (documento.estado != EstadoDocumento.retirado &&
+              widget.campana.recibeCambios &&
+              Sesion.de(context).puede(Permiso.procesar))
             IconButton(
               tooltip: 'Retirar ${documento.nombre}',
               onPressed: () => _retirar(documento),

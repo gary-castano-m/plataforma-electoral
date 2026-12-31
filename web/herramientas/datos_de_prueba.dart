@@ -2,6 +2,8 @@
 // Ningún nombre ni cédula es de una persona real. Cada vez que se corre crea una campaña nueva.
 //
 //   dart run herramientas/datos_de_prueba.dart
+//
+// Pide tu usuario y tu contraseña de administrador, porque solo tú puedes crear campañas.
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,19 +11,56 @@ import 'package:http/http.dart' as http;
 
 final _api = Uri.parse('http://127.0.0.1:8090/api/campanas');
 final _cliente = http.Client();
+final _cookies = <String, String>{};
 
 const _nombres = ['Ana', 'Luis', 'Rosa', 'Pedro', 'Elena', 'Jorge', 'Carmen', 'Iván', 'Sofía', 'Raúl', 'Nora'];
 const _apellidos = ['Prueba', 'Ejemplo', 'Ficticio', 'Muestra', 'Ensayo', 'Inventado', 'Simulado'];
 
 Future<void> main() async {
   try {
-    await _llenar();
+    if (await _entrar()) await _llenar();
   } on http.ClientException {
     stderr.writeln('No hay backend en el puerto 8090. Enciéndelo primero (mira backend/README.md).');
     exitCode = 1;
   } finally {
     _cliente.close();
   }
+}
+
+Future<bool> _entrar() async {
+  stdout.write('Usuario: ');
+  final usuario = stdin.readLineSync() ?? '';
+  stdout.write('Contraseña (no se ve mientras la escribes): ');
+  // Si la entrada no es una terminal, no hay nada que ocultar.
+  final terminal = stdin.hasTerminal;
+  if (terminal) stdin.echoMode = false;
+  final String clave;
+  try {
+    clave = stdin.readLineSync() ?? '';
+  } finally {
+    if (terminal) stdin.echoMode = true;
+  }
+  stdout.writeln();
+
+  final direccion = _api.replace(path: '/api/sesion');
+  // Sin haber entrado responde 401, pero entrega la marca que exige para recibir cambios.
+  await _mandar(http.Request('GET', direccion));
+  final respuesta = await _mandar(
+    http.Request('POST', direccion)
+      ..headers['Content-Type'] = 'application/json'
+      ..body = jsonEncode({'usuario': usuario, 'clave': clave}),
+  );
+  final datos = jsonDecode(utf8.decode(respuesta.bodyBytes)) as Map<String, dynamic>;
+  final problema = switch (datos) {
+    _ when respuesta.statusCode != 200 => datos['detail'] ?? 'No se pudo entrar.',
+    {'debeCambiarClave': true} => 'Esa contraseña es temporal: entra primero a la web y escoge la tuya.',
+    {'rol': 'ADMINISTRADOR'} => null,
+    _ => 'Solo el administrador puede crear campañas.',
+  };
+  if (problema == null) return true;
+  stderr.writeln(problema);
+  exitCode = 1;
+  return false;
 }
 
 Future<void> _llenar() async {
@@ -108,11 +147,7 @@ Future<void> _llenar() async {
     });
   }
   for (final n in [..._rango(0, 160), ..._rango(700, 24), ..._rango(330, 18), ..._rango(400, 20)]) {
-    await _enviar('POST', '/$campana/validacion', {
-      'cedula': '${1900000000 + n}',
-      ..._respuesta(n),
-      'consultadoPor': 'Datos inventados',
-    });
+    await _enviar('POST', '/$campana/validacion', {'cedula': '${1900000000 + n}', ..._respuesta(n)});
   }
 
   stdout.writeln('Listo. Ábrela en http://localhost:8100/#/campanas/$campana/resultados');
@@ -212,8 +247,20 @@ Future<Map<String, dynamic>> _responder(http.Request pedido) async =>
     jsonDecode(await _texto(pedido)) as Map<String, dynamic>;
 
 Future<String> _texto(http.Request pedido) async {
-  final respuesta = await http.Response.fromStream(await _cliente.send(pedido));
+  final respuesta = await _mandar(pedido);
   final cuerpo = utf8.decode(respuesta.bodyBytes);
   if (respuesta.statusCode >= 400) throw HttpException('${pedido.method} ${pedido.url.path}: $cuerpo');
   return cuerpo;
+}
+
+/// Manda las cookies como lo haría un navegador, y guarda las que lleguen.
+Future<http.Response> _mandar(http.Request pedido) async {
+  pedido.headers['Cookie'] = [for (final MapEntry(:key, :value) in _cookies.entries) '$key=$value'].join('; ');
+  if (_cookies['XSRF-TOKEN'] case final marca?) pedido.headers['X-XSRF-TOKEN'] = marca;
+  final respuesta = await http.Response.fromStream(await _cliente.send(pedido));
+  for (final linea in respuesta.headersSplitValues['set-cookie'] ?? const <String>[]) {
+    final cookie = Cookie.fromSetCookieValue(linea);
+    _cookies[cookie.name] = cookie.value;
+  }
+  return respuesta;
 }

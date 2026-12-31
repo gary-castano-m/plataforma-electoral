@@ -9,6 +9,7 @@ import '../comun/situaciones.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../presentacion/presentacion.dart';
+import '../sesion/sesion.dart';
 import '../tema.dart';
 import 'acciones.dart';
 import 'arbol.dart';
@@ -40,13 +41,18 @@ class PantallaResultados extends StatelessWidget {
     construir: (campana, estructura, version, actualizar) {
       void elegir(Seleccion nueva) => context.go(nueva.ruta(campanaId, 'resultados'));
 
+      final sesion = Sesion.de(context);
       final Widget cuerpo;
       if (estructura.porId.isEmpty) {
         cuerpo = Aviso(
           icono: Icons.group_outlined,
           titulo: 'Esta campaña todavía no tiene líderes',
-          detalle: 'Agrega el primero para poder subir lo que entregue.',
-          accion: campana.recibeCambios
+          detalle: sesion.puede(Permiso.procesar)
+              ? 'Agrega el primero para poder subir lo que entregue.'
+              : sesion.puede(Permiso.recibir)
+              ? 'En Documentos inscribes al primero y subes lo que entregue.'
+              : 'Cuando entreguen el primer listado, aquí salen los resultados.',
+          accion: campana.recibeCambios && sesion.puede(Permiso.procesar)
               ? Acciones(
                   api: api,
                   campana: campana,
@@ -187,6 +193,7 @@ class _DetalleState extends State<_Detalle> {
     final angosto = MediaQuery.sizeOf(context).width < anchoDeDosPaneles;
     final lider = estructura.porId[seleccion.liderId];
     final presentando = Presentacion.de(context).campanaId != null;
+    final procesa = Sesion.de(context).puede(Permiso.procesar);
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: angosto ? 16 : 32, vertical: 24),
       child: Align(
@@ -213,7 +220,7 @@ class _DetalleState extends State<_Detalle> {
                 const SizedBox(height: 16),
                 _CambioDeVista(lider: lider, vista: seleccion.vista, alElegir: alElegir),
               ],
-              if (widget.campana.recibeCambios && (!presentando || seleccion.esCampana)) ...[
+              if (procesa && widget.campana.recibeCambios && (!presentando || seleccion.esCampana)) ...[
                 const SizedBox(height: 16),
                 Acciones(
                   api: api,
@@ -238,7 +245,7 @@ class _DetalleState extends State<_Detalle> {
                   alElegir: (tocada) => _filtrar(tocada == situacion ? null : tocada),
                 ),
               ),
-              if (totales.porRevisar + totales.malEscritos > 0) ...[
+              if (procesa && totales.porRevisar + totales.malEscritos > 0) ...[
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 12,

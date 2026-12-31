@@ -23,5 +23,5 @@ La plataforma se le puede ofrecer a varios candidatos, incluso a dos que compite
 
 ## Consecuencias
 
-- Hoy no hay inicio de sesión, así que quien abra la API en el computador puede verla. Cuando haya usuarios, la ruta debe quedar solo para quien administra.
+- Hoy no hay inicio de sesión, así que quien abra la API en el computador puede verla. Cuando haya usuarios, la ruta debe quedar solo para quien administra. *(Hecho en la [decisión 0023](0023-usuarios-y-permisos-por-campana.md).)*
 - Si el nombre está escrito distinto y falta la cédula, el líder no se detecta por su nombre; sí por la gente en común.

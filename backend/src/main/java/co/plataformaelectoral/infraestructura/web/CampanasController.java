@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -18,7 +19,9 @@ import co.plataformaelectoral.dominio.Aval;
 import co.plataformaelectoral.dominio.Campana;
 import co.plataformaelectoral.dominio.EstadoCampana;
 import co.plataformaelectoral.dominio.Ficha;
+import co.plataformaelectoral.dominio.Permiso;
 import co.plataformaelectoral.dominio.Territorio;
+import co.plataformaelectoral.dominio.Usuario;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -72,30 +75,35 @@ class CampanasController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Exige(value = Permiso.ADMINISTRAR, anota = "Creó una campaña")
     @Operation(summary = "Crear una campaña")
     Campana crear(@Valid @RequestBody NuevaCampana datos) {
         return datos.ficha() == null ? campanas.crear(datos.nombre()) : campanas.crear(leer(datos.ficha()));
     }
 
     @GetMapping
-    @Operation(summary = "Ver las campañas")
-    List<Campana> listar() {
-        return campanas.listar();
+    @Exige(Permiso.VER)
+    @Operation(summary = "Ver las campañas a las que llega tu usuario")
+    List<Campana> listar(@RequestAttribute(Porteria.QUIEN) Usuario quien) {
+        return campanas.listarPara(quien);
     }
 
     @PutMapping("/{campanaId}/territorio")
+    @Exige(value = Permiso.ADMINISTRAR, anota = "Cambió el territorio de la campaña")
     @Operation(summary = "Decir a qué cargo aspira y dónde. Quien vote fuera de ahí no cuenta")
     Campana definirTerritorio(@PathVariable UUID campanaId, @Valid @RequestBody NuevoTerritorio datos) {
         return campanas.definirTerritorio(campanaId, leer(datos));
     }
 
     @PutMapping("/{campanaId}/ficha")
+    @Exige(value = Permiso.ADMINISTRAR, anota = "Cambió la ficha del candidato")
     @Operation(summary = "Cambiar el candidato, el cargo, el territorio, el aval y el color. El nombre cambia con ellos")
     Campana cambiarFicha(@PathVariable UUID campanaId, @Valid @RequestBody DatosDeFicha datos) {
         return campanas.cambiarFicha(campanaId, leer(datos));
     }
 
     @PutMapping("/{campanaId}/estado")
+    @Exige(value = Permiso.ADMINISTRAR, anota = "Cambió el estado de la campaña")
     @Operation(summary = "Activar, suspender o cerrar una campaña")
     Campana cambiarEstado(@PathVariable UUID campanaId, @Valid @RequestBody CambioDeEstado datos) {
         return campanas.cambiarEstado(campanaId, datos.estado());

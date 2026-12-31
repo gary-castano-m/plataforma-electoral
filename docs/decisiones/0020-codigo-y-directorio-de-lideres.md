@@ -27,4 +27,4 @@ Algunos líderes con años de trabajo entregan listados, pero no dan su propia c
 - La alerta de campañas rivales reconoce al líder por su código y compara también celular y nombres parecidos ([decisión 0017](0017-un-lider-en-dos-campanas-rivales.md)).
 - Si alguien ya quedó inscrito dos veces dentro de una misma campaña, todavía no hay cómo juntar sus dos fichas.
 - El nombre se compara palabra por palabra y acepta una letra distinta en las de cuatro o más: "Martha Gomes" se parece a "Marta Gómez". Por eso a veces pregunta por dos personas distintas, como Mario y María. Con más letras cambiadas ("Jhon" y "John") no lo detecta, salvo por el celular o la cédula.
-- `recibidoPor` es un nombre escrito a mano. Con inicio de sesión lo pondrá el sistema, y el asistente no podrá abrir las rutas internas.
+- `recibidoPor` es un nombre escrito a mano. Con inicio de sesión lo pondrá el sistema, y el asistente no podrá abrir las rutas internas. *(Hecho en la [decisión 0023](0023-usuarios-y-permisos-por-campana.md).)*

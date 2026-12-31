@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,7 +29,10 @@ import co.plataformaelectoral.aplicacion.GestionLecturas;
 import co.plataformaelectoral.aplicacion.LecturaRegistrada;
 import co.plataformaelectoral.dominio.DatosApoyo;
 import co.plataformaelectoral.dominio.Documento;
+import co.plataformaelectoral.dominio.Permiso;
 import co.plataformaelectoral.dominio.RenglonLeido;
+import co.plataformaelectoral.dominio.Rol;
+import co.plataformaelectoral.dominio.Usuario;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -94,12 +98,10 @@ class DocumentosController {
         this.lecturas = lecturas;
     }
 
-    /**
-     * El archivo viaja solo, como bytes, y no en un formulario. Un formulario lo puede enviar cualquier página
-     * que tengas abierta en el navegador; con este tipo de contenido, el navegador primero pide permiso.
-     */
+    /** El archivo viaja solo, como bytes, y no en un formulario. */
     @PostMapping(path = "/lideres/{liderId}/documentos", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
+    @Exige(value = Permiso.RECIBIR, anota = "Subió un documento")
     @Operation(summary = "Subir un documento de un líder: PDF, foto, Word, Excel o CSV, de máximo 30 MB")
     DocumentoRespuesta recibir(
             @PathVariable UUID campanaId,
@@ -107,15 +109,20 @@ class DocumentosController {
             @Parameter(example = "hoja-1.pdf") @RequestParam String nombre,
             @Parameter(description = "El día en que lo entregó el líder. Si falta, hoy")
             @RequestParam(required = false) LocalDate entregadoEl,
-            @Parameter(description = "Quién recibió el listado de manos del líder")
+            @Parameter(description = "Quién recibió el listado de manos del líder. Si lo sube el asistente de un candidato, "
+                    + "siempre es él")
             @RequestParam(required = false) @Size(max = 200) String recibidoPor,
+            @RequestAttribute(Porteria.QUIEN) Usuario quien,
             InputStream cuerpo) throws IOException {
         // Se lee un byte más del máximo: alcanza para saber que se pasó, sin cargar en memoria un archivo enorme.
         byte[] contenido = cuerpo.readNBytes(Documento.TAMANO_MAXIMO + 1);
-        return DocumentoRespuesta.de(documentos.recibir(campanaId, liderId, nombre, contenido, entregadoEl, recibidoPor));
+        // A Gary y a sus asistentes les puede llegar un listado que recibió otro; a los del candidato, no.
+        String receptor = quien.rol() == Rol.ASISTENTE_DE_CLIENTE ? quien.nombre() : recibidoPor;
+        return DocumentoRespuesta.de(documentos.recibir(campanaId, liderId, nombre, contenido, entregadoEl, receptor));
     }
 
     @GetMapping("/documentos")
+    @Exige(Permiso.RECIBIR)
     @Operation(summary = "Ver los documentos de la campaña o de un líder, los más recientes primero")
     List<DocumentoRespuesta> listar(
             @PathVariable UUID campanaId,
@@ -126,6 +133,7 @@ class DocumentosController {
     }
 
     @GetMapping("/documentos/{documentoId}/archivo")
+    @Exige(value = Permiso.RECIBIR, anota = "Abrió un documento")
     @Operation(summary = "Abrir el archivo")
     ResponseEntity<byte[]> abrir(@PathVariable UUID campanaId, @PathVariable UUID documentoId) {
         GestionDocumentos.Archivo archivo = documentos.abrir(campanaId, documentoId);
@@ -144,6 +152,7 @@ class DocumentosController {
 
     @PostMapping("/documentos/{documentoId}/lectura")
     @ResponseStatus(HttpStatus.CREATED)
+    @Exige(value = Permiso.PROCESAR, anota = "Guardó los registros leídos de un documento")
     @Operation(summary = "Guardar los registros que se leyeron de un documento. Se guardan todos o ninguno")
     LecturaRespuesta registrarLectura(
             @PathVariable UUID campanaId,
@@ -159,6 +168,7 @@ class DocumentosController {
     }
 
     @PostMapping("/documentos/{documentoId}/retiro")
+    @Exige(value = Permiso.PROCESAR, anota = "Retiró un documento")
     @Operation(summary = "Retirar un documento que se subió por error, diciendo por qué. Sus registros dejan de contar")
     DocumentoRespuesta retirar(
             @PathVariable UUID campanaId, @PathVariable UUID documentoId, @RequestBody Retiro datos) {

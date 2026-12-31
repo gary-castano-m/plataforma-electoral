@@ -63,6 +63,53 @@ class BackendFalso {
     advertencia: 'Repetida: después también la entregó Julio. Cuenta aquí.',
   )..['censo'] = censo;
 
+  /// Quién entró. `null` si nadie.
+  Map<String, dynamic>? sesion = sesionDe('ADMINISTRADOR');
+
+  /// Con la que se puede entrar, y a quién le abre.
+  String clave = 'tres gatos en la azotea';
+  Map<String, dynamic> quienEntra = sesionDe('ADMINISTRADOR');
+  final usuarios = <Map<String, dynamic>>[usuario('u1', 'gary', 'Gary', 'ADMINISTRADOR')];
+
+  http.Response _responderSesion(http.Request pedido) {
+    final datos = pedido.body.isEmpty ? const <String, dynamic>{} : jsonDecode(pedido.body) as Map<String, dynamic>;
+    switch (pedido.method) {
+      case 'POST':
+        if (datos['clave'] != clave) {
+          return _json({'status': 401, 'detail': 'El usuario o la contraseña no son correctos.'}, 401);
+        }
+        sesion = quienEntra;
+      case 'PUT':
+        clave = datos['nueva'] as String;
+        sesion = {...sesion!, 'debeCambiarClave': false};
+      case 'DELETE':
+        sesion = null;
+        return http.Response('', 204);
+    }
+    return sesion == null ? _json({'status': 401, 'detail': 'Entra.'}, 401) : _json(sesion!);
+  }
+
+  http.Response _responderUsuarios(http.Request pedido) {
+    if (pedido.method == 'GET') {
+      return _json(
+        pedido.url.path.endsWith('/actividad')
+            ? [
+                {'accion': 'Subió un documento', 'ocurrioEn': '2026-12-30T15:00:00Z', 'campana': 'Campaña A'},
+              ]
+            : usuarios,
+      );
+    }
+    final datos = pedido.body.isEmpty ? const <String, dynamic>{} : jsonDecode(pedido.body) as Map<String, dynamic>;
+    if (pedido.url.path == '/api/usuarios') {
+      usuarios.add({...usuario('u2', '', '', ''), ...datos});
+      return _json({'usuario': usuarios.last, 'claveTemporal': 'k7mp-x3qd-9hta'}, 201);
+    }
+    final cambiado = usuarios.firstWhere((u) => u['id'] == pedido.url.pathSegments[2])..addAll(datos);
+    return _json(
+      pedido.url.path.endsWith('/clave-temporal') ? {'usuario': cambiado, 'claveTemporal': 'k7mp-x3qd-9hta'} : cambiado,
+    );
+  }
+
   Api get api => Api(cliente: MockClient(_responder), base: Uri.parse('http://prueba/'));
 
   Iterable<http.Request> pedidosA(String final_) => pedidos.where((p) => p.url.path.endsWith(final_));
@@ -71,6 +118,9 @@ class BackendFalso {
     pedidos.add(pedido);
     if (apagado) throw http.ClientException('sin conexión');
     final ruta = pedido.url.path;
+    if (ruta.startsWith('/api/sesion')) return _responderSesion(pedido);
+    if (sesion == null) return _json({'status': 401, 'detail': 'Tu sesión terminó. Entra otra vez.'}, 401);
+    if (ruta.startsWith('/api/usuarios')) return _responderUsuarios(pedido);
     if (rechazo case final motivo? when pedido.method != 'GET') return _json({'status': 400, 'detail': motivo}, 400);
     if (ruta == '/api/campanas' && pedido.method == 'POST') {
       return _json(_guardarFicha((jsonDecode(pedido.body) as Map<String, dynamic>)['ficha']), 201);
@@ -256,6 +306,30 @@ class BackendFalso {
   static http.Response _json(Object cuerpo, [int codigo = 200]) =>
       http.Response.bytes(utf8.encode(jsonEncode(cuerpo)), codigo);
 }
+
+Map<String, dynamic> sesionDe(String rol, {bool debeCambiarClave = false}) => {
+  'usuario': 'prueba',
+  'nombre': 'Persona de Prueba',
+  'rol': rol,
+  'permisos': [
+    'VER',
+    if (rol != 'CLIENTE') 'RECIBIR',
+    if (rol == 'ASISTENTE' || rol == 'ADMINISTRADOR') 'PROCESAR',
+    if (rol == 'ADMINISTRADOR') 'ADMINISTRAR',
+  ],
+  'debeCambiarClave': debeCambiarClave,
+};
+
+Map<String, dynamic> usuario(String id, String usuario, String nombre, String rol) => {
+  'id': id,
+  'usuario': usuario,
+  'nombre': nombre,
+  'rol': rol,
+  'campanas': <String>[],
+  'activo': true,
+  'debeCambiarClave': false,
+  'ultimaEntradaEn': null,
+};
 
 /// Alguien del directorio que coincide con lo buscado.
 Map<String, dynamic> encontrado() => {

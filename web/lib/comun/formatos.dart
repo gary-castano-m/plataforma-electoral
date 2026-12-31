@@ -15,6 +15,10 @@ final _soloDia = DateFormat('d MMM y', 'es_CO');
 
 String dia(DateTime momento) => _soloDia.format(momento);
 
+final _diaYHora = DateFormat("d MMM y, h:mm a", 'es_CO');
+
+String diaYHora(DateTime momento) => _diaYHora.format(momento);
+
 /// 21 dic 2026 (lunes.pdf, hoja 2, renglón 5)
 String lugar(Procedencia procedencia) {
   final partes = [

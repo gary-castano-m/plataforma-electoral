@@ -15,6 +15,7 @@ import co.plataformaelectoral.dominio.Ficha;
 import co.plataformaelectoral.dominio.Partido;
 import co.plataformaelectoral.dominio.ReglaIncumplida;
 import co.plataformaelectoral.dominio.Territorio;
+import co.plataformaelectoral.dominio.Usuario;
 
 @Service
 @Transactional
@@ -78,6 +79,12 @@ public class GestionCampanas {
     @Transactional(readOnly = true)
     public List<Campana> listar() {
         return campanas.listar();
+    }
+
+    /** Solo las suyas: que existan otras campañas tampoco se le cuenta. */
+    @Transactional(readOnly = true)
+    public List<Campana> listarPara(Usuario usuario) {
+        return campanas.listar().stream().filter(campana -> usuario.alcanza(campana.id())).toList();
     }
 
     /** Para consultar: sirve en cualquier estado. */

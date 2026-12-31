@@ -7,12 +7,15 @@ import 'modelos.dart';
 
 /// Un error que se le puede mostrar tal cual a la persona.
 class ErrorDeApi implements Exception {
-  const ErrorDeApi(this.mensaje, {this.esConflicto = false});
+  const ErrorDeApi(this.mensaje, {this.esConflicto = false, this.faltaEntrar = false});
 
   final String mensaje;
 
   /// Los datos sirven, pero chocan con lo que ya está. A veces basta con que la persona confirme.
   final bool esConflicto;
+
+  /// Nadie ha entrado, o la sesión terminó.
+  final bool faltaEntrar;
 
   @override
   String toString() => mensaje;
@@ -43,12 +46,76 @@ class FiltroApoyos {
 
 /// El único lugar de la web que habla con el backend.
 class Api {
-  Api({required this._cliente, required this._base});
+  Api({required this._cliente, required this._base, this._marca = _sinMarca});
 
   static const registrosPorPagina = 50;
 
   final http.Client _cliente;
   final Uri _base;
+
+  /// Lo que hay que devolverle al backend para que sepa que un cambio sale de esta página.
+  final String? Function() _marca;
+
+  static String? _sinMarca() => null;
+
+  /// Se llama cuando el backend dice que ya no hay sesión.
+  void Function()? alTerminarSesion;
+
+  /// Quién entró, o `null` si nadie.
+  Future<UsuarioActual?> sesion() async {
+    try {
+      return UsuarioActual.deJson(await _pedir('GET', _sesion) as Map<String, dynamic>);
+    } on ErrorDeApi catch (error) {
+      if (error.faltaEntrar) return null;
+      rethrow;
+    }
+  }
+
+  Future<UsuarioActual> entrar(String usuario, String clave) async => UsuarioActual.deJson(
+    await _pedir('POST', _sesion, cuerpo: {'usuario': usuario, 'clave': clave}) as Map<String, dynamic>,
+  );
+
+  Future<UsuarioActual> cambiarClave({required String actual, required String nueva}) async => UsuarioActual.deJson(
+    await _pedir('PUT', '$_sesion/clave', cuerpo: {'actual': actual, 'nueva': nueva}) as Map<String, dynamic>,
+  );
+
+  Future<void> salir() => _pedir('DELETE', _sesion);
+
+  static const _sesion = '/api/sesion';
+
+  Future<List<Usuario>> usuarios() async => _lista(await _pedir('GET', '/api/usuarios')).map(Usuario.deJson).toList();
+
+  Future<ClaveEntregada> crearUsuario(DatosDeUsuario datos) async =>
+      _clave(await _pedir('POST', '/api/usuarios', cuerpo: _deUsuario(datos)));
+
+  Future<Usuario> cambiarUsuario(String id, DatosDeUsuario datos) async =>
+      Usuario.deJson(await _pedir('PUT', '/api/usuarios/$id', cuerpo: _deUsuario(datos)) as Map<String, dynamic>);
+
+  Future<Usuario> activarUsuario(String id, {required bool si}) async =>
+      Usuario.deJson(await _pedir('PUT', '/api/usuarios/$id/activo', cuerpo: {'activo': si}) as Map<String, dynamic>);
+
+  Future<ClaveEntregada> darClaveTemporal(String id) async =>
+      _clave(await _pedir('POST', '/api/usuarios/$id/clave-temporal'));
+
+  Future<List<Actividad>> actividad(String usuarioId, {int pagina = 0}) async => _lista(
+    await _pedir(
+      'GET',
+      '/api/usuarios/$usuarioId/actividad',
+      parametros: {'pagina': '$pagina', 'tamano': '$registrosPorPagina'},
+    ),
+  ).map(Actividad.deJson).toList();
+
+  static Map<String, dynamic> _deUsuario(DatosDeUsuario datos) => {
+    'usuario': datos.usuario,
+    'nombre': datos.nombre,
+    'rol': datos.rol.codigo,
+    'campanas': [...datos.campanas],
+  };
+
+  static ClaveEntregada _clave(Object? json) {
+    final datos = json as Map<String, dynamic>;
+    return (usuario: Usuario.deJson(datos['usuario'] as Map<String, dynamic>), clave: datos['claveTemporal'] as String);
+  }
 
   Future<List<Campana>> campanas() async => _lista(await _pedir('GET', '/api/campanas')).map(Campana.deJson).toList();
 
@@ -296,6 +363,7 @@ class Api {
       pedido.headers['Content-Type'] = 'application/octet-stream';
       pedido.bodyBytes = archivo;
     }
+    if (_marca() case final marca? when metodo != 'GET') pedido.headers['X-XSRF-TOKEN'] = marca;
     final http.Response respuesta;
     try {
       respuesta = await http.Response.fromStream(await _cliente.send(pedido));
@@ -305,10 +373,13 @@ class Api {
     final json = _leer(respuesta);
     if (respuesta.statusCode >= 400) {
       // El backend explica sus reglas en "detail": ese texto ya está escrito para la persona.
+      final faltaEntrar = respuesta.statusCode == 401;
+      if (faltaEntrar && ruta != _sesion) alTerminarSesion?.call();
       final detalle = json is Map<String, dynamic> ? json['detail'] : null;
       throw ErrorDeApi(
         detalle is String ? detalle : 'El backend no pudo responder (error ${respuesta.statusCode}). Intenta otra vez.',
         esConflicto: respuesta.statusCode == 409,
+        faltaEntrar: faltaEntrar,
       );
     }
     return json;

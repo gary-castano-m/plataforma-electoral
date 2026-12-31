@@ -2,6 +2,7 @@
 
     python -m extractor.enviar Listados "Listados/Edil - Ana Ruiz/Marta Gómez/2026-12-24"
 
+Pide el usuario y la contraseña de la plataforma.
 La campaña sale de la carpeta. La primera vez debe llamarse igual en la plataforma, y queda anotado
 cuál es en campana.json. Desde ahí se reconoce aunque allá le cambien el nombre.
 Se puede repetir sin miedo. Antes de subir un archivo se mira si la plataforma ya lo tiene, así que
@@ -9,6 +10,7 @@ si algo se corta a la mitad, la segunda vez sigue donde quedó.
 """
 
 import argparse
+import contextlib
 import json
 import re
 import urllib.error
@@ -17,6 +19,8 @@ import urllib.request
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from getpass import getpass
+from http.cookiejar import CookieJar
 from pathlib import Path
 
 from .campanas import carpeta_de_campana
@@ -53,11 +57,24 @@ class Plataforma:
     def __init__(self, url: str = API):
         partes = urllib.parse.urlsplit(url)
         if partes.scheme != "http" or partes.hostname not in ("127.0.0.1", "localhost"):
-            # Todavía no hay inicio de sesión: los datos personales no salen de este computador.
+            # Va sin cifrar (http): ni la contraseña ni los datos salen de este computador.
             raise ErrorDeEnvio("por ahora solo se puede enviar a la plataforma de este computador")
         self.url = url.rstrip("/")
+        self._cookies = CookieJar()  # en memoria: la sesión se olvida al terminar
         # Sin proxy: es este mismo computador.
-        self._abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+        self._abrir = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(self._cookies)
+        ).open
+
+    def entrar(self, usuario: str, clave: str) -> dict:
+        """Con el usuario de una persona: sus permisos valen aquí igual que en la web."""
+        sesion = self._json("POST", "/api/sesion", {"usuario": usuario, "clave": clave})
+        if sesion["debeCambiarClave"]:
+            raise ErrorDeEnvio(
+                "esa contraseña es temporal. Entra primero a la plataforma en el navegador, "
+                "escoge la tuya y vuelve aquí"
+            )
+        return sesion
 
     def campana(self, nombre: str, conocida: str | None = None) -> dict:
         """La de ese nombre, o la que ya se conocía aunque ahora se llame distinto."""
@@ -66,7 +83,7 @@ class Plataforma:
             encontrada = next((c for c in campanas if c["id"] == conocida), None)
             if not encontrada:
                 raise ErrorDeEnvio(
-                    f'la campaña a la que se enviaba "{nombre}" ya no está en la plataforma. '
+                    f'"{nombre}" ya no está en la plataforma, o tu usuario no llega a ella. '
                     f"Si se creó de nuevo, borra {ENLACE} de su carpeta y repite"
                 )
             return encontrada
@@ -129,11 +146,20 @@ class Plataforma:
         cuerpo = None if datos is None else json.dumps(datos).encode()
         return json.loads(self._pedir(metodo, ruta, cuerpo, "application/json"))
 
+    def _marca(self) -> str:
+        """El servidor la entrega en una cookie y exige que vuelva escrita en cada cambio."""
+        if not any(c.name == "XSRF-TOKEN" for c in self._cookies):
+            with contextlib.suppress(urllib.error.HTTPError):  # sin haber entrado responde 401
+                self._abrir(self.url + "/api/sesion", timeout=30).close()
+        return next((c.value for c in self._cookies if c.name == "XSRF-TOKEN"), "")
+
     def _pedir(self, metodo: str, ruta: str, cuerpo: bytes | None = None, tipo: str = "") -> bytes:
         pedido = urllib.request.Request(self.url + ruta, cuerpo, method=metodo)
         if cuerpo is not None:
             pedido.add_header("Content-Type", tipo)
         try:
+            if metodo != "GET":
+                pedido.add_header("X-XSRF-TOKEN", self._marca())
             with self._abrir(pedido, timeout=120) as respuesta:
                 return respuesta.read()
         except urllib.error.HTTPError as error:
@@ -281,12 +307,27 @@ def _sin_apostrofo(valor: str) -> str:
     return valor[1:] if re.match(r"'[=+\-@]", valor) else valor
 
 
+def pedir_y_entrar(plataforma: Plataforma) -> None:
+    """La contraseña se pide aquí y no en el comando, porque el comando queda en el historial."""
+    try:
+        usuario = input("Usuario de la plataforma: ")
+        clave = getpass("Contraseña (no se ve mientras la escribes): ")
+    except EOFError as error:
+        raise ErrorDeEnvio(
+            "hay que escribir el usuario y la contraseña: abre una terminal y córrelo ahí"
+        ) from error
+    print(f"Entraste como {plataforma.entrar(usuario, clave)['nombre']}.")
+
+
 def _explicar(error: urllib.error.HTTPError) -> str:
     try:
         detalle = json.loads(error.read()).get("detail")
     except (ValueError, AttributeError):
         detalle = None
-    return detalle or f"la plataforma respondió con el error {error.code}"
+    detalle = detalle or f"la plataforma respondió con el error {error.code}"
+    if error.code == 401 and not error.url.endswith("/api/sesion"):
+        detalle += " Lo que ya se envió quedó guardado: repite el comando y sigue donde quedó."
+    return detalle
 
 
 def main() -> None:
@@ -299,12 +340,9 @@ def main() -> None:
     parser.add_argument("--api", default=API)
     args = parser.parse_args()
     try:
-        enviado = enviar(
-            args.raiz.resolve(),
-            args.entrega.resolve(),
-            Plataforma(args.api),
-            args.crear,
-        )
+        plataforma = Plataforma(args.api)
+        pedir_y_entrar(plataforma)
+        enviado = enviar(args.raiz.resolve(), args.entrega.resolve(), plataforma, args.crear)
     except (ErrorDeEnvio, OSError, ValueError) as error:
         parser.error(str(error))
     t = enviado.totales

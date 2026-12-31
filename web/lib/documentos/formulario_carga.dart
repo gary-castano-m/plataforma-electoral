@@ -7,6 +7,7 @@ import '../datos/api.dart';
 import '../datos/modelos.dart';
 import '../lideres/buscar_lider.dart';
 import '../lideres/dialogo_lider.dart';
+import '../sesion/sesion.dart';
 import '../tema.dart';
 
 /// Un archivo elegido que todavía no se ha guardado.
@@ -201,15 +202,17 @@ class _FormularioCargaState extends State<FormularioCarga> {
                 label: Text('Los entregó el ${dia(_entregadoEl)}'),
               ),
             ),
-            SizedBox(
-              width: 260,
-              child: TextField(
-                controller: _recibidoPor,
-                enabled: !_ocupado,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Quién lo recibe (opcional)'),
+            // El asistente del candidato sube lo que él mismo recibió, y el backend ya sabe quién es.
+            if (!Sesion.de(context).deUnaSolaCampana)
+              SizedBox(
+                width: 260,
+                child: TextField(
+                  controller: _recibidoPor,
+                  enabled: !_ocupado,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Quién lo recibe (opcional)'),
+                ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -290,7 +293,7 @@ class _FormularioCargaState extends State<FormularioCarga> {
             TextButton(onPressed: _ocupado ? null : () => widget.alElegirLider(null), child: const Text('Es otro')),
           ],
         ),
-        if (faltan.isNotEmpty)
+        if (faltan.isNotEmpty && Sesion.de(context).puede(Permiso.procesar))
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
