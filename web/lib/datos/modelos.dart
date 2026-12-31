@@ -325,7 +325,10 @@ class Lider {
   Lider({
     required this.id,
     required this.nombre,
+    required this.codigo,
     required this.cedula,
+    required this.celular,
+    required this.apodo,
     required this.padreId,
     required this.grupoId,
     required this.propio,
@@ -335,8 +338,13 @@ class Lider {
   final String id;
   final String nombre;
 
-  /// Opcional: distingue a dos que se llaman igual en campañas distintas.
+  /// Como "L-0042". `null` si el backend todavía no los usa.
+  final String? codigo;
+
+  /// Estos tres son opcionales: sirven para reconocerlo.
   final String? cedula;
+  final String? celular;
+  final String? apodo;
   final String? padreId;
   final String? grupoId;
 
@@ -392,7 +400,10 @@ class Estructura {
           id: r['liderId'] as String,
           nombre: r['nombre'] as String,
           padreId: r['liderPadreId'] as String?,
+          codigo: fichas[r['liderId']]?['codigo'] as String?,
           cedula: fichas[r['liderId']]?['cedula'] as String?,
+          celular: fichas[r['liderId']]?['celular'] as String?,
+          apodo: fichas[r['liderId']]?['apodo'] as String?,
           grupoId: fichas[r['liderId']]?['grupoId'] as String?,
           propio: Totales.deJson(r['propio'] as Map<String, dynamic>),
           conSublideres: Totales.deJson(r['conSublideres'] as Map<String, dynamic>),
@@ -468,18 +479,22 @@ class Procedencia {
 
 /// Un puesto de votación del que falta decir en qué localidad queda. Solo pasa en campañas de edil.
 class PuestoSinLocalidad {
-  const PuestoSinLocalidad({required this.municipio, required this.puesto});
+  const PuestoSinLocalidad({required this.municipio, required this.puesto, required this.sugerida});
 
-  static PuestoSinLocalidad? deCenso(Object? censo) => switch (censo) {
+  static PuestoSinLocalidad? deCenso(Map<String, dynamic>? censo) => switch (censo) {
     {'faltaLocalidad': true, 'municipio': final String municipio, 'puesto': final String puesto} => PuestoSinLocalidad(
       municipio: municipio,
       puesto: puesto,
+      sugerida: censo['localidadSugerida'] as String?,
     ),
     _ => null,
   };
 
   final String municipio;
   final String puesto;
+
+  /// La que dice la lista de puestos, para que la persona solo confirme. `null` si no se sabe.
+  final String? sugerida;
 }
 
 /// Una persona que un líder entregó.
@@ -519,7 +534,7 @@ class Apoyo {
     cedulaMalEscrita: json['cedulaMalEscrita'] as String?,
     situacion: Situacion.deCodigo(json['situacion'] as String),
     advertencia: json['advertencia'] as String?,
-    puestoSinLocalidad: PuestoSinLocalidad.deCenso(json['censo']),
+    puestoSinLocalidad: PuestoSinLocalidad.deCenso(json['censo'] as Map<String, dynamic>?),
   );
 
   final String id;
@@ -573,6 +588,7 @@ class Documento {
     required this.liderId,
     required this.entregadoPor,
     required this.entregadoEl,
+    required this.recibidoPor,
     required this.nombre,
     required this.tamano,
     required this.estado,
@@ -584,6 +600,7 @@ class Documento {
     liderId: json['liderId'] as String,
     entregadoPor: json['entregadoPor'] as String,
     entregadoEl: DateTime.parse(json['entregadoEl'] as String),
+    recibidoPor: json['recibidoPor'] as String?,
     nombre: json['nombre'] as String,
     tamano: json['tamano'] as int,
     estado: switch (json['estado']) {
@@ -602,6 +619,9 @@ class Documento {
 
   /// El día en que lo entregó el líder. No tiene hora.
   final DateTime entregadoEl;
+
+  /// `null` si no se dijo.
+  final String? recibidoPor;
   final String nombre;
 
   /// En bytes.
@@ -680,4 +700,51 @@ class PersonaEnComun {
   final String cedula;
   final String? unNombre;
   final String? otroNombre;
+}
+
+/// Alguien del directorio de la campaña que coincide con lo que se buscó.
+class LiderEncontrado {
+  const LiderEncontrado({
+    required this.id,
+    required this.codigo,
+    required this.nombre,
+    required this.apodo,
+    required this.trabajaPara,
+    required this.explicacion,
+  });
+
+  factory LiderEncontrado.deJson(Map<String, dynamic> json) {
+    final lider = json['lider'] as Map<String, dynamic>;
+    return LiderEncontrado(
+      id: lider['id'] as String,
+      codigo: lider['codigo'] as String,
+      nombre: lider['nombre'] as String,
+      apodo: lider['apodo'] as String?,
+      trabajaPara: json['trabajaPara'] as String?,
+      explicacion: json['explicacion'] as String,
+    );
+  }
+
+  final String id;
+  final String codigo;
+  final String nombre;
+  final String? apodo;
+  final String? trabajaPara;
+
+  /// En qué coincide y cuánto ha entregado.
+  final String explicacion;
+}
+
+/// Dos líderes de campañas distintas que podrían ser la misma persona.
+class PosibleMismo {
+  const PosibleMismo({required this.unLiderId, required this.otroLiderId, required this.pregunta});
+
+  factory PosibleMismo.deJson(Map<String, dynamic> json) {
+    String id(String lugar) => ((json[lugar] as Map<String, dynamic>)['lider'] as Map<String, dynamic>)['id'] as String;
+    return PosibleMismo(unLiderId: id('uno'), otroLiderId: id('otro'), pregunta: json['pregunta'] as String);
+  }
+
+  final String unLiderId;
+  final String otroLiderId;
+  final String pregunta;
 }

@@ -43,21 +43,17 @@ class _PantallaDocumentosState extends State<PantallaDocumentos> {
         actualizar();
         _refrescar();
       },
-      cuerpo: estructura.porId.isEmpty
-          ? Aviso(
+      cuerpo: estructura.porId.isEmpty && !campana.recibeCambios
+          ? const Aviso(
               icono: Icons.group_outlined,
               titulo: 'Esta campaña todavía no tiene líderes',
-              detalle: 'Cada documento es de un líder: hay que registrar al menos uno antes de subir.',
-              accion: FilledButton(
-                onPressed: () => context.go(const Seleccion.campana().ruta(campana.id, 'resultados')),
-                child: const Text('Ir a agregarlo'),
-              ),
+              detalle: 'Ya no recibe cambios, así que no se pueden subir documentos.',
             )
-          : _cuerpo(context, campana, estructura),
+          : _cuerpo(context, campana, estructura, actualizar),
     ),
   );
 
-  Widget _cuerpo(BuildContext context, Campana campana, Estructura estructura) {
+  Widget _cuerpo(BuildContext context, Campana campana, Estructura estructura, VoidCallback actualizar) {
     final lider = estructura.porId[widget.seleccion.liderId];
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
@@ -79,7 +75,10 @@ class _PantallaDocumentosState extends State<PantallaDocumentos> {
                   campanaId: campana.id,
                   estructura: estructura,
                   lider: lider,
-                  alElegirLider: (elegido) => context.go(Seleccion.lider(elegido.id).ruta(campana.id, 'documentos')),
+                  alElegirLider: (id) => context.go(
+                    (id == null ? const Seleccion.campana() : Seleccion.lider(id)).ruta(campana.id, 'documentos'),
+                  ),
+                  alCambiarLideres: actualizar,
                   alSubir: _refrescar,
                 ),
                 const SizedBox(height: 40),

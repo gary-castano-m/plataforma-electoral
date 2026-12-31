@@ -21,7 +21,7 @@ Por eso, si al revisar escribes mal una cédula, el mensaje de error que ves es 
 - **Un color a la vez.** Al tocar un renglón de la cuenta, o su tramo en la barra, el listado muestra solo esos registros. Se quita con **Ver todos**.
 - **El listado**, con el color y la explicación de cada registro, y de dónde salió: fecha, archivo, hoja y renglón, para buscarlo en el papel.
 
-Ahí mismo se arma la campaña. Lo que se agrega queda donde estás parado: en **Toda la campaña**, líderes y grupos; en un grupo, líderes de ese grupo; en un líder, sus sublíderes, que a su vez pueden tener otros. **Cambiar de grupo** solo sale en los líderes, porque un sublíder va en el grupo del suyo. Si escribes un nombre que ya existe, avisa, por si es la misma persona escrita dos veces.
+Ahí mismo se arma la campaña. Lo que se agrega queda donde estás parado: en **Toda la campaña**, líderes y grupos; en un grupo, líderes de ese grupo; en un líder, sus sublíderes, que a su vez pueden tener otros. **Cambiar de grupo** solo sale en los líderes, porque un sublíder va en el grupo del suyo. Al inscribir a alguien se pueden anotar su cédula, su celular y su apodo; ninguno es obligatorio. Si se parece a uno que ya está, pregunta antes de crearlo.
 
 **La ficha del candidato** se llena al crear la campaña y se cambia en **Toda la campaña**. Pregunta el cargo, el nombre, el lugar y el partido. El lugar depende del cargo: un edil pide hasta la localidad, y una gobernación solo el departamento. Hace falta para validar, porque solo cuenta quien vota donde el candidato aspira. Ejemplo: alguien que vota en Turbaco no le sirve a un candidato al concejo de Cartagena, pero sí a uno a la gobernación de Bolívar.
 
@@ -40,7 +40,9 @@ Hay dos casos que se parecen y no son lo mismo:
 - **La duda es nuestra.** En la hoja dice `45.000.503` y la máquina leyó `45.000.583`. Se corrige mirando la hoja y se confirma.
 - **El error es del líder.** En la hoja dice `190.000.050`, que tiene 9 dígitos y no puede ser una cédula. No se adivina: se toca **Así está escrita en la hoja**. Queda guardada, no cuenta y se explica. Cuando el líder averigüe el número, se corrige desde **Corregir cédulas mal escritas**, en Resultados.
 
-**Documentos.** Se elige de quién son, qué día los entregó y cuáles archivos, con el botón o arrastrándolos. Nada se envía hasta tocar **Subir**, por si el líder no era el correcto. Debajo queda la lista de lo recibido:
+**Documentos.** Lo primero es **buscar a quien entrega**, por cédula, celular, nombre o apodo. Ejemplo: Marta trajo un listado hace un mes y te lo dio a ti. Hoy trae otro, y la recibe alguien que no la conoce. Sin buscar, la inscribiría de nuevo y la campaña tendría dos Martas, cada una con la mitad de sus registros. Al buscar sale quién es, su código, para quién trabaja y cuánto ha entregado: se toca **Es este**, o se inscribe si de verdad no está.
+
+Después se dice qué día los entregó, quién los recibe y cuáles archivos, con el botón o arrastrándolos. Nada se envía hasta tocar **Subir**, por si el líder no era el correcto. Debajo queda la lista de lo recibido:
 
 - **Por leer:** está guardado, pero sus registros todavía no se han sacado.
 - **Leído:** sus registros ya están en la campaña. Si se retira, dejan de contar y cada uno dice por qué.
@@ -75,6 +77,10 @@ Dentro de una campaña solo sale un botón rojo con cuántas hay, sin nombres. E
 
 La web pregunta cada minuto y después de cada cambio, así que una alerta nueva sale sola.
 
+### Los líderes por aclarar
+
+Un líder puede trabajar para el candidato a la alcaldía y para el de la gobernación. No son rivales, así que no hay alerta, pero conviene saber que es la misma persona. Si dos líderes de campañas distintas se parecen, la entrada pregunta. Con **Sí, es la misma persona** quedan con un solo código, como `L-0042`, y cada campaña conserva lo suyo. Con **No, son dos personas** no se vuelve a preguntar. Al igual que las alertas, esto nunca sale dentro de una campaña.
+
 ### Cómo está organizado
 
 | Carpeta | Qué hay |
@@ -83,6 +89,7 @@ La web pregunta cada minuto y después de cada cambio, así que una alerta nueva
 | `lib/resultados/` | La pantalla de resultados: árbol, resumen, listado y los botones para agregar líderes y grupos |
 | `lib/revision/` | La pantalla de los dudosos |
 | `lib/documentos/` | La pantalla de carga: el formulario y la lista de lo recibido |
+| `lib/lideres/` | Buscar a un líder en el directorio, inscribirlo y completar sus datos |
 | `lib/campanas/` | La entrada, donde se elige o se crea la campaña |
 | `lib/alertas/` | La alerta entre campañas rivales: completa en la entrada y sin nombres dentro de una campaña |
 | `lib/presentacion/` | El modo para mostrarle una campaña a su candidato |
@@ -112,14 +119,15 @@ La primera línea crea una campaña inventada, y hace falta una sola vez: si la 
 3. Elige a **Julio Prueba**: toca **Repetido, llegó después** y quedan 6 en rojo. Son las mismas 6 que Juan tiene en amarillo.
 4. Entra a **Por revisar** con la ventana ancha y elige **Persona Azul Ficticia**. Se leyó `45.000.583`; mira el renglón 3 de la foto y corrígela. Después elige **Persona Negro Ficticia**: el número está escrito así, con 9 dígitos. Toca **Así está escrita en la hoja**.
 5. Vuelve a **Resultados**: hay dos menos por revisar, uno más que cuenta y una cédula mal escrita más.
-6. Entra a **Documentos**, elige a **Juan Prueba** y sube `listado-pdf.pdf` y `foto-planilla.jpg`, que están en `extractor/samples/listados/`. Son inventados.
+6. Entra a **Documentos**, escribe `Juan` en **Nombre o apodo** y toca **Buscar**. En **Juan Prueba** toca **Es este** y sube `listado-pdf.pdf` y `foto-planilla.jpg`, que están en `extractor/samples/listados/`. Son inventados.
 7. Copia `listado-pdf.pdf` con otro nombre y súbelo también: queda como **Repetido**.
 8. Sube `listado-viejo.doc`: no se guarda y dice por qué.
 9. Retira uno con el ícono de la caneca. Pide el motivo y lo deja en la lista.
 10. Toca los cuatro cuadros de arriba a la izquierda y crea una campaña con **Nueva campaña**. Agrega un líder, entra en él y agrégale un sublíder. Vuelve a **Toda la campaña**, crea un grupo y mete ahí al líder con **Cambiar de grupo**: el sublíder se va con él.
-11. En **Toda la campaña**, toca **Decir el cargo y el territorio** y elige **Edil**: pide departamento, municipio y localidad. Cambia a **Gobernación**: solo pide el departamento.
+11. En **Toda la campaña**, toca **Completar la ficha del candidato** y elige **Edil**: pide departamento, municipio y localidad. Cambia a **Gobernación**: solo pide el departamento.
 12. En cualquier registro toca **Corregir**, quítale un dígito a la cédula y guarda: el backend no lo acepta y dice por qué, sin borrar lo que escribiste.
-13. Crea dos campañas, dales el mismo cargo y territorio, y agrega un líder con el mismo nombre en las dos. En la segunda aparece el botón rojo. Tócalo, lee la alerta y entra a cada líder para **Anotar su cédula**: con la misma, la alerta queda confirmada; con dos distintas, desaparece.
+13. Crea dos campañas, dales el mismo cargo y territorio, y agrega un líder con el mismo nombre en las dos. En la segunda aparece el botón rojo. Tócalo, lee la alerta, entra a cada líder y anota su cédula en **Sus datos**: con la misma, la alerta queda confirmada; con dos distintas, desaparece.
+14. En **Documentos** toca **Es otro**, busca `Juan Prueva`, con v, y aparece Juan. Toca **No es ninguno, inscribirlo** e inscríbelo: pregunta si no será el que ya está. Cancela, para no dejarlo dos veces.
 
 ### Pruebas automáticas
 

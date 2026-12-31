@@ -318,7 +318,10 @@ class _Titulo extends StatelessWidget {
     final encima = lider == null ? const <Lider>[] : estructura.encimaDe(lider);
     final grupo = estructura.grupo(seleccion.grupoId ?? (encima.firstOrNull ?? lider)?.grupoId ?? '');
     final (nombre, detalle) = switch ((lider, grupo)) {
-      (final lider?, _) => (lider.nombre, encima.isEmpty ? 'Líder' : 'Sublíder de ${encima.last.nombre}'),
+      (final lider?, _) => (
+        lider.nombre,
+        [encima.isEmpty ? 'Líder' : 'Sublíder de ${encima.last.nombre}', ?lider.codigo].join(', '),
+      ),
       (_, final grupo?) => (
         grupo.nombre,
         'Grupo con ${contar(grupo.lideres.length, 'líder', 'líderes')} y '

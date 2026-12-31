@@ -54,4 +54,22 @@ void main() {
     expect(find.text('Ana Prueba'), findsOne);
     expect(find.text('Corregir'), findsNothing);
   });
+
+  testWidgets('si se sabe la localidad del puesto, ya sale escrita y solo se confirma', (tester) async {
+    final backend = BackendFalso()
+      ..censo = {
+        'municipio': 'CARTAGENA',
+        'puesto': 'COLEGIO DE PRUEBA',
+        'faltaLocalidad': true,
+        'localidadSugerida': 'Sugerida',
+      };
+    await abrir(tester, backend, '/campanas/c1/resultados');
+    await _tocar(tester, find.text('Decir la localidad'));
+    expect(find.textContaining('viene de la lista de puestos'), findsOne);
+    await _tocar(tester, find.widgetWithText(FilledButton, 'Guardar'));
+    expect(
+      (jsonDecode(backend.pedidosA('/validacion/puestos').single.body) as Map<String, dynamic>)['localidad'],
+      'Sugerida',
+    );
+  });
 }

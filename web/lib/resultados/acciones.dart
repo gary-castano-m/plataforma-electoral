@@ -4,10 +4,11 @@ import '../campanas/ficha_de_campana.dart';
 import '../comun/pedir_nombre.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import '../lideres/dialogo_lider.dart';
 import 'seleccion.dart';
 
 /// Lo que se puede hacer según lo que se está mirando: en la campaña, cambiar su ficha y agregar líderes y grupos;
-/// en un grupo, agregar líderes; en un líder, agregar sublíderes, anotar su cédula y cambiarlo de grupo.
+/// en un grupo, agregar líderes; en un líder, agregar sublíderes, completar sus datos y cambiarlo de grupo.
 class Acciones extends StatelessWidget {
   const Acciones({
     required this.api,
@@ -50,12 +51,7 @@ class Acciones extends StatelessWidget {
           _boton(Icons.person_add_alt, 'Agregar líder', () => _agregarLider(context, grupo: grupo)),
         if (seleccion.esCampana) _boton(Icons.group_add_outlined, 'Nuevo grupo', () => _agregarGrupo(context)),
         if (seleccion.esCampana) ficha,
-        if (lider != null)
-          _boton(
-            Icons.badge_outlined,
-            lider.cedula == null ? 'Anotar su cédula' : 'Cambiar su cédula',
-            () => _anotarCedula(context, lider),
-          ),
+        if (lider != null) _boton(Icons.badge_outlined, 'Sus datos', () => _completarDatos(context, lider)),
         // Un sublíder está en el grupo de su líder, así que el suyo no se elige.
         if (lider != null && lider.padreId == null && estructura.grupos.isNotEmpty)
           _boton(Icons.drive_file_move_outline, 'Cambiar de grupo', () => _cambiarDeGrupo(context, lider)),
@@ -68,28 +64,8 @@ class Acciones extends StatelessWidget {
 
   Future<void> _agregarLider(BuildContext context, {Lider? padre, Grupo? grupo}) async {
     final mensajes = ScaffoldMessenger.of(context);
-    final mensaje = await pedirNombre(
-      context,
-      titulo: switch ((padre, grupo)) {
-        (final padre?, _) => 'Nuevo sublíder de ${padre.nombre}',
-        (_, final grupo?) => 'Nuevo líder de ${grupo.nombre}',
-        _ => 'Nuevo líder',
-      },
-      accion: 'Agregar',
-      advertencia: _siYaExiste,
-      guardar: (nombre) async {
-        final id = await api.crearLider(campanaId, nombre, padreId: padre?.id);
-        if (grupo == null) return 'Se agregó a ${nombre.trim()}.';
-        try {
-          await api.cambiarDeGrupo(campanaId, id, grupo.id);
-          return 'Se agregó a ${nombre.trim()} en ${grupo.nombre}.';
-        } on ErrorDeApi catch (error) {
-          // El líder ya existe: pedir el nombre otra vez lo crearía dos veces.
-          return 'Se agregó a ${nombre.trim()}, pero no entró al grupo. ${error.mensaje}';
-        }
-      },
-    );
-    if (mensaje != null) _avisar(mensajes, mensaje);
+    final inscrito = await inscribirLider(context, api, campanaId, estructura, padre: padre, grupo: grupo);
+    if (inscrito != null) _avisar(mensajes, inscrito.mensaje);
   }
 
   Future<void> _agregarGrupo(BuildContext context) async {
@@ -107,26 +83,11 @@ class Acciones extends StatelessWidget {
     if (mensaje != null) _avisar(mensajes, mensaje);
   }
 
-  Future<void> _anotarCedula(BuildContext context, Lider lider) async {
+  Future<void> _completarDatos(BuildContext context, Lider lider) async {
     final mensajes = ScaffoldMessenger.of(context);
-    final mensaje = await pedirNombre(
-      context,
-      titulo: 'Cédula de ${lider.nombre}',
-      detalle:
-          'Es opcional. Sirve para saber si es la misma persona que un líder de otra campaña, o si solo se llaman '
-          'igual.',
-      etiqueta: 'Cédula',
-      inicial: lider.cedula ?? '',
-      opcional: true,
-      accion: 'Guardar',
-      guardar: (cedula) async {
-        await api.anotarCedula(campanaId, lider.id, cedula);
-        return cedula.trim().isEmpty
-            ? 'Se borró la cédula de ${lider.nombre}.'
-            : 'Se anotó la cédula de ${lider.nombre}.';
-      },
-    );
-    if (mensaje != null) _avisar(mensajes, mensaje);
+    if (await completarDatos(context, api, campanaId, lider) ?? false) {
+      _avisar(mensajes, 'Se guardaron los datos de ${lider.nombre}.');
+    }
   }
 
   Future<void> _cambiarFicha(BuildContext context) async {
@@ -172,15 +133,5 @@ class Acciones extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(mensaje)));
     alCambiar();
-  }
-
-  /// Dos personas pueden llamarse igual, pero casi siempre es la misma escrita dos veces.
-  String? _siYaExiste(String nombre) {
-    final buscado = nombre.trim().toLowerCase();
-    final igual = estructura.porId.values.where((l) => l.nombre.toLowerCase() == buscado).firstOrNull;
-    if (igual == null) return null;
-    final padre = estructura.encimaDe(igual).lastOrNull;
-    return 'Ya hay alguien con ese nombre, ${padre == null ? 'como líder' : 'sublíder de ${padre.nombre}'}. '
-        'Si es otra persona, agrégale algo que la distinga.';
   }
 }
