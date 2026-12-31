@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../alertas/boton_de_alertas.dart';
 import '../datos/api.dart';
 import '../datos/modelos.dart';
+import '../presentacion/presentacion.dart';
 import '../resultados/seleccion.dart';
 import '../tema.dart';
 import 'formatos.dart';
@@ -42,6 +43,7 @@ class Marco extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final presentando = Presentacion.de(context).campanaId != null;
     final angosto = MediaQuery.sizeOf(context).width < 720;
     final secciones = Wrap(
       spacing: 4,
@@ -74,11 +76,12 @@ class Marco extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(
                   children: [
-                    IconButton(
-                      tooltip: 'Cambiar de campaña',
-                      onPressed: () => context.go('/'),
-                      icon: const Icon(Icons.grid_view_outlined),
-                    ),
+                    if (!presentando)
+                      IconButton(
+                        tooltip: 'Cambiar de campaña',
+                        onPressed: () => context.go('/'),
+                        icon: const Icon(Icons.grid_view_outlined),
+                      ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
@@ -87,11 +90,13 @@ class Marco extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: BotonDeAlertas(api: api, version: version),
-                    ),
+                    if (!presentando)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: BotonDeAlertas(api: api, version: version),
+                      ),
                     if (!angosto) secciones,
+                    BotonDePresentacion(campanaId: campana.id),
                     IconButton(tooltip: 'Actualizar', onPressed: alActualizar, icon: const Icon(Icons.refresh)),
                   ],
                 ),
