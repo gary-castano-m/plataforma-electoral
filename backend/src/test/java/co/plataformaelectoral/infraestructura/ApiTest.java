@@ -857,6 +857,21 @@ class ApiTest {
     }
 
     @Test
+    void elDirectorioSirveSoloConLaCedulaOSoloConElCelular() {
+        String conCedula = crear("/lideres", Map.of("nombre", "Cuarta Prueba", "cedula", "1900000599"));
+        String conCelular = crear("/lideres", Map.of("nombre", "Quinta Prueba", "celular", "3000000952"));
+
+        assertThat(get("/lideres/directorio?cedula=1900000599").<java.util.List<String>>leer("$[*].lider.id"))
+                .containsExactly(conCedula);
+        assertThat(get("/lideres/directorio?celular=3000000952").<java.util.List<String>>leer("$[*].lider.id"))
+                .containsExactly(conCelular);
+        assertThat(get("/lideres/directorio?cedula=1900000600&celular=3000000953")
+                .<java.util.List<String>>leer("$[*].lider.id")).isEmpty();
+        assertThat(pedir(HttpMethod.GET, "/api/identidades/directorio?cedula=1900000599", null).codigo()).isEqualTo(200);
+        assertThat(post("/lideres", Map.of("cedula", "1900000601")).codigo()).isEqualTo(400);
+    }
+
+    @Test
     void noSeInscribeComoNuevoAQuienYaEstaba() {
         crear("/lideres", Map.of("nombre", "Pedro Antonio Ensayo", "cedula", "1900000597"));
 

@@ -83,6 +83,8 @@ class LideresPostgres implements Lideres {
                     select l.*,
                            case when l.cedula = b.cedula then 'CEDULA'
                                 when l.celular = b.celular then 'CELULAR'
+                                -- Se busca sin nombre: no hay nada más que comparar.
+                                when b.clave is null then null
                                 when clave_nombre(l.nombre) = b.clave then 'NOMBRE'
                                 when nombre_dentro_de(b.clave, clave_nombre(concat_ws(' ', l.nombre, l.apodo)))
                                     then 'NOMBRE_PARECIDO'
