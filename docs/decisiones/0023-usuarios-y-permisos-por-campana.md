@@ -36,6 +36,6 @@ Hasta ahora, quien abriera la plataforma veía todo. Van a usarla cuatro clases 
 
 - **Todavía no se puede abrir a la red.** Sin HTTPS, la contraseña viajaría legible. El backend sigue escuchando solo en el propio computador. Al publicar hacen falta HTTPS, `COOKIE_SEGURA=true` y un límite de intentos por dirección, porque hoy alguien podría fallar a propósito para hacer esperar a otra persona.
 - Las sesiones están en memoria: si el backend se reinicia, todos vuelven a entrar.
-- El candidato mira sus resultados en la plataforma, pero los reportes que pueda pedir todavía no existen.
+- El candidato mira sus resultados en la plataforma. El reporte que puede pedir llegó después, en la [decisión 0025](0025-reporte-en-pdf.md).
 - El código del líder (`L-0042`) es el mismo en todas las campañas ([decisión 0020](0020-codigo-y-directorio-de-lideres.md)). Si dos personas de campañas distintas lo comparan, pueden saber que comparten líder.
 - Lo que alguien se lleve en una foto de la pantalla no lo evita ningún permiso.

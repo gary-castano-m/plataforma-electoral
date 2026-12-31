@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../comun/datos_campana.dart';
 import '../comun/estados.dart';
@@ -272,6 +273,18 @@ class _DetalleState extends State<_Detalle> {
                   seleccion: seleccion,
                   alCambiar: widget.alCambiar,
                   soloFicha: presentando,
+                ),
+              ],
+              // Lo ven todos, también al presentar: trae lo mismo que esta pantalla.
+              if (totales.entregados > 0) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchUrl(api.reporte(campanaId, seleccion.filtro()), webOnlyWindowName: '_blank'),
+                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    label: const Text('Reporte en PDF'),
+                  ),
                 ),
               ],
               const SizedBox(height: 20),

@@ -177,6 +177,41 @@ class ApiTest {
     }
 
     @Test
+    void elReporteTraeLosTotalesPorLiderYElMotivoDeCadaResta() {
+        String sara = crear("/lideres", Map.of("nombre", "Sara Peña", "liderPadreId", julio));
+        String grupo = crear("/grupos", Map.of("nombre", "Nueva Generación"));
+        put("/lideres/" + julio + "/grupo", Map.of("grupoId", grupo));
+        hoja(marta, "2026-12-20", "marta.pdf", 1, 1000, 2);
+        hoja(julio, "2026-12-21", "lunes.pdf", 1, 1000, 10);
+        hoja(julio, "2026-12-22", "martes.pdf", 1, 1002, 8);
+        hoja(sara, "2026-12-22", "sara.pdf", 1, 5000, 4);
+
+        String todo = textoDelReporte("");
+        assertThat(todo).contains("Campaña A", "Toda la campaña", "14 cuentan de 24 entregados (58,3 %)");
+        // El lector del PDF pega las columnas: se compara sin espacios.
+        assertThat(todo.replace(" ", "")).contains(java.util.stream.Stream.of(
+                "Nueva Generación Grupo|22|10|12|54,5 %|", "Julio Prueba|18|10|8|44,4 %|12",
+                "Sara Peña|4|0|4|100,0 %|", "Marta Prueba|2|0|2|100,0 %|", "Total|24|10|14|58,3 %|")
+                .map(renglon -> renglon.replaceAll("[ |]", "")).toList());
+        assertThat(todo).contains("martes.pdf, hoja 1) es la misma del 21/12/2026 (lunes.pdf, hoja 1)", "Marta Prueba: 2");
+        // Ni personas ni cédulas: un PDF se reenvía fácil.
+        assertThat(todo).doesNotContain("Ana Prueba", "1900001", "eevaluar");
+
+        assertThat(textoDelReporte("?liderId=" + julio)).contains("8 cuentan de 18").doesNotContain("Sara Peña", "Por líder");
+        assertThat(textoDelReporte("?conSublideres=true&liderId=" + julio))
+                .contains("Julio Prueba y su gente", "12 cuentan de 22", "Sara Peña").doesNotContain("Marta Prueba20");
+        assertThat(textoDelReporte("?grupoId=" + grupo)).contains("Grupo Nueva Generación", "12 cuentan de 22");
+    }
+
+    @Test
+    void elReporteDeUnaCampanaVaciaLoDiceYNoSacaElDeUnLiderDeOtra() {
+        assertThat(textoDelReporte("")).contains("Todavía no hay registros entregados.");
+        campana = crearCampana("Campaña B");
+        assertThat(textoDelReporte("")).contains("Campaña B").doesNotContain("Marta");
+        assertThat(get("/reporte?liderId=" + marta).codigo()).isEqualTo(404);
+    }
+
+    @Test
     void unaHojaRepetidaConGenteAgregadaRestaSoloALosQueYaEstaban() {
         hoja(julio, "2026-12-21", "lunes.pdf", 1, 1000, 10);
         hoja(julio, "2026-12-22", "otra-foto.jpg", 1, 1000, 12);
@@ -1075,6 +1110,24 @@ class ApiTest {
         var respuesta = peticion.exchange().getResponse();
         return new Respuesta(respuesta.getStatus(),
                 new String(respuesta.getContentAsByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** Lo que se lee en el PDF, con cada salto de renglón vuelto un espacio. */
+    private String textoDelReporte(String filtro) {
+        var respuesta = http.get().uri("/api/campanas/" + campana + "/reporte" + filtro).exchange().getResponse();
+        assertThat(respuesta.getStatus()).isEqualTo(200);
+        assertThat(respuesta.getContentType()).isEqualTo("application/pdf");
+        assertThat(respuesta.getHeader("Cache-Control")).isEqualTo("no-store");
+        try (var pdf = new org.openpdf.text.pdf.PdfReader(respuesta.getContentAsByteArray())) {
+            var lector = new org.openpdf.text.pdf.parser.PdfTextExtractor(pdf);
+            StringBuilder texto = new StringBuilder();
+            for (int hoja = 1; hoja <= pdf.getNumberOfPages(); hoja++) {
+                texto.append(lector.getTextFromPage(hoja)).append(' ');
+            }
+            return texto.toString().replaceAll("\\s+", " ");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     private static Map<String, Object> fila(Respuesta resumen, String lider) {

@@ -66,11 +66,12 @@ public interface Apoyos {
      */
     List<HojaRepetida> hojasRepetidas(UUID campanaId, Set<UUID> lideres);
 
-    /** De los repetidos que no les cuentan a estos líderes: a quién le cuentan, y cuántos. */
-    Map<String, Long> aQuienLeCuentanLosRepetidos(UUID campanaId, Set<UUID> lideres);
+    /** De los repetidos que no le cuentan a cada uno de estos líderes: a quién le cuentan, y cuántos. */
+    Map<UUID, Map<String, Long>> aQuienLeCuentanLosRepetidos(UUID campanaId, Set<UUID> lideres);
 
-    /** De los que votan fuera del territorio: en qué lugar, y cuántos. */
-    Map<String, Long> dondeVotanLosDeAfuera(UUID campanaId, Set<UUID> lideres);
+    /** De los que entregó cada uno y votan fuera del territorio: en qué lugar, y cuántos. */
+    Map<UUID, Map<String, Long>> dondeVotanLosDeAfuera(UUID campanaId, Set<UUID> lideres);
 
-    Map<String, Long> motivosDeDescarte(UUID campanaId, Set<UUID> lideres);
+    /** Por qué se descartaron los de cada uno, y cuántos por cada motivo. */
+    Map<UUID, Map<String, Long>> motivosDeDescarte(UUID campanaId, Set<UUID> lideres);
 }

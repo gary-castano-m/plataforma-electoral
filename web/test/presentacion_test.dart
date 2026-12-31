@@ -22,6 +22,7 @@ void main() {
     expect(find.byTooltip('Cambiar de campaña'), findsNothing);
     expect(find.text('Agregar líder'), findsNothing);
     expect(find.text('Toda la campaña'), findsWidgets);
+    expect(find.text('Reporte en PDF'), findsOne);
 
     await _responder(tester, 'Terminar la presentación', 'Terminar');
     expect(find.text('1 alerta'), findsOne);

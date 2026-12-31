@@ -45,6 +45,13 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- Dibujar los reportes en PDF. La version 4 pide Java 25. -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>3.0.8</version>
+        </dependency>
+
         <!-- Hablar con PostgreSQL y crear sus tablas -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

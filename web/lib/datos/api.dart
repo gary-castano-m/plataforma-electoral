@@ -380,6 +380,14 @@ class Api {
   Uri archivo(String campanaId, String documentoId) =>
       _base.resolveUri(Uri(path: '/api/campanas/$campanaId/documentos/$documentoId/archivo'));
 
+  /// La dirección del reporte en PDF de lo que diga el filtro. También se abre en otra pestaña.
+  Uri reporte(String campanaId, FiltroApoyos filtro) => _base.resolveUri(
+    Uri(
+      path: '/api/campanas/$campanaId/reporte',
+      queryParameters: filtro.parametros.isEmpty ? null : filtro.parametros,
+    ),
+  );
+
   Future<Object?> _pedir(
     String metodo,
     String ruta, {

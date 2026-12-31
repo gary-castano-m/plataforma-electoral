@@ -1,5 +1,7 @@
 package co.plataformaelectoral.aplicacion;
 
+import java.util.UUID;
+
 import co.plataformaelectoral.dominio.Procedencia;
 
 /**
@@ -9,5 +11,5 @@ import co.plataformaelectoral.dominio.Procedencia;
  * @param original  la que ya estaba, sin renglón
  * @param registros cuántos no se sumaron
  */
-public record HojaRepetida(String lider, Procedencia hoja, Procedencia original, long registros) {
+public record HojaRepetida(UUID liderId, String lider, Procedencia hoja, Procedencia original, long registros) {
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -83,6 +84,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Grupo con 1 líder y 1 sublíder'), findsOne);
     expect(backend.pedidosA('/apoyos').last.url.queryParameters, containsPair('grupoId', 'g1'));
+  });
+
+  testWidgets('el reporte en PDF se pide de lo que está elegido, también desde un celular', (tester) async {
+    final abiertos = <String>[];
+    const canal = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(canal, (pedido) async {
+      if (pedido.method == 'launch') abiertos.add((pedido.arguments as Map)['url'] as String);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(canal, null));
+    final backend = BackendFalso()..sesion = sesionDe('CLIENTE');
+    for (final (ruta, filtro) in [
+      ('', ''),
+      ('?lider=marta&vista=individual', '?liderId=marta'),
+      ('?lider=marta', '?liderId=marta&conSublideres=true'),
+      ('?grupo=g1', '?grupoId=g1'),
+    ]) {
+      await abrir(tester, backend, '/campanas/c1/resultados$ruta', pantalla: const Size(360, 740));
+      await tester.tap(find.text('Reporte en PDF'));
+      await tester.pumpAndSettle();
+      expect(abiertos.last, endsWith('/api/campanas/c1/reporte$filtro'), reason: ruta);
+    }
   });
 
   testWidgets('en un celular nada se sale de la pantalla y se puede cambiar de líder', (tester) async {
