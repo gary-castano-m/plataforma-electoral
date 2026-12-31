@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:plataforma_web/datos/modelos.dart';
+import 'package:plataforma_web/resultados/arbol.dart';
 
 import 'apoyo_de_pruebas.dart';
 
@@ -32,8 +34,44 @@ void main() {
   testWidgets('cada resta se ve con su cantidad y cada repetido con su explicación', (tester) async {
     await abrir(tester, BackendFalso(), '/campanas/c1/resultados?lider=marta&vista=individual');
     expect(find.text('−3'), findsOne);
+    // Lo que está en cero no sale.
+    expect(find.textContaining('Repetido, llegó después', findRichText: true), findsNothing);
+    expect(find.textContaining('Descartado.', findRichText: true), findsNothing);
     expect(find.text('1.900.000.101'), findsOne);
     expect(find.text('Repetida: después también la entregó Julio. Cuenta aquí.'), findsOne);
+  });
+
+  testWidgets('en la lista, el porcentaje y la cantidad salen de los mismos números', (tester) async {
+    Map<String, dynamic> parte(int cantidad) => {'cantidad': cantidad, 'porcentaje': 0};
+    final totales = {
+      'validados': parte(15),
+      'sinValidar': parte(20),
+      'fueraDelTerritorio': parte(5),
+      'porComprobar': parte(20),
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Arbol(
+            estructura: Estructura.armar(
+              lideres: [
+                {'id': 'nora', 'nombre': 'Nora', 'codigo': 'L-0003'},
+              ],
+              resumenLideres: [
+                {'liderId': 'nora', 'nombre': 'Nora', 'propio': totales, 'conSublideres': totales},
+              ],
+              resumenGrupos: const [],
+            ),
+            seleccion: null,
+            alElegir: (_) {},
+          ),
+        ),
+      ),
+    );
+    // Nora y toda la campaña, que es solo ella.
+    expect(find.text('37,5 %'), findsNWidgets(2));
+    expect(find.text('15 de 40'), findsNWidgets(2));
+    expect(find.text('Faltan 20 por comprobar'), findsNWidgets(2));
   });
 
   testWidgets('dice cuáles hojas venían repetidas y de dónde salió cada registro', (tester) async {

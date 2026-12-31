@@ -190,8 +190,8 @@ class ApiTest {
         assertThat(todo).contains("Campaña A", "Toda la campaña", "Aprovechamiento real", "De 24 entregados, falta comprobar 14. Puede llegar hasta 58,3 %.");
         // El lector del PDF pega las columnas: se compara sin espacios.
         assertThat(todo.replace(" ", "")).contains(java.util.stream.Stream.of(
-                "Nueva Generación Grupo|22|10|12|–|–|", "Julio Prueba|18|10|8|–|–|12",
-                "Sara Peña|4|0|4|–|–|", "Marta Prueba|2|0|2|–|–|", "Total|24|10|14|–|–|")
+                "Nueva Generación Grupo|22|10|12|0|–|–|", "Julio Prueba|18|10|8|0|–|–|0",
+                "Sara Peña|4|0|4|0|–|–|", "Marta Prueba|2|0|2|0|–|–|", "Total|24|10|14|0|–|–|")
                 .map(renglon -> renglon.replaceAll("[ |]", "")).toList());
         assertThat(todo).contains("martes.pdf, hoja 1) es la misma del 21/12/2026 (lunes.pdf, hoja 1)", "Marta Prueba: 2");
         // Ni personas ni cédulas: un PDF se reenvía fácil.
@@ -254,7 +254,7 @@ class ApiTest {
 
         String todo = textoDelReporte("/reporte/detallado", "?con=" + campana + "&todosUnoPorUno=true");
         assertThat(todo).contains("uso interno", "10 de 10 registros, de 4 personas", "Nueva Generación › Julio Prueba › Sara Peña",
-                "Entregó directamente: 2.", "Con toda su gente: 5. Cuentan 4", "Le cuenta a Marta Prueba, que la entregó antes.",
+                "Entregó directamente: 2.", "Con toda su gente: 5. Sirven 0 y faltan 4 por comprobar", "Le cuenta a Marta Prueba, que la entregó antes.",
                 "También la entregó después Julio Prueba.");
         // Lo que entregó directamente cada persona suma el total de arriba.
         assertThat(java.util.regex.Pattern.compile("Entregó directamente: (\\d+)").matcher(todo).results()
@@ -269,7 +269,7 @@ class ApiTest {
         String sinSara = textoDelReporte("/reporte/detallado", "?con=" + grupo + "&sin=" + sara + "&con=" + luis + "&todosUnoPorUno=true");
         assertThat(sinSara).contains("De 10 entregados, falta comprobar 8", "6 de 10 registros, de 2 personas", "1900008003", "1900008013")
                 .doesNotContain("1900008010", "1900008000");
-        assertThat(sinSara.replace(" ", "")).contains("SaraPeñaenresumen202", "MartaPruebaenresumen202");
+        assertThat(sinSara.replace(" ", "")).contains("SaraPeñaenresumen2020", "MartaPruebaenresumen2020");
 
         String repetidos = textoDelReporte("/lideres/" + julio + "/reporte/detallado", "?con=" + julio + "&situacion=REPETIDO_DESPUES");
         assertThat(repetidos).contains("solo van los de \"Repetidos, llegaron después\"", "Julio Prueba y su gente",

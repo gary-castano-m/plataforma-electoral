@@ -82,7 +82,11 @@ class Resumen extends StatelessWidget {
         ],
       ),
     const Divider(height: 13),
-    _Total(nombre: 'Cuentan', cantidad: totales.cuentan),
+    _Total(
+      // Sin decirlo, este número no cuadra con los que sirven de arriba.
+      nombre: totales.porComprobar == 0 ? 'Cuentan' : 'Cuentan, con ${cifra(totales.porComprobar)} por comprobar',
+      cantidad: totales.cuentan,
+    ),
     for (final situacion in situacionesQueCuentan.where(_seMuestra))
       _Parte(situacion: situacion, totales: totales, elegida: situacion == elegida, alElegir: alElegir),
     if (totales.validados == 0) ...[
@@ -94,7 +98,8 @@ class Resumen extends StatelessWidget {
     ],
   ];
 
-  bool _seMuestra(Situacion situacion) => !situacionesDeLaConsulta.contains(situacion) || totales.de(situacion) > 0;
+  /// Un motivo en cero no explica nada.
+  bool _seMuestra(Situacion situacion) => totales.de(situacion) > 0;
 }
 
 /// De todo lo entregado, cuánto le sirve de verdad a esta campaña. Va en tinta y no en un color: el verde, el amarillo y
@@ -244,9 +249,8 @@ class _Parte extends StatelessWidget {
           ],
         ),
       ),
-      cantidad: resta && cantidad > 0 ? '−${cifra(cantidad)}' : cifra(cantidad),
+      cantidad: resta ? '−${cifra(cantidad)}' : cifra(cantidad),
     );
-    if (cantidad == 0) return renglon;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

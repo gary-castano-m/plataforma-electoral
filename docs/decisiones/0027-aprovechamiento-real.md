@@ -19,9 +19,9 @@ Marta entrega 100 registros. Ya se consultaron todos: 60 votan en la localidad d
 
 A la campaña los dos le sirven igual. La calidad queda aparte y más pequeña, porque responde otra cosa: a Marta le falla poco y a Pedro mucho.
 
-- **Es lo primero que se ve**, grande y en un recuadro oscuro, en la pantalla y en todos los reportes en PDF. En la lista de líderes va debajo de la cantidad, para compararlos sin abrirlos.
+- **Es lo primero que se ve**, grande y en un recuadro oscuro, en la pantalla y en todos los reportes en PDF. En la lista de líderes y en la tabla del reporte va junto a los números de donde sale, "15 de 40", y aparte los que faltan por comprobar. Al principio salía junto a los que cuentan, 35, y la división no cuadraba.
 - **No va en amarillo ni en ningún color del semáforo.** Amarillo ya significa repetido. Lo resaltan el tamaño y el recuadro.
-- **Lo demás va en cantidades.** Por qué no cuentan los otros 40 se dice con números: 25 en otra parte, 10 fuera del censo, 5 mal escritos. Un porcentaje en cada renglón le quitaba fuerza al que importa.
+- **Lo demás va en cantidades.** Por qué no cuentan los otros 40 se dice con números: 25 en otra parte, 10 fuera del censo, 5 mal escritos. Un porcentaje en cada renglón le quitaba fuerza al que importa. Los motivos en cero no salen.
 - **Mientras falte gente por comprobar dice "por ahora"** y hasta dónde puede llegar. Solo entra lo comprobado: si Nora entregó 40, ya se sabe que 15 sirven y faltan 20, sale "37,5 %, por ahora: puede subir hasta 87,5 %".
 - **Si no se ha consultado nada, dice "Aún no se sabe"** en lugar de 0 %.
 
@@ -34,5 +34,5 @@ A la campaña los dos le sirven igual. La calidad queda aparte y más pequeña, 
 ## Consecuencias
 
 - Los que falta comprobar son tres casos: no se han consultado, su puesto no tiene localidad, o un dígito está por revisar. Una campaña sin cargo no sabe cuál es su territorio, así que se queda en "aún no se sabe".
-- "Cuentan" sigue incluyendo los que faltan por consultar, como siempre. Por eso, a medias, puede ser mayor que los que ya se sabe que sirven.
+- "Cuentan" sigue incluyendo los que faltan por consultar, como siempre. A medias es mayor que los que ya se sabe que sirven, y por eso dice "Cuentan, con 20 por comprobar".
 - La cuenta está en `Totales`, en el backend para los reportes y en la web para la pantalla. Si cambia en un lado, hay que cambiarla en el otro.
